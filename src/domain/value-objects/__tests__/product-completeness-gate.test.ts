@@ -101,6 +101,9 @@ describe('D02 §6.3 完整度求值与除零边界', () => {
         uspSupported: {},
         noveltyNote: '',
         contentVolumeBand: 'medium',
+        // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+        brandCarryover01: 0,
+        brandCarryoverBySegment: {},
       },
     })
   }
@@ -143,6 +146,9 @@ describe('D02 §6.3 完整度求值与除零边界', () => {
         uspSupported: {},
         noveltyNote: '',
         contentVolumeBand: 'medium',
+        // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+        brandCarryover01: 0,
+        brandCarryoverBySegment: {},
       },
     })
     const report = evaluateCompleteness(ctx, getActiveChecklist(p1Templates(), 'broad', 'full'))
@@ -249,7 +255,7 @@ describe('D02 验收：IND-3 / IND-4（三质量可矛盾，闸门不看 DQ/IQ�
           workUnits: { byDiscipline: { design: 1, code: 1, art: 1, audio: 1, qa: 1 }, raw: { design: 1, code: 1, art: 1, audio: 1, qa: 1 }, synergy: { design: 0, code: 0, art: 0, audio: 0, qa: 0 }, total: 5, ranges: { design: { low: 0, mid: 0, high: 0 }, code: { low: 0, mid: 0, high: 0 }, art: { low: 0, mid: 0, high: 0 }, audio: { low: 0, mid: 0, high: 0 }, qa: { low: 0, mid: 0, high: 0 } }, drivers: [] },
           skillDemand: { byDiscipline: { design: 0, code: 0, art: 0, audio: 0, qa: 0 }, total: 0, peakFraction: { design: 0, code: 0, art: 0, audio: 0, qa: 0 } },
           techRisk: { gates: [], unsatisfied: [], rTech: 0, rSynergy: 0, rScope: 0, maxRisk: 0, riskLevel: 'LOW' },
-          marketFit: { affinity: { 'SEG-HARDCORE': 1 }, positioningFit: 1, positioningFitBand: 'high', genreFit: 1, uspSupported: { 'USP-1': true }, noveltyNote: '', contentVolumeBand: 'high' },
+          marketFit: { affinity: { 'SEG-HARDCORE': 1 }, positioningFit: 1, positioningFitBand: 'high', genreFit: 1, uspSupported: { 'USP-1': true }, noveltyNote: '', contentVolumeBand: 'high', brandCarryover01: 0, brandCarryoverBySegment: {} },
         },
       }),
       templatesById: {
@@ -288,6 +294,9 @@ describe('D02 验收：IND-3 / IND-4（三质量可矛盾，闸门不看 DQ/IQ�
         uspSupported: {},
         noveltyNote: '',
         contentVolumeBand: 'high',
+        // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+        brandCarryover01: 0,
+        brandCarryoverBySegment: {},
       },
       defects,
     })
@@ -348,6 +357,9 @@ describe('D02 §3.8 形式资格状态机（§4.2）', () => {
         uspSupported: {},
         noveltyNote: '',
         contentVolumeBand: 'medium',
+        // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+        brandCarryover01: 0,
+        brandCarryoverBySegment: {},
       },
       disclosureProvided: true,
     })
@@ -372,6 +384,9 @@ describe('D02 §3.8 形式资格状态机（§4.2）', () => {
         uspSupported: {},
         noveltyNote: '',
         contentVolumeBand: 'medium',
+        // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+        brandCarryover01: 0,
+        brandCarryoverBySegment: {},
       },
       disclosureProvided: false,
     })

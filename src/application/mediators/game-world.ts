@@ -14,6 +14,11 @@ import { dayIndexToGregorian } from '@domain/value-objects/day-index'
 import { computeAvailableCash, computeRunwayMonths, annotateCommitmentsForRunway, computeCashForecast } from '@domain/value-objects/finance-formulas'
 import { deriveRuntimeBuildFacts, evaluateRuntimeDeliveryGate } from './delivery-gate-context'
 import { currentMarketCompetitors } from '@application/queries/market-feedback'
+import {
+  brandCarryoverForSecondGame,
+  withBrandCarryoverDefaults,
+} from '@application/queries/brand-carryover'
+import type { BrandCarryover } from '@domain/value-objects/brand-carryover'
 import { inspectExecutionQa, type ExecutionQaReport } from '@application/queries/execution-qa'
 import { DEFAULT_FINANCE_TUNING } from '@domain/value-objects/finance-tuning'
 import { reasonCodesForSignals } from '@domain/value-objects/finance-crisis'
@@ -1129,6 +1134,25 @@ export class GameWorld {
     return { success: true, result: { projectId } }
   }
 
+  /**
+   * TASK-BRAND-NUMERIC-001 §2.4（P0-3 核心）：`targetSegmentClaims` 是**标签 id**（`SEG-YOUTH`），
+   * 而 `brandMemoryBySegment` 的键是**消费者客群 id**（`arcade_enthusiasts`）。注入前必须映射，
+   * 否则全部 miss、`brandCarryover01` 恒 0（功能形同虚设）。
+   *
+   * 映射表达式与 `createRec03` 的 `legacySegmentIds`（同文件 `legacySegmentIds` 一行）
+   * **逐字同源**：`map(REC03_SEGMENT_MAP[x])` + `filter(x !== undefined)` + `new Set`。
+   * 不新造第二套映射；`game-world.ts` 的 `targetTags` 是标签 id，**不得**直接喂给派生函数。
+   *
+   * 取不到玩家公司（`getPlayerCompany()` 可能 undefined）→ 返回 undefined，
+   * 调用方不传 `brandCarryover`（缺省 ⇒ `brandCarryover01=0`），不抛错。
+   */
+  private brandCarryoverForClaims(targetSegmentClaims: readonly string[]): BrandCarryover | undefined {
+    const company = this.getPlayerCompany()
+    if (company === undefined) return undefined
+    const consumerSegmentIds = [...new Set(targetSegmentClaims.map((x) => REC03_SEGMENT_MAP[x]).filter((x): x is string => x !== undefined))]
+    return brandCarryoverForSecondGame(company, consumerSegmentIds)
+  }
+
   /** ExecutionProject 只读（P-06 后续接线；内存暂存）。 */
   private rec03Draft(params: BlueprintDraftInput): { snapshot: DesignVersionSnapshot; decomposition: DecompositionInput; estimates: import('@domain/entities/product-blueprint').EstimateBundle; violations: import('@domain/entities/product-blueprint').BlueprintViolation[]; name: string; genreId: string; plannedLaunchDay: number } | CommandOutcome<ExecutionProjectPreview> {
     validateRec03Catalog()
@@ -1136,7 +1160,12 @@ export class GameWorld {
     if (params.kind === 'snapshotRef') {
       const saved = this.rec03Snapshots.get(params.snapshotId)
       if (saved === undefined || saved.snapshot.versionId !== params.versionId || saved.name !== params.workingTitle || saved.genreId !== params.genreId || saved.plannedLaunchDay !== params.plannedLaunchDay || saved.projectId === undefined) return { success: false, errorCode: 'REC03_SNAPSHOT_REF_MISMATCH', message: 'snapshotRef does not match an associated project' }
-      return { snapshot: saved.snapshot, decomposition: saved.decomposition, estimates: saved.snapshot.estimates ?? estimateFourChannels({ structure: saved.snapshot.frozenBlueprint, templatesById: Object.fromEntries(REC03_MODULES.map((m) => [m.templateId, m])), archetype: null, capabilities: {}, platformTechStandards: [], synergyPenaltySum: 0 }, DEFAULT_BLUEPRINT_TUNING), violations: [], name: saved.name, genreId: saved.genreId, plannedLaunchDay: saved.plannedLaunchDay }
+      const brandCarryover = this.brandCarryoverForClaims(saved.snapshot.frozenBlueprint.positioning.targetSegmentClaims)
+      const recomputed = estimateFourChannels({ structure: saved.snapshot.frozenBlueprint, templatesById: Object.fromEntries(REC03_MODULES.map((m) => [m.templateId, m])), archetype: null, capabilities: {}, platformTechStandards: [], synergyPenaltySum: 0, ...(brandCarryover === undefined ? {} : { brandCarryover }) }, DEFAULT_BLUEPRINT_TUNING)
+      // P1-5 / §6 #8：旧快照的 estimates 必然非空，上面的 `??` 右侧不会触发，故读路径必须
+      // `brandCarryover01 ?? 0` 兜底（显示 0、不抛错），不得依赖重算补齐。
+      const estimates = withBrandCarryoverDefaults(saved.snapshot.estimates ?? recomputed)
+      return { snapshot: { ...saved.snapshot, estimates }, decomposition: saved.decomposition, estimates, violations: [], name: saved.name, genreId: saved.genreId, plannedLaunchDay: saved.plannedLaunchDay }
     }
     const targetTags = [...new Set(params.targetSegmentClaims)]
     const typeAliases: Record<string, string> = {
@@ -1198,7 +1227,10 @@ export class GameWorld {
     const frozen: FrozenBlueprint = { positioning, slots, instances, contentPacks: packs.map((p) => ({ ...p, workUnitsPerTier: { ...p.workUnitsPerTier } })) }
     const composition = checkCompositionRules(frozen, templatesById, { combineRules: [], requireRules: [], conflictRules: [] } as CompositionRules, DEFAULT_BLUEPRINT_TUNING)
     violations.push(...composition.violations)
-    const estimates = estimateFourChannels({ structure: frozen, templatesById, archetype: catalog.archetypes.find((a) => a.archetypeId === primaryTypeId) ?? null, capabilities: REC03_BASELINE_CAPABILITIES, platformTechStandards: catalog.platforms.filter((item) => platformTargets.includes(item.platformId)).flatMap((item) => item.techStandards), synergyPenaltySum: composition.penaltySum }, DEFAULT_BLUEPRINT_TUNING)
+    // TASK-BRAND-NUMERIC-001 §2.4（P0-3）：立项估算注入第一款口碑的**数值**，键位映射由
+    // brandCarryoverForClaims 统一完成；取不到玩家公司时为 undefined（⇒ brandCarryover01=0）。
+    const brandCarryover = this.brandCarryoverForClaims(params.targetSegmentClaims)
+    const estimates = estimateFourChannels({ structure: frozen, templatesById, archetype: catalog.archetypes.find((a) => a.archetypeId === primaryTypeId) ?? null, capabilities: REC03_BASELINE_CAPABILITIES, platformTechStandards: catalog.platforms.filter((item) => platformTargets.includes(item.platformId)).flatMap((item) => item.techStandards), synergyPenaltySum: composition.penaltySum, ...(brandCarryover === undefined ? {} : { brandCarryover }) }, DEFAULT_BLUEPRINT_TUNING)
     const projectId = `preview-${params.requestId}`
     const sourceInstances = instances.map((instance) => {
       const template = templatesById[instance.templateId]!

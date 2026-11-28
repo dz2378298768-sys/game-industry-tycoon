@@ -87,6 +87,43 @@ describe('P-12 经营复盘 + S12-4 媒体评价聚合卡（批次 07B）', () =
     expect(screen.getByTestId('p12-domain-market').textContent).toContain('73')
   })
 
+  /**
+   * TASK-BRAND-NUMERIC-001 §3.1/§3.2/§3.4-3：市场域标「实际」并给出品牌延续，
+   * 且以存档字段为唯一来源——冷读档时会话缓存为空（`getLatestDemandFeedback` undefined），
+   * 归因仍来自 `product.latestMarketFeedback`（旧实现会回落到会话缓存而漂移）。
+   */
+  it('市场域显示实际品牌延续，且不依赖会话缓存', () => {
+    const company = useGameStore.getState().company!
+    useGameStore.setState({ company: { ...company, brandMemoryBySegment: { arcade_enthusiasts: 40, pc_gamers: 10 } } } as never)
+    const product = useGameStore.getState().products[0]!
+    useGameStore.setState({
+      products: [{
+        ...product,
+        audienceSegmentIds: ['arcade_enthusiasts', 'pc_gamers'],
+        latestMarketFeedback: {
+          dayIndex: 101, soldUnits: 73, addressableUnits: 100, purchaseIntentReductionUnits: 20,
+          allocationReductionUnits: 7, marketingAddedIntentUnits: 0, bySegment: {},
+        },
+      }],
+    })
+    // 会话缓存为空：显示只能来自存档字段
+    expect(useGameStore.getState().game!.sales.getLatestDemandFeedback('P-1')).toBeUndefined()
+
+    renderReview()
+    const market = screen.getByTestId('p12-domain-market').textContent ?? ''
+    expect(market).toContain('73')
+    expect(market).toContain('实际')
+    expect(market).toContain('品牌延续')
+    // 逐客群实际延续度（记忆 40 → 0.40；10 → 0.10），按延续度降序
+    expect(market).toContain('0.40')
+    expect(market).toContain('0.10')
+    // 口径标注：实际按存档记忆计算，不是立项预计快照
+    expect(market).toContain('存档')
+    expect(market).toContain('预计')
+    // 不得把实际延续度写成评分/销量承诺
+    expect(market).not.toMatch(/评分\s*[0-9]|销量预测/)
+  })
+
   it('U1：三质量分列终值渲染为 —，无综合分/合成词', () => {
     const { container } = renderReview()
     expect(screen.getByTestId('p12-quality-design').textContent?.trim()).toBe('—')

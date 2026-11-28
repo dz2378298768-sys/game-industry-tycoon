@@ -104,7 +104,25 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
   const price = displayPriceCents(product)
   const audience = product.audienceSegmentIds ?? []
   const reputation = estimateMediaReception(product)
-  const feedback = store.game?.sales.getLatestDemandFeedback(product.id) ?? product.latestMarketFeedback
+  /**
+   * §3.2：详情页归因同样以存档字段 `product.latestMarketFeedback` 为唯一权威来源。
+   * 会话缓存（`getLatestDemandFeedback`）在冷读档后为空，旧值的回退会让归因漂移，故移除。
+   */
+  const feedback = product.latestMarketFeedback
+  // §3.4-1：逐客群**件数**（不是口碑分，不判强弱；与 brandMemoryBySegment 不同量纲）。
+  const segmentUnits = Object.entries(feedback?.bySegment ?? {})
+    .map(([segmentId, value]) => {
+      const entry = content.consumerSegments.find((item) => item.id === segmentId)
+      return {
+        segmentId,
+        label: entry === undefined
+          ? segmentId
+          : store.locale === 'zh-CN' ? entry.displayNameZh : entry.displayName,
+        addressableUnits: value.addressableUnits,
+        soldUnits: value.soldUnits,
+      }
+    })
+    .sort((a, b) => (b.soldUnits - a.soldUnits) || a.segmentId.localeCompare(b.segmentId))
   const priorDayMarketingSpendCents = feedback?.priorDayMarketingSpendCents ?? 0
   const refundRates = productRefundRates(product)
   const percent = new Intl.NumberFormat(store.locale, { style: 'percent', maximumFractionDigits: 2 })
@@ -346,6 +364,31 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
           </tbody>
         </table>
         <p className="muted" style={{ fontSize: 11 }}>{t('p10.positioning.hint')}</p>
+      </div>
+
+      <div className="panel" data-testid="p10-segment-units">
+        <h3>{t('p10.segmentUnits.title')}</h3>
+        {segmentUnits.length === 0 ? (
+          <p className="muted" style={{ fontSize: 12 }}>{t('p10.segmentUnits.empty')}</p>
+        ) : (
+          <table className="data-table">
+            <thead><tr>
+              <th>{t('p10.segmentUnits.segment')}</th>
+              <th className="text-right">{t('p10.segmentUnits.addressable')}</th>
+              <th className="text-right">{t('p10.segmentUnits.sold')}</th>
+            </tr></thead>
+            <tbody>
+              {segmentUnits.map((row) => (
+                <tr key={row.segmentId} data-testid={`p10-segment-units-${row.segmentId}`}>
+                  <td>{row.label}</td>
+                  <td className="text-right">{units.format(row.addressableUnits)}</td>
+                  <td className="text-right">{units.format(row.soldUnits)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="muted" style={{ fontSize: 11 }} data-testid="p10-segment-units-hint">{t('p10.segmentUnits.hint')}</p>
       </div>
 
       <div className="panel" data-testid="p10-attribution">

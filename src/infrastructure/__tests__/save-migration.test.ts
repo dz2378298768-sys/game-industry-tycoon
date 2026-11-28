@@ -15,6 +15,8 @@ import { saveGame, loadGame } from '@infrastructure/storage/save-service'
 import { makeFixtureWorld } from '@simulation/__tests__/m2c-fixtures'
 import type { WorldState } from '@simulation/services/world-state'
 import { GameWorld } from '@application/mediators/game-world'
+import { createGameWorld } from '@application/factories/create-game-world'
+import type { BlueprintDraftInput } from '@application/mediators/game-world'
 
 /** 构造 v1 档：整体版本 1，产品无 M2-D 三字段（模拟线上老档） */
 function v1World(): Record<string, unknown> {
@@ -136,6 +138,74 @@ describe('存档迁移 v1→v2 (M2-E)', () => {
       expect(r.state.schemaVersion).toBe(3)
       expect(r.state.products[0]?.pricePerUnitCents).toBe(2000)
     }
+  })
+
+  /**
+   * TASK-BRAND-NUMERIC-001 §5 #9 / §6 #8（P1-5）：旧快照 `estimates` 非空但
+   * `marketFit.brandCarryover01 / BySegment` 缺字段 → 读路径 `?? 0` 兜底：
+   * 显示 0、不抛 TypeError；**不升 `SAVE_SCHEMA_VERSION`、不新增顶层存档字段**。
+   *
+   * 反证点：去掉读路径兜底后，`estimates.marketFit.brandCarryover01` 会是 `undefined`
+   * → 本用例的 `toBe(0)` 与 `.toFixed()` 变红（失败原因指向旧档读路径，不是环境问题）。
+   */
+  it('legacy estimates snapshot without brandCarryover01 renders zero without throwing', () => {
+    const legacyDraft: Extract<BlueprintDraftInput, { kind: 'draft' }> = {
+      kind: 'draft', requestId: 'legacy-estimates-draft', workingTitle: 'Legacy Game', genreId: 'simulation',
+      primaryTypeId: 'SEED-MGMT_SIM', targetSegmentClaims: ['SEG-YOUTH'], platformTargets: ['PLT-ARCADE'],
+      modules: [
+        { templateId: 'MOD-CORE-ACTION', slotId: 'REC03-SLOT-CORE', instanceId: 'core', intensity: 3, depthSelection: 'standard', optionSelections: {}, contentPackId: null },
+        { templateId: 'MOD-CONTENT-EPISODES', slotId: 'REC03-SLOT-CONTENT', instanceId: 'episodes', intensity: 3, depthSelection: 'standard', optionSelections: {}, contentPackId: 'PACK-EPISODES-P1' },
+      ],
+      deliveryForm: 'full', hrb: 0.3, budgetCapacityCents: 1_000_000,
+    }
+    const game = createGameWorld(42)
+    game.createCompany({ name: 'Legacy Studio', cityId: 'san_francisco' })
+    const created = game.createExecutionProject(legacyDraft)
+    expect(created.success).toBe(true)
+
+    type LegacyEntry = {
+      snapshot: { versionId: string; estimates: { marketFit: Record<string, unknown> } | null }
+      name: string
+      genreId: string
+      plannedLaunchDay: number
+      projectId?: string
+    }
+    const raw = structuredClone(game.serialize()) as unknown as Record<string, unknown> & {
+      schemaVersion: number
+      rec03Snapshots: Array<{ key: string; value: LegacyEntry }>
+    }
+    // 旧档形态：estimates 存在（lockVersion 传入），但 marketFit 没有新字段
+    const snapshotEntry = raw.rec03Snapshots[0]!
+    const snapshotId = snapshotEntry.key
+    const entry = snapshotEntry.value
+    expect(entry.snapshot.estimates).not.toBeNull()
+    delete entry.snapshot.estimates!.marketFit['brandCarryover01']
+    delete entry.snapshot.estimates!.marketFit['brandCarryoverBySegment']
+    raw.schemaVersion = SAVE_SCHEMA_VERSION
+    expect(raw.schemaVersion).toBe(3)
+
+    const parsed = parseSave(raw)
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.state.schemaVersion).toBe(3)
+
+    const restored = new GameWorld(42)
+    restored.restore(parsed.state)
+    expect(restored.getPlayerCompany()).toBeDefined()
+
+    const outcome = restored.previewExecutionProject({
+      kind: 'snapshotRef', requestId: 'legacy-estimates-read', snapshotId,
+      versionId: entry.snapshot.versionId, workingTitle: entry.name, genreId: entry.genreId,
+      plannedLaunchDay: entry.plannedLaunchDay, hrb: 0.1, budgetCapacityCents: 100_000,
+    })
+    expect(outcome.success).toBe(true)
+    if (!outcome.success || outcome.result === undefined) return
+    const estimates = outcome.result.estimates!
+    // 读路径兜底：0 而不是 undefined（否则 UI `.toFixed()` 会 TypeError）
+    expect(estimates.marketFit.brandCarryover01).toBe(0)
+    expect(estimates.marketFit.brandCarryoverBySegment).toEqual({})
+    expect(estimates.marketFit.brandCarryover01.toFixed(2)).toBe('0.00')
+    expect(outcome.result.snapshot?.estimates?.marketFit.brandCarryover01).toBe(0)
   })
 
   it('M14 v2 档 parseSave 标记 migratedFrom=2', () => {

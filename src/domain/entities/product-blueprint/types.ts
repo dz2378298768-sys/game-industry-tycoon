@@ -355,6 +355,15 @@ export interface MarketFitChannel {
   uspSupported: Record<string, boolean>
   noveltyNote: string
   contentVolumeBand: QualityBand
+  /**
+   * TASK-BRAND-NUMERIC-001 §2.3：品牌延续程度 0–1（记忆信号，**不是评分/销量预测**）。
+   * 与 `positioningFit` / `genreFit` **并列**输出，**不参与** Jaccard / cosine / brand01 公式本体，
+   * 不是第五通道、不是综合分。缺省（无历史/旧档）为 0。**必填**：保证 UI `.toFixed` 不会
+   * 取到 `undefined`（旧档读路径由 `withBrandCarryoverDefaults` 的 `?? 0` 兜底，P1-5）。
+   */
+  brandCarryover01: number
+  /** 逐消费者客群延续度（键 = 消费者客群 id，如 `arcade_enthusiasts`，**不是**标签 id）。 */
+  brandCarryoverBySegment: Record<string, number>
 }
 
 /** 四通道估算集合。红线：不存在 compositeScore / designValue / 综合分字段。 */

@@ -68,6 +68,9 @@ describe('D02 §6.1 DesignQuality', () => {
         uspSupported: { 'USP-1': true, 'USP-2': true },
         noveltyNote: '',
         contentVolumeBand: 'medium',
+        // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+        brandCarryover01: 0,
+        brandCarryoverBySegment: {},
       },
     })
     const dq = computeDesignQuality(c, tuning())
@@ -85,6 +88,9 @@ describe('D02 §6.1 DesignQuality', () => {
         uspSupported: {},
         noveltyNote: '',
         contentVolumeBand: 'medium',
+        // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+        brandCarryover01: 0,
+        brandCarryoverBySegment: {},
       },
     })
     expect(computeDesignQuality(c, tuning()).marketFit).toBeLessThanOrEqual(1)
@@ -155,6 +161,9 @@ describe('D02 IND-1：三质量输入隔离（共享事实、用途隔离，无�
         uspSupported: {},
         noveltyNote: '',
         contentVolumeBand: 'low',
+        // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+        brandCarryover01: 0,
+        brandCarryoverBySegment: {},
       },
     })
     const checklist = getActiveChecklist(p1Templates(), 'broad', 'full')
@@ -178,6 +187,9 @@ describe('D02 IND-1：三质量输入隔离（共享事实、用途隔离，无�
         uspSupported: {},
         noveltyNote: '',
         contentVolumeBand: 'medium',
+        // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+        brandCarryover01: 0,
+        brandCarryoverBySegment: {},
       },
     })
     const checklist = getActiveChecklist(p1Templates(), 'broad', 'full')

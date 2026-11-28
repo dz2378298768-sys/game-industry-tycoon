@@ -400,6 +400,10 @@ export function evaluateRuntimeDeliveryGate(input: RuntimeGateInput): RuntimeGat
       uspSupported: {},
       noveltyNote: '',
       contentVolumeBand: 'medium',
+      // TASK-BRAND-NUMERIC-001 P1-4 / N6：本处是**占位估算**（无真实四通道估算来源，
+      // positioningFit/genreFit 亦为 0），延续度同样给占位 0 / {}，不得当作真实读数引用。
+      brandCarryover01: 0,
+      brandCarryoverBySegment: {},
     },
   }
 

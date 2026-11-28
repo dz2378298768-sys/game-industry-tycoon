@@ -86,6 +86,9 @@ export function baseEstimates(overrides: {
     uspSupported: {},
     noveltyNote: '',
     contentVolumeBand: 'medium',
+    // TASK-BRAND-NUMERIC-001 P1-4：MarketFitChannel 并列必填字段，夹具默认无历史 → 0 / {}。
+    brandCarryover01: 0,
+    brandCarryoverBySegment: {},
     ...overrides.marketFit,
   }
   return { formulaVersion: 'D01-FORMULA-v0.1', workUnits, skillDemand: {

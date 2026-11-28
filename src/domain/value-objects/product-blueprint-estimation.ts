@@ -28,6 +28,7 @@ import type {
   WorkUnitChannel,
 } from '@domain/entities/product-blueprint'
 import type { BlueprintTuning } from './product-blueprint-tuning'
+import type { BrandCarryover } from './brand-carryover'
 
 /** §6.4 门槛集合的外部输入：D-06 capability、平台技术标准、§5.4 软冲突 penalty 均由调用方注入。 */
 export interface EstimationInput {
@@ -41,6 +42,12 @@ export interface EstimationInput {
   platformTechStandards: TechGate[]
   /** §6.4 R_synergy 的 penalty_sum（来自 §5.4 W-CONFLICT / W-DEP）。 */
   synergyPenaltySum: number
+  /**
+   * TASK-BRAND-NUMERIC-001 §2.3：第一款口碑进入第二款市场画像的**可选**入参
+   * （`brandCarryoverForSecondGame` 派生）。缺省 ⇒ `brandCarryover01 = 0`，
+   * 其余四通道数值与既有调用逐位相等（零行为变化）。纯运行时入参，**不 serialize**。
+   */
+  brandCarryover?: BrandCarryover
 }
 
 function zeroDisciplineMap(): Record<BlueprintDiscipline, number> {
@@ -274,6 +281,13 @@ export function estimateMarketFit(input: EstimationInput, tuning: BlueprintTunin
     contentTierSum <= tuning.contentVolumeLowMax ? 'low'
       : contentTierSum >= tuning.contentVolumeHighMin ? 'high' : 'medium'
 
+  // TASK-BRAND-NUMERIC-001 §2.3：marketFit 内的**并列**派生值（记忆信号，不是评分）。
+  // 缺省入参 ⇒ 0 / {}，与既有调用逐位等价；positioningFit / genreFit 的计算（上文）不动。
+  const brandCarryoverBySegment: Record<string, number> = {}
+  for (const [consumerSegmentId, entry] of Object.entries(input.brandCarryover?.bySegment ?? {})) {
+    brandCarryoverBySegment[consumerSegmentId] = entry.carryover01
+  }
+
   return {
     affinity: Object.fromEntries(affinity),
     positioningFit,
@@ -283,6 +297,8 @@ export function estimateMarketFit(input: EstimationInput, tuning: BlueprintTunin
     // 只做提示，不进入数值；N 为注入参数（§6.5）
     noveltyNote: `近 ${tuning.noveltyWindow} 个同类型产品相似度：待 D-07 档案接入（仅提示，不进入数值）`,
     contentVolumeBand,
+    brandCarryover01: input.brandCarryover?.average01 ?? 0,
+    brandCarryoverBySegment,
   }
 }
 

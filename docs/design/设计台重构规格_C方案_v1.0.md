@@ -263,6 +263,9 @@ conceptUnlockState(
 | 2 | 逐步解锁强度 | 核心 4 维（`loop/art/music/effects`）第一款全开；高级 2 维（`scope/soundtrack`）仅预览、定稿需解锁；按「技术研究 / 已完成产品数 / 城市」三条派生，全部读现存存档字段，不新增存档字段；§4 照准 | 2026-11-28 |
 | 3 | 样机降级深度 | 彻底降级为预览；去掉 `turn%3`/`turn%4` 隐藏节拍、起手提示上屏；演示动画不以打赢为目标（修默认序列命中数为 0）；样机结果不进评分、账本、存档；§5 照准 | 2026-11-28 |
 | 4 | Owner 裁定：口碑缺口纳入本轮 | 第一款口碑以呈现层方向性提示进入第二款读数⑤/读数④；只读现存存档字段、不读会话缓存；不改 `marketFit` / `estimateFourChannels` 公式本体、不新增字段；冷读档闭环必须成立（§3.5 / §6 口径 5） | 2026-11-28 |
+| 5 | Owner 裁定：口碑进入数值计算（另立补充规格） | Owner 明确要求「口碑数值计算加一下」。已另立 `docs/design/口碑数值化补充规格_v1.0.md`（正文 v1.2，经 GDR-REVIEW-BRAND-NUMERIC-V3 判 PASS_WITH_NOTES）。**边界**：不改 `positioningFit=Jaccard` / `genreFit=cosine` / `brand01` 公式本体、不碰 `spec/` 与 D-01 §6.5 冻结正文、不新增顶层存档 schema 字段、不升 `SAVE_SCHEMA_VERSION`（保持 3）、不新增综合分；`MarketFitChannel` 新增并列派生字段 `brandCarryover01` / `brandCarryoverBySegment`，随估算快照透传进存档 JSON（派生值，非 schema 字段变更），旧档读路径以 `?? 0` 兜底。本裁定是对 §3.3 第 3 条「不改 `estimateFourChannels`」的**有限突破**，仅限上述派生字段，不得据此外推。 | 2026-11-28 |
+
+> **本裁定与 §3.3 的关系**：§3.3 第 3 条与 §3.5 第 1 条硬约束「口碑只进呈现层」在本裁定范围内**部分让位**——口碑数值经 `brandCarryoverForSecondGame()` 进入 `marketFit` 通道的并列派生字段。该让位以另立补充规格为形式、以 GDR 审核通过为条件，不覆盖本节其余红线（无综合分、不碰 `spec/`、不改 Jaccard/cosine/brand01、不升存档版本）。
 
 ---
 

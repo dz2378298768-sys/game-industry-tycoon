@@ -4,8 +4,9 @@ import { content } from '@infrastructure/loading/content-loader'
 import { availablePlatforms, availableSegments, getCity, yearOfDay } from '@content/queries'
 import { TUNING } from '@content/tuning'
 import { STUDIO_RESEARCH } from '@content/studio-research'
-import { REC03_MODULES, REC03_CONTENT_PACKS } from '@content/rec03-content'
+import { REC03_MODULES, REC03_CONTENT_PACKS, REC03_SEGMENT_MAP } from '@content/rec03-content'
 import type { BlueprintDraftInput } from '@application/mediators/game-world'
+import { carryoverCopyKey } from '@application/queries/brand-carryover'
 
 import { moduleLabel } from '@ui/components/module-label'
 import { formatUnitPrice } from '@ui/components/money-format'
@@ -105,6 +106,15 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, initia
   const scopeIntensity = scopeMode === 'recommended' ? 1 : 3
   const segmentTags: Record<string, string> = { arcade_enthusiasts: 'SEG-YOUTH', online_gamers: 'SEG-COMPETITIVE', pc_gamers: 'SEG-HARDCORE', home_players: 'SEG-MASS_MARKET' }
   const selectedSegmentTags = segmentIds.map((id) => segmentTags[id] ?? id).filter((id) => id.startsWith('SEG-'))
+  // TASK-BRAND-NUMERIC-001 §6 #7：标签 → 消费者客群映射（与 game-world 注入点同源），
+  // 全部标签都无映射时不显示延续度 0，而显示显式「无可映射客群」文案。
+  const mappedConsumerSegmentIds = [...new Set(
+    selectedSegmentTags.map((tag) => REC03_SEGMENT_MAP[tag]).filter((x): x is string => x !== undefined),
+  )]
+  const noMappedSegments = carryoverCopyKey({
+    claimCount: selectedSegmentTags.length,
+    mappedSegmentCount: mappedConsumerSegmentIds.length,
+  }) !== null
   const draftInput = (selectedConcept = concept): BlueprintDraftInput => ({
     kind: 'draft',
     requestId: ['new-project', productName.trim(), genreId, effectivePlatformId, segmentIds.join(','), coreModule, supportModules.join(','), scopeMode, hrb, budgetCapacityCents, predecessor?.id, prototypeKind && JSON.stringify(selectedConcept)].join('|'),
@@ -272,6 +282,7 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, initia
             onChange={(next) => { setConcept(next); setErrorKey(null) }} requirements={requirements} audience={chosenSegments}
             marketPreference={homePreference} work={previewWork} estimates={preview?.estimates}
             lockedEstimates={preview?.snapshot?.estimates ?? undefined} brandHint={brandHint} segmentLabels={segmentLabels}
+            noMappedSegments={noMappedSegments}
             canAdoptReference={(candidate) => unlockStateFor(candidate).canFinalize}
             previewWork={(candidate) => {
               const outcome = canLock ? previewExecutionProject(draftInput(candidate)) : null

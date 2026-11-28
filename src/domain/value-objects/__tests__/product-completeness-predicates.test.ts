@@ -100,6 +100,9 @@ describe('D02 §3.3 谓词求值器：segmentCovered', () => {
       uspSupported: {},
       noveltyNote: '',
       contentVolumeBand: 'medium',
+      // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+      brandCarryover01: 0,
+      brandCarryoverBySegment: {},
     }
     expect(evaluatePredicate({ kind: 'segmentCovered', threshold: 0.5 }, ctx)).toBe(false)
   })
@@ -131,6 +134,9 @@ describe('D02 §3.3 谓词求值器：uspBackedBy', () => {
         uspSupported: { 'USP-1': true, 'USP-2': true },
         noveltyNote: '',
         contentVolumeBand: 'medium',
+        // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+        brandCarryover01: 0,
+        brandCarryoverBySegment: {},
       },
     })
     expect(evaluatePredicate({ kind: 'uspBackedBy', slotKind: 'any' }, ctx)).toBe(true)
@@ -149,6 +155,9 @@ describe('D02 §3.3 谓词求值器：uspBackedBy', () => {
         uspSupported: { 'USP-1': true, 'USP-2': false },
         noveltyNote: '',
         contentVolumeBand: 'medium',
+        // TASK-BRAND-NUMERIC-001 P1-4：并列必填字段（本用例不涉及口碑）
+        brandCarryover01: 0,
+        brandCarryoverBySegment: {},
       },
     })
     expect(evaluatePredicate({ kind: 'uspBackedBy', slotKind: 'any' }, ctx)).toBe(false)

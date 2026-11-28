@@ -6,6 +6,8 @@ import { useGameStore, t, formatMoney, formatDay } from '@ui/state/game-store'
 import { monthKeyOf } from '@domain/value-objects/finance-commitment'
 import { estimateMediaReception, latestCompanyRelease } from '@application/queries/product-feedback'
 import { currentMarketCompetitors } from '@application/queries/market-feedback'
+import { brandCarryoverForSecondGame } from '@application/queries/brand-carryover'
+import { content } from '@infrastructure/loading/content-loader'
 import { netRevenueCents } from '@ui/components/product-metrics'
 
 /**
@@ -56,8 +58,27 @@ export const Review: React.FC<Props> = ({ onNavigate }) => {
     : store.game?.getExecutionProject(sourceProject.id)?.builds.at(-1)?.deliveryDecision
   const latestProject = sourceProject ?? projects.sort((a, b) => b.createdAt - a.createdAt)[0]
   const reputation = latestProduct === undefined ? null : estimateMediaReception(latestProduct)
-  const feedback = latestProduct === undefined ? undefined
-    : latestProduct.latestMarketFeedback ?? store.game?.sales.getLatestDemandFeedback(latestProduct.id)
+  /**
+   * §3.2 / §6 #10：归因以 `parseSave()` 后 `WorldState.latestMarketFeedback`（存档字段）为
+   * **唯一权威来源**；冷读档不得落会话缓存（`getLatestDemandFeedback` 只是本次会话临时值，
+   * 冷读档后为空 → 归因漂移）。缺反馈即 `reasons.market = null`，卡片显示「数据不足」。
+   */
+  const feedback = latestProduct?.latestMarketFeedback
+  // §3.4-3 / 「实际」口径：按存档品牌记忆折算的实际品牌延续（区别于立项时的预计快照）。
+  const actualCarryover = latestProduct === undefined || company === null
+    ? []
+    : Object.entries(brandCarryoverForSecondGame(company, latestProduct.audienceSegmentIds).bySegment)
+      .sort((a, b) => (b[1].carryover01 - a[1].carryover01) || a[0].localeCompare(b[0]))
+      .map(([segmentId, entry]) => {
+        const segment = content.consumerSegments.find((item) => item.id === segmentId)
+        const label = segment === undefined
+          ? segmentId
+          : store.locale === 'zh-CN' ? segment.displayNameZh : segment.displayName
+        return `${label} ${entry.carryover01.toFixed(2)}`
+      })
+  const actualCarryoverFact = actualCarryover.length === 0
+    ? undefined
+    : `${t('p12.market.actualCarryover').replace('{segments}', new Intl.ListFormat(store.locale).format(actualCarryover))} · ${t('p12.market.actualHint')}`
   const nextSignal = feedback === undefined || feedback.addressableUnits <= 0 ? undefined
     : Math.max(feedback.purchaseIntentReductionUnits, feedback.allocationReductionUnits) < feedback.addressableUnits * 0.25 ? undefined
       : feedback.purchaseIntentReductionUnits >= feedback.allocationReductionUnits ? 'review.next.buying' : 'review.next.competition'
@@ -73,7 +94,10 @@ export const Review: React.FC<Props> = ({ onNavigate }) => {
       anchor: productAnchor,
     },
     market: feedback === undefined ? null : {
-      fact: `${formatDay(feedback.dayIndex)} · ${t('sales.units')} ${units.format(feedback.soldUnits)}`,
+      fact: [
+        `${formatDay(feedback.dayIndex)} · ${t('sales.units')} ${units.format(feedback.soldUnits)}`,
+        actualCarryoverFact,
+      ].filter((part): part is string => part !== undefined).join(' · '),
       anchor: productAnchor,
     },
     finance: latestProduct === undefined || latestProduct.salesByPeriod.length === 0 ? null : {

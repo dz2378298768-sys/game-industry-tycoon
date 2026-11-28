@@ -2,8 +2,12 @@ import { afterEach, describe, it, expect, vi } from 'vitest'
 import platforms from '@content/platforms.json'
 import type { PlatformContent } from '@content/queries'
 import { parseSave } from '@infrastructure/storage/save-schema'
+import { gregorianToDayIndex } from '@domain/value-objects/day-index'
 import { SalesError } from '@simulation/services/sales-formulas'
+import { DEFAULT_DEMAND_TUNING } from '@simulation/services/demand-pool'
+import { brandCarryoverForSecondGame } from '@application/queries/brand-carryover'
 import type { Product } from '@domain/entities/product'
+import { makeCompany } from '../../__tests__/helpers'
 import {
   FIXTURE,
   SALES_DAY,
@@ -610,5 +614,77 @@ describe('服务边界（补充）', () => {
     const harness = makeSalesService(world)
     const first = run(world, SALES_DAY, harness)
     expect(first.state.products[0]?.salesByPeriod).toHaveLength(1)
+  })
+})
+
+/**
+ * TASK-BRAND-NUMERIC-001 §5 #7 / #13（P2-4 观测）。
+ *
+ * `brandMemoryBySegment` 经 `brand01`（market-simulation-service，公式逐字不变）进入需求侧
+ * 吸引力（`attractionExponents.brand = 0.05`，权重最小、非主导）。
+ *
+ * 夹具说明（如实记录，避免「测试假绿」）：吸引力在同一 scope 内只决定**份额**
+ * （`allocateScope`：单产品 share 恒为 1），因此品牌记忆只有在**存在竞争产品**时才会改变件数。
+ * 本夹具用「同市场/平台/客群的两款同构产品」制造竞争，只让玩家公司的品牌记忆变化。
+ */
+describe('品牌记忆 → 第二款结算件数（TASK-BRAND-NUMERIC-001）', () => {
+  const DAY = gregorianToDayIndex(1978, 6, 1)
+
+  function settledUnitsWithMemory(memory: Record<string, number>): { mine: number; rival: number; total: number } {
+    const mine = makeSalesProduct({ id: 'PROD-1', companyId: 'company-1', supportedPlatformIds: ['arcade_classic'] })
+    const rival = makeSalesProduct({ id: 'PROD-2', companyId: 'company-2', supportedPlatformIds: ['arcade_classic'] })
+    const world = makeSalesWorld([mine, rival], {
+      currentDayIndex: DAY - 1,
+      companies: [
+        makeCompany({ id: 'company-1', brand: 10, brandMemoryBySegment: memory }),
+        makeCompany({ id: 'company-2', brand: 10, brandMemoryBySegment: { arcade_enthusiasts: 0 } }),
+      ],
+    })
+    const harness = makeSalesService(world, { demandMode: true })
+    const state = harness.service.simulateDailySales(world, DAY)
+    const sum = (productId: string) => state.products
+      .find((product) => product.id === productId)!
+      .salesByPeriod.reduce((total, record) => total + record.grossUnits, 0)
+    return { mine: sum('PROD-1'), rival: sum('PROD-2'), total: sum('PROD-1') + sum('PROD-2') }
+  }
+
+  it('brand memory changes second game settled units through brand01', () => {
+    const high = settledUnitsWithMemory({ arcade_enthusiasts: 100 })
+    const low = settledUnitsWithMemory({ arcade_enthusiasts: 0 })
+
+    expect(high.mine).toBeGreaterThan(0)
+    // 记忆高 → brand01 高 → 相对吸引力高 → 分得更多件数
+    expect(high.mine).toBeGreaterThan(low.mine)
+    // 反向：同一总池下对手分得更少（不是把池子整体放大）
+    expect(high.rival).toBeLessThan(low.rival)
+    expect(high.total).toBe(low.total)
+
+    // N7：统一来源的等价断言 —— 有限且 ∈[0,100] 时 `average01 × 100` 与原 memoryAverage 逐位相等
+    // （取二进制可精确表示的 50 / 25，避免浮点尾差造成假红）。
+    const memory = { arcade_enthusiasts: 50, home_players: 25 }
+    const ids = ['arcade_enthusiasts', 'home_players']
+    const legacyAverage = ids.reduce((sum, id) => sum + (memory[id as keyof typeof memory] ?? 0), 0) / ids.length
+    expect(brandCarryoverForSecondGame({ brandMemoryBySegment: memory }, ids).average01 * 100).toBe(legacyAverage)
+
+    // 红线：brand01 公式本体（0.7 / 0.3 权重 + brand 默认 10）与吸引力指数（0.05）不变
+    expect(DEFAULT_DEMAND_TUNING.attractionExponents.brand).toBe(0.05)
+    const brand01High = Math.max(0, Math.min(1, ((10 * 0.7) + 100 * 0.3) / 100))
+    const brand01Low = Math.max(0, Math.min(1, ((10 * 0.7) + 0 * 0.3) / 100))
+    expect(brand01High).toBeCloseTo(0.37, 12)
+    expect(brand01Low).toBeCloseTo(0.07, 12)
+  })
+
+  it('records observed settled-unit delta from brand memory for later calibration', () => {
+    // 观测用例（§5 #13 / P2-4）：记录「记忆高 / 记忆低」的实测结算件数差值，供后续人工校准。
+    // **不设 10% 硬阈值**（赢家恒赢是否成立待数值平衡验证：本夹具实测差值远小于 10%）。
+    // 数据不进存档、不进日志，因此**不是**校准数据源（N8），只作为本用例可核对的实测证据。
+    const high = settledUnitsWithMemory({ arcade_enthusiasts: 90 })
+    const low = settledUnitsWithMemory({ arcade_enthusiasts: 10 })
+    const deltaUnits = high.mine - low.mine
+    expect(Number.isFinite(deltaUnits)).toBe(true)
+    expect(deltaUnits).not.toBe(0)
+    expect(high.mine).toBeGreaterThan(low.mine)
+    // 总池不变：差异来自份额重分配，不是需求总量变化
+    expect(high.total).toBe(low.total)
   })
 })

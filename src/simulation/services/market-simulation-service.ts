@@ -13,6 +13,9 @@
 import { TUNING } from '@content/tuning'
 import genres from '@content/genres.json'
 import { REC03_MODULES, REC03_SEGMENT_MAP } from '@content/rec03-content'
+// TASK-BRAND-NUMERIC-001 §2.1 ⑥：结算侧 `memoryAverage` 与设计台 `brandCarryover01` 同源
+// （该模块只 import type，运行时无反向依赖，不构成层间循环）。
+import { brandCarryoverForSecondGame } from '@application/queries/brand-carryover'
 import {
   buildDemandScopesForDay,
   genreSegmentAffinity,
@@ -352,8 +355,14 @@ export class MarketSimulationService {
       const genreMatch = segmentIds.length > 0 ? affinitySum / segmentIds.length : 0
       const priorDayMarketingSpendCents = this.priorDayMarketingSpend(product, dayIndex)
       const company = world.companies.find((item) => item.id === product.companyId)
-      const memoryValues = segmentIds.map((segmentId) => company?.brandMemoryBySegment?.[segmentId] ?? 0)
-      const memoryAverage = memoryValues.length === 0 ? 0 : memoryValues.reduce((sum, value) => sum + value, 0) / memoryValues.length
+      // TASK-BRAND-NUMERIC-001 §2.1 ⑥ / §2.6：结算侧 `memoryAverage` 与设计台 `brandCarryover01`
+      // **同源**（同一派生函数）。此处 `segmentIds` 已是消费者客群 id（`:320`），无需再映射。
+      // 有限且 ∈[0,100] 时 `average01 × 100` 与旧 memoryAverage 数值等价；NaN/越界按 §6 #3 夹逼
+      // 属行为改善。下面的 brand01 公式逐字不变。
+      const memoryAverage = brandCarryoverForSecondGame(
+        { brandMemoryBySegment: company?.brandMemoryBySegment ?? {} },
+        segmentIds,
+      ).average01 * 100
       priorDaySpendByProduct.set(product.id, priorDayMarketingSpendCents)
       const paidMarketingLift = computeMarketingLift(
         priorDayMarketingSpendCents,

@@ -4,54 +4,93 @@ import { t } from '@ui/state/game-store'
 
 export type PrototypeKind = 'duel' | 'shooter' | 'puzzle'
 type Move = 'left' | 'right' | 'up' | 'down' | 'attack' | 'guard'
-const initial = { turn: 0, player: 12, opponent: 2, hits: 0, health: 3, point: 0, flash: false }
-const walls = [6, 8, 16, 18]
-
-function movePrototype(state: typeof initial, kind: PrototypeKind, pressure: boolean, move: Move) {
-  const { player, opponent, turn, hits } = state
-  const next = { ...state, turn: turn + 1, flash: false }
-  if (kind === 'puzzle') {
-    const destination = move === 'left' && player % 5 > 0 ? player - 1
-      : move === 'right' && player % 5 < 4 ? player + 1
-      : move === 'up' && player >= 5 ? player - 5
-      : move === 'down' && player < 20 ? player + 5 : player
-    if (!walls.includes(destination)) next.player = destination
-    next.point = state.point || Number(next.player === 24)
-    next.hits = Number(next.player === 4 && (!pressure || next.point > 0)) * 3
-    next.flash = next.hits > 0 || next.point > state.point
-  } else if (kind === 'shooter') {
-    if (move === 'left' && player % 5 > 0) next.player--
-    if (move === 'right' && player % 5 < 4) next.player++
-    next.flash = move === 'attack' && player % 5 === opponent % 5 && (pressure || turn % 3 !== 1)
-    next.hits = hits + Number(next.flash)
-    next.health -= Number(turn % 4 === 3 && next.player % 5 === opponent % 5 && !next.flash)
-    next.opponent = (opponent + (pressure ? 2 : 1)) % 5
-  } else {
-    const incoming = turn % 3 === 1
-    next.flash = pressure ? move === 'attack' && !incoming : move === 'guard' && incoming
-    next.hits = hits + Number(next.flash)
-    next.health -= Number(incoming && move !== 'guard')
-    next.opponent = incoming ? 13 : 14
-  }
-  return next
+type Intent = 'incoming' | 'opening' | 'target' | 'shield' | 'getKey' | 'exit'
+type PrototypeState = {
+  turn: number
+  player: number
+  opponent: number
+  hits: number
+  health: number
+  point: number
+  flash: boolean
+  intent: Intent
+  hasKey: boolean
 }
 
+const walls = [6, 8, 16, 18]
 const notes = {
   pulse: [110, 110, 165, 110, 147, 110, 196, 147],
   melody: [262, 330, 392, 330, 294, 349, 440, 392],
 }
 
+function initialState(kind: PrototypeKind, concept: StudioConcept): PrototypeState {
+  const intent: Intent = kind === 'duel' ? 'opening'
+    : kind === 'shooter' ? 'target'
+      : concept.loop === 'pressure' ? 'getKey' : 'exit'
+  return { turn: 0, player: 12, opponent: kind === 'duel' ? 14 : 2, hits: 0, health: 3, point: 0, flash: false, intent, hasKey: false }
+}
+
+function nextIntent(state: PrototypeState, kind: PrototypeKind, concept: StudioConcept): Intent {
+  if (kind === 'duel') return state.intent === 'incoming' ? 'opening' : 'incoming'
+  if (kind === 'shooter') {
+    if (concept.loop === 'pressure') return 'target'
+    return state.intent === 'shield' ? 'target' : 'shield'
+  }
+  return concept.loop === 'pressure' && !state.hasKey ? 'getKey' : 'exit'
+}
+
+function movePrototype(state: PrototypeState, kind: PrototypeKind, concept: StudioConcept, move: Move): PrototypeState {
+  const pressure = concept.loop === 'pressure'
+  const next = { ...state, turn: state.turn + 1, flash: false }
+  const currentIntent = state.intent
+
+  if (kind === 'puzzle') {
+    const destination = move === 'left' && state.player % 5 > 0 ? state.player - 1
+      : move === 'right' && state.player % 5 < 4 ? state.player + 1
+        : move === 'up' && state.player >= 5 ? state.player - 5
+          : move === 'down' && state.player < 20 ? state.player + 5 : state.player
+    if (!walls.includes(destination)) next.player = destination
+    const reachedKey = next.player === 4
+    const reachedExit = next.player === 24
+    next.hasKey = state.hasKey || reachedKey
+    const exitReady = !pressure || next.hasKey
+    next.flash = reachedKey || (reachedExit && exitReady)
+    next.point = state.point || Number(reachedExit && exitReady)
+    next.hits = state.hits + Number(reachedKey && pressure)
+  } else if (kind === 'shooter') {
+    if (move === 'left' && state.player % 5 > 0) next.player--
+    if (move === 'right' && state.player % 5 < 4) next.player++
+    next.flash = move === 'attack' && state.player % 5 === state.opponent % 5 && (pressure || currentIntent !== 'shield')
+    next.hits = state.hits + Number(next.flash)
+    next.opponent = (state.opponent + (pressure ? 2 : 1)) % 5
+  } else {
+    const incoming = currentIntent === 'incoming'
+    next.flash = pressure ? move === 'attack' && !incoming : move === 'guard' && incoming
+    next.hits = state.hits + Number(next.flash)
+    next.opponent = incoming ? 13 : 14
+  }
+  next.intent = nextIntent(next, kind, concept)
+  return next
+}
+
+/** 序列播完即结束；每一条默认序列在核心 4 维各配置下至少给一次可见反馈，且不制造终局态。 */
+function demoSequence(kind: PrototypeKind): Move[] {
+  if (kind === 'duel') return ['guard', 'guard', 'attack', 'attack', 'guard']
+  if (kind === 'shooter') return ['attack', 'left', 'left', 'left', 'right']
+  return ['left', 'left', 'up', 'up', 'right', 'right', 'right', 'right']
+}
+
 export function ConceptPrototype({ kind, concept }: { kind: PrototypeKind; concept: StudioConcept }) {
-  const [state, setState] = useState({ ...initial, opponent: kind === 'duel' ? 14 : 2 })
+  const [state, setState] = useState<PrototypeState>(() => initialState(kind, concept))
   const audio = useRef<AudioContext | null>(null)
   const replay = useRef<ReturnType<typeof setInterval> | undefined>()
   const [listening, setListening] = useState(false)
   const [replaying, setReplaying] = useState(false)
   const [audioError, setAudioError] = useState(false)
-  const pressure = concept.loop === 'pressure'
-  const finished = state.hits >= 3 || state.health <= 0
+  const finished = state.hits >= 3 || state.point > 0
   const controls: Move[] = kind === 'duel' ? ['attack', 'guard']
     : kind === 'shooter' ? ['left', 'right', 'attack'] : ['left', 'up', 'down', 'right']
+  const clue = state.intent
   useEffect(() => () => {
     clearInterval(replay.current)
     void audio.current?.close()
@@ -101,24 +140,22 @@ export function ConceptPrototype({ kind, concept }: { kind: PrototypeKind; conce
     }
   }
 
-  const clue = kind === 'duel' ? (state.turn % 3 === 1 ? 'incoming' : 'opening')
-    : kind === 'shooter' ? (pressure || state.turn % 3 !== 1 ? 'target' : 'shield') : pressure && !state.point ? 'getKey' : 'exit'
-  const step = (move: Move) => { if (!finished) setState((prior) => movePrototype(prior, kind, pressure, move)) }
+  const step = (move: Move) => {
+    if (!finished && !replaying) setState((prior) => movePrototype(prior, kind, concept, move))
+  }
   const restart = () => {
     clearInterval(replay.current)
     setReplaying(false)
-    setState({ ...initial, opponent: kind === 'duel' ? 14 : 2 })
+    setState(initialState(kind, concept))
   }
   const playDemo = () => {
     restart()
     setReplaying(true)
-    const sequence: Move[] = kind === 'duel' ? ['attack', 'guard', 'attack', 'attack', 'guard']
-      : kind === 'shooter' ? ['attack', 'right', 'attack', 'left', 'attack']
-        : ['right', 'right', 'down', 'down', 'up', 'up', 'up', 'up']
+    const sequence = demoSequence(kind)
     let index = 0
     replay.current = setInterval(() => {
       const move = sequence[index++]
-      if (move) setState((prior) => prior.hits >= 3 || prior.health <= 0 ? prior : movePrototype(prior, kind, pressure, move))
+      if (move) setState((prior) => movePrototype(prior, kind, concept, move))
       if (index >= sequence.length) {
         clearInterval(replay.current)
         setReplaying(false)
@@ -128,12 +165,12 @@ export function ConceptPrototype({ kind, concept }: { kind: PrototypeKind; conce
 
   return <div className="concept-machine">
     <div className="concept-screen" data-art={concept.art} data-scope={concept.scope} data-kind={kind}
-      data-pose={state.flash ? 'strike' : state.turn % 3 === 1 ? 'windup' : 'idle'}
-      data-impact={concept.effects === 'impact' && state.flash} tabIndex={0} aria-label={t('editor.stage')}
+      data-pose={state.flash ? 'strike' : state.intent === 'incoming' ? 'windup' : 'idle'}
+      data-flash={state.flash} tabIndex={0} aria-label={t('editor.stage')}
       onKeyDown={(event) => {
         const keys: Record<string, Move> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', z: 'attack', x: 'guard' }
         const move = keys[event.key]
-        if (move && controls.includes(move)) { event.preventDefault(); if (!replaying) step(move) }
+        if (move && controls.includes(move)) { event.preventDefault(); step(move) }
       }}>
       <div className="concept-hud"><span>{t(`editor.kind.${kind}`)}</span><span>{kind !== 'puzzle' && `${state.hits}/3 · ${'♥'.repeat(state.health)}`}</span></div>
       <div className={kind === 'duel' ? 'concept-arena duel' : 'concept-arena'}>
@@ -141,17 +178,24 @@ export function ConceptPrototype({ kind, concept }: { kind: PrototypeKind; conce
           {state.player === index && <i className="concept-sprite player" />}
           {kind !== 'puzzle' && state.opponent === index && <i className={state.flash ? 'concept-sprite rival hit' : 'concept-sprite rival'} />}
           {kind === 'puzzle' && index === 4 && <span>▣</span>}
-          {kind === 'puzzle' && index === 24 && pressure && !state.point && <span>◆</span>}
+          {kind === 'puzzle' && index === 24 && pressureGoal(concept) && !state.point && <span>◆</span>}
         </div>)}
       </div>
-      <p role="status" className="concept-status">{t(`editor.clue.${finished ? state.hits >= 3 ? 'won' : 'lost' : clue}`)}</p>
+      <p data-testid="opponent-cue" data-beat={state.turn}>{t('editor.nextAction')
+        .replace('{action}', t(`editor.clue.${clue}`))
+        .replace('{beat}', String(state.turn))}</p>
+      <p role="status" className="concept-status">{t(`editor.clue.${finished ? state.point > 0 ? 'won' : 'lost' : clue}`)}</p>
     </div>
     <div className="concept-controls">
       {controls.map((move) => <button className="btn btn-secondary" type="button" key={move} disabled={finished || replaying} onClick={() => step(move)}>{t(`editor.move.${move}`)}</button>)}
-      <button className="btn btn-secondary" type="button" onClick={restart}>{t('editor.reset')}</button>
+      <button className="btn btn-secondary" type="button" disabled={replaying} onClick={restart}>{t('editor.reset')}</button>
       <button className="btn btn-secondary" type="button" disabled={replaying} onClick={playDemo}>{t('editor.replay')}</button>
       <button className="btn btn-secondary" type="button" onClick={playMusic}>{t(listening ? 'editor.stop' : 'editor.listen')}</button>
     </div>
     {audioError && <p role="alert">{t('editor.audioError')}</p>}
   </div>
+}
+
+function pressureGoal(concept: StudioConcept): boolean {
+  return concept.loop === 'pressure'
 }

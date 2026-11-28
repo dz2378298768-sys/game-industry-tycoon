@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, within } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { NewProject } from '@ui/pages/new-project'
 import { useGameStore } from '@ui/state/game-store'
@@ -277,5 +277,46 @@ describe('P-03/P-04 立项两步向导', () => {
       ['MOD-CORE-ACTION', 3], ['MOD-SYSTEM-PROGRESSION', 3], ['MOD-CONTENT-EPISODES', 3],
     ])
     customRender.unmount()
+  })
+
+  it('advanced options blocked when requirements exist: aria-disabled and condition texts', () => {
+    boot()
+    render(<NewProject onNavigate={vi.fn()} initialGenreId="fighting" />)
+    const editor = within(screen.getByRole('region', { name: '游戏设计台' }))
+    fireEvent.change(editor.getByLabelText('动画制作范围'), { target: { value: 'bespoke' } })
+    fireEvent.change(editor.getByLabelText('配乐实现'), { target: { value: 'adaptive' } })
+
+    const lock = screen.getByTestId('lock-snapshot') as HTMLButtonElement
+    expect(lock.getAttribute('aria-disabled')).toBe('true')
+    const requirements = editor.getByTestId('concept-requirements').textContent ?? ''
+    expect(requirements).toContain('专属演出需要精灵动画工具。')
+    expect(requirements).toContain('动态配乐需要音效编辑工具。')
+    expect(requirements).toContain('早期街机可使用单段循环配乐。')
+    expect(requirements).toContain('需完成首款产品')
+    expect(screen.getByTestId('product-name')).toBeTruthy()
+  })
+
+  it('prototype outcome leaves estimates ledger and save unchanged', () => {
+    const gw = boot()
+    const companyId = gw.getPlayerCompany()!.id
+    window.localStorage.clear()
+    const saveBefore = JSON.stringify(gw.serialize())
+    const transactionsBefore = gw.finance.getLedger().getTransactionsByCompany(companyId).length
+    const previewSpy = vi.spyOn(gw, 'previewExecutionProject')
+    vi.useFakeTimers()
+    render(<NewProject onNavigate={vi.fn()} initialGenreId="fighting" />)
+    const editor = within(screen.getByRole('region', { name: '游戏设计台' }))
+    const callsAfterRender = previewSpy.mock.calls.length
+
+    fireEvent.click(editor.getByRole('button', { name: /攻击/ }))
+    fireEvent.click(editor.getByRole('button', { name: /防守/ }))
+    fireEvent.click(editor.getByRole('button', { name: '重放同一段操作' }))
+    act(() => { vi.advanceTimersByTime(420 * 12) })
+
+    expect(previewSpy.mock.calls.length).toBe(callsAfterRender)
+    expect(JSON.stringify(gw.serialize())).toBe(saveBefore)
+    expect(gw.finance.getLedger().getTransactionsByCompany(companyId).length).toBe(transactionsBefore)
+    expect(window.localStorage.getItem('prototype-hits')).toBeNull()
+    vi.useRealTimers()
   })
 })

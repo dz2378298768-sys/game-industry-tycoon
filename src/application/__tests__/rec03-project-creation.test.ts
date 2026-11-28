@@ -3,6 +3,7 @@ import { createGameWorld } from '@application/factories/create-game-world'
 import type { BlueprintDraftInput } from '@application/mediators/game-world'
 import { parseSave } from '@infrastructure/storage/save-schema'
 import { DEFAULT_CONCEPT } from '@domain/entities/studio-concept'
+import type { Product } from '@domain/entities/product'
 
 function setup() {
   const world = createGameWorld(73)
@@ -51,6 +52,15 @@ describe('REC-03 project creation contract', () => {
     expect(world.createExecutionProject(input).errorCode).toBe('STUDIO_CONCEPT_REQUIREMENTS')
     expect(world.startStudioResearch('spriteTools').success).toBe(true)
     world.advanceSimulation(30)
+    // C §4：研究完成但第一款产品数为 0 时，高级 2 维仍只在预览态开放。
+    expect(world.previewExecutionProject(input).errorCode).toBe('STUDIO_CONCEPT_REQUIREMENTS')
+    world.world.products.push({
+      id: 'completed-first-game', sourceProjectId: 'legacy-1', companyId: world.getPlayerCompany()!.id,
+      name: 'First Game', genreId: 'fighting', audienceSegmentIds: [], supportedPlatformIds: [], launchDay: 0,
+      launchPriceCents: null, qualityProfile: { gameplay: 60, technical: 60, content: 60, art: 60, innovation: 60 },
+      defectLevel: 0, finalQualityScore: 60, reviewScore: null, brandImpact: 0, lifecycleStage: 'retired',
+      awarenessByMarket: {}, salesByPeriod: [], status: 'retired', version: 1, createdAt: 0, updatedAt: 0,
+    } as Product)
     expect(world.previewExecutionProject(input).success).toBe(true)
     expect(world.createExecutionProject({ ...input, studioConcept: { ...DEFAULT_CONCEPT, soundtrack: 'adaptive' } }).errorCode)
       .toBe('STUDIO_CONCEPT_REQUIREMENTS')

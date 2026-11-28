@@ -52,7 +52,7 @@ import {
 import { createAiStaff, findAiSpec, seedDueAiCompanies } from '@content/ai-companies'
 import { createOpeningMarketProducts, seedRegionalLaunchAwareness } from '@content/opening-market'
 import { STUDIO_RESEARCH } from '@content/studio-research'
-import { conceptRequirements, conceptWork, prototypeForGenre } from '@content/studio-concepts'
+import { conceptUnlockState, conceptWork, prototypeForGenre } from '@content/studio-concepts'
 import { CONCEPT_OPTIONS, type StudioConcept } from '@domain/entities/studio-concept'
 import { buildDemandScopesForDay } from '@content/c1-content'
 import { CATALOG_UPDATE_COST_CENTS, CATALOG_UPDATE_COOLDOWN_DAYS, REGIONAL_CAMPAIGN_COST_CENTS } from '@content/catalog-maintenance'
@@ -1165,7 +1165,13 @@ export class GameWorld {
       !(options as readonly string[]).includes(concept[key as keyof StudioConcept])))) {
       return { success: false, errorCode: 'REC03_INPUT_INVALID', message: 'invalid studio concept' }
     }
-    if (concept && params.platformTargets.some((platform) => conceptRequirements(concept, platform, completionDays, this.dayIndex).length > 0)) {
+    if (concept && params.platformTargets.some((platform) => !conceptUnlockState(concept, {
+      researchCompletionDays: completionDays,
+      products: this.world.products,
+      companyId: this.getPlayerCompany()?.id ?? '',
+      currentDayIndex: this.dayIndex,
+      platform,
+    }).canFinalize)) {
       return { success: false, errorCode: 'STUDIO_CONCEPT_REQUIREMENTS', message: 'unmet studio concept requirements' }
     }
     const extraWork = concept ? conceptWork(concept) : undefined

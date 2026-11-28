@@ -15,6 +15,27 @@ export function conceptRequirements(concept: StudioConcept, platform: string, re
   return requirements
 }
 
+/** C §4.3：高级 2 维解锁派生。核心 4 维无条件可定稿；cityId 不在此入参。 */
+export function conceptUnlockState(
+  concept: StudioConcept,
+  ctx: {
+    researchCompletionDays: Record<string, number>
+    products: Array<{ companyId: string; status: 'active' | 'retired' }>
+    companyId: string
+    currentDayIndex: number
+    platform: string
+  },
+): { canFinalize: boolean; conditions: string[] } {
+  const baseConditions = conceptRequirements(concept, ctx.platform, ctx.researchCompletionDays, ctx.currentDayIndex)
+  const hasAdvancedOption = concept.scope === 'bespoke' || concept.soundtrack === 'adaptive'
+  const hasCompletedProduct = ctx.products.some(
+    (product) => product.companyId === ctx.companyId && (product.status === 'active' || product.status === 'retired'),
+  )
+  const productCountConditions = hasAdvancedOption && !hasCompletedProduct ? ['editor.requires.product'] : []
+  const conditions = [...baseConditions, ...productCountConditions]
+  return { canFinalize: conditions.length === 0, conditions }
+}
+
 export function conceptWork(concept: StudioConcept): Record<BlueprintDiscipline, number> {
   return {
     design: concept.loop === 'pressure' ? 5 : 0,

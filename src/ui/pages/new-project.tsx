@@ -11,7 +11,8 @@ import { moduleLabel } from '@ui/components/module-label'
 import { formatUnitPrice } from '@ui/components/money-format'
 import { ConceptCard, ConceptEditor } from '@ui/components/concept-editor'
 import { DEFAULT_CONCEPT, type StudioConcept } from '@domain/entities/studio-concept'
-import { conceptRequirements, prototypeForGenre } from '@content/studio-concepts'
+import { conceptUnlockState, prototypeForGenre } from '@content/studio-concepts'
+import { brandHintForSecondGame } from '@application/queries/concept-brand-hint'
 import { earlyArcadeDemand } from '@content/opening-regions'
 
 interface Props {
@@ -59,11 +60,22 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, initia
   const segments = availableSegments(dayIndex)
   const effectivePlatformId = platformId || platforms[0]?.id || ''
   const prototypeKind = prototypeForGenre(genreId)
-  const requirements = prototypeKind ? conceptRequirements(concept, effectivePlatformId, company?.researchCompletionDays ?? {}, dayIndex) : []
+  // C §4：cityId 已由平台选择/availablePlatforms 解析，conceptUnlockState 只消费 platform。
+  const unlockContext = {
+    researchCompletionDays: company?.researchCompletionDays ?? {},
+    products: allProducts,
+    companyId: company?.id ?? '',
+    currentDayIndex: dayIndex,
+    platform: effectivePlatformId,
+  }
+  const unlockStateFor = (candidate: StudioConcept) => conceptUnlockState(candidate, unlockContext)
+  const requirements = prototypeKind ? unlockStateFor(concept).conditions : []
+  const brandHint = company ? brandHintForSecondGame(company, allProducts, dayIndex) : undefined
   const homeMarket = company ? getCity(company.cityId)?.regionId : undefined
   const homePreference = earlyArcadeDemand(homeMarket, effectivePlatformId)?.featuredGenre
   const contentName = (entry: { displayName: string; displayNameZh: string }) =>
     locale === 'zh-CN' ? entry.displayNameZh : entry.displayName
+  const segmentLabels = Object.fromEntries(segments.map((segment) => [segment.id, contentName(segment)]))
   const chosenSegments = segments.filter((segment) => segmentIds.includes(segment.id)).map(contentName)
   const listFormat = new Intl.ListFormat(locale)
   const activeResearch = STUDIO_RESEARCH.filter((item) =>
@@ -258,7 +270,10 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, initia
           </div>
           {prototypeKind && <ConceptEditor key={prototypeKind} kind={prototypeKind} name={productName} concept={concept}
             onChange={(next) => { setConcept(next); setErrorKey(null) }} requirements={requirements} audience={chosenSegments}
-            marketPreference={homePreference} work={previewWork} previewWork={(candidate) => {
+            marketPreference={homePreference} work={previewWork} estimates={preview?.estimates}
+            lockedEstimates={preview?.snapshot?.estimates ?? undefined} brandHint={brandHint} segmentLabels={segmentLabels}
+            canAdoptReference={(candidate) => unlockStateFor(candidate).canFinalize}
+            previewWork={(candidate) => {
               const outcome = canLock ? previewExecutionProject(draftInput(candidate)) : null
               return outcome?.preview?.estimates?.workUnits.byDiscipline
             }} />}

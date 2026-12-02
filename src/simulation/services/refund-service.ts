@@ -120,6 +120,21 @@ export class RefundService {
 
   constructor(private readonly deps: RefundServiceDeps) {}
 
+  /** 使用与草稿世界相同的复制器，按对象身份保留当前批次和桶中的旧批次。 */
+  fork(depsOverride: Partial<RefundServiceDeps>, clone: <T>(value: T) => T): RefundService {
+    const fork = new RefundService({ ...this.deps, ...depsOverride })
+    fork.postedUnitsByRecord = clone(this.postedUnitsByRecord)
+    fork.countedBatchIds = clone(this.countedBatchIds)
+    fork.indexSeeded = this.indexSeeded
+    fork.dueIndex = clone(this.dueIndex)
+    fork.indexedBatchCount = this.indexedBatchCount
+    fork.lastIndexedBatchId = this.lastIndexedBatchId
+    fork.scannedThroughDay = this.scannedThroughDay
+    fork.appendedTxKeys = clone(this.appendedTxKeys)
+    fork.eventIds = clone(this.eventIds)
+    return fork
+  }
+
   private seedPostedUnits(world: WorldState): void {
     if (this.indexSeeded) return
     for (const b of world.refundBatches) {

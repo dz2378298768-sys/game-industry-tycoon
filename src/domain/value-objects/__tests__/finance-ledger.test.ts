@@ -5,7 +5,127 @@
 import { describe, it, expect } from 'vitest'
 import { UnifiedLedger } from '@domain/entities/finance'
 import { FIN_ERROR, FinanceError, LedgerInconsistentError } from '@domain/entities/finance'
+import { gregorianToDayIndex } from '@domain/value-objects/day-index'
 import { makeLedger, makeInput, postAdvance, DAY } from './finance-fixtures'
+
+describe('UnifiedLedger.fork', () => {
+  it('保留全量流水和已有冲销的幂等引用，新冲销只改分支内交易', () => {
+    const ledger = makeLedger({ replayMaxTransactions: 1 })
+    const opening = postAdvance(ledger, 'c1', 1_000, 5).result!.transaction
+    const sale = makeInput({
+      companyId: 'c1', idempotencyKey: 'sale', day: 8, category: 'sales_revenue',
+      amountCents: 300, description: '销售', source: 'player_authorized', cashFlowType: 'investing',
+      postedAt: 12, referenceId: 'receipt',
+    })
+    const original = ledger.postTransaction(sale).result!.transaction
+    const reversal = ledger.reverseTransaction(original.transactionId, '退款', 'refund:sale').result!
+    postAdvance(ledger, 'c2', 500, 6)
+    const parentTransactions = ledger.getAllTransactions()
+    const fork = ledger.fork()
+    const forkTransactions = fork.getAllTransactions()
+
+    expect(forkTransactions).toStrictEqual(parentTransactions)
+    expect(fork.getCashBalance('c1')).toBe(1_000)
+    expect(fork.getCashBalance('c2')).toBe(500)
+    forkTransactions.forEach((tx, index) => {
+      expect(tx).not.toBe(parentTransactions[index])
+      expect(fork.getTransactionById(tx.transactionId)).toBe(tx)
+      expect(fork.getTransactionByKeyInCompany(tx.companyId, tx.idempotencyKey)).toBe(tx)
+    })
+    const duplicateSale = fork.postTransaction(sale).result!
+    expect(duplicateSale.idempotent).toBe(true)
+    expect(duplicateSale.transaction).toBe(forkTransactions[1])
+    expect(duplicateSale.transaction.reversedBy).toBe(reversal.transactionId)
+    const duplicateRefund = fork.reverseTransaction(original.transactionId, '重试', 'refund:sale')
+    expect(duplicateRefund.idempotent).toBe(true)
+    expect(duplicateRefund.result).toBe(forkTransactions[2])
+    expect(duplicateRefund.result!.reversalOf).toBe(original.transactionId)
+
+    const forkReversal = fork.reverseTransaction(opening.transactionId, '分支冲销', 'fork:reverse').result!
+    expect(forkTransactions[0]).toMatchObject({ status: 'reversed', reversedBy: forkReversal.transactionId })
+    expect(opening).toMatchObject({ status: 'posted', reversedBy: null })
+    expect(ledger.getAllTransactions()).toStrictEqual(parentTransactions)
+    expect(ledger.getTransactionById(forkReversal.transactionId)).toBeUndefined()
+    expect(ledger.getTransactionByKeyInCompany('c1', 'fork:reverse')).toBeUndefined()
+    expect(ledger.getCashBalance('c1')).toBe(1_000)
+    expect(fork.getCashBalance('c1')).toBe(0)
+  })
+
+  it('复制开户时间和沙盒守卫，并保留已裁剪的幂等日期窗口', () => {
+    const ledger = makeLedger({ idempotencyRetentionDays: 3 })
+    postAdvance(ledger, 'c1', 1_000, 5)
+    postAdvance(ledger, 'c1', 500, 10, 'recent')
+    ledger.registerCompany('empty', 11)
+    ledger.setSandboxObserved('c1', true)
+    const fork = ledger.fork()
+    const expense = makeInput({
+      companyId: 'c1', idempotencyKey: 'spend', day: 11, category: 'marketing',
+      amountCents: -100, description: '营销', source: 'player_authorized',
+    })
+
+    expect(fork.getAccount('c1')).toMatchObject({ openedAt: 5, state: 'frozen' })
+    expect(fork.getAccount('empty')).toMatchObject({ openedAt: 11, cashBalanceCents: 0 })
+    expect(fork.postTransaction(expense).errorCode).toBe(FIN_ERROR.SANDBOX_PLAYER_EXPENSE_BLOCKED)
+    expect(postAdvance(fork, 'c1', 1_000, 5).result!.idempotent).toBe(true)
+    // 观测窗口不影响公开的幂等查询；验证实际保存的日期，而非仅验证能去重。
+    expect([...fork['idempotencyDay']]).toEqual([['c1\u0000recent', 10]])
+    fork.pruneIdempotency(14)
+    expect(fork['idempotencyDay'].size).toBe(0)
+    expect(ledger['idempotencyDay'].size).toBe(1)
+
+    fork.registerCompany('fork-only', 12)
+    fork.setSandboxObserved('c1', false)
+    expect(fork.postTransaction(expense).success).toBe(true)
+    expect(ledger.getAccount('fork-only')).toBeUndefined()
+    expect(ledger.isSandboxObserved('c1')).toBe(true)
+  })
+
+  it('完整复制已取消承诺的字段、关联流水和登记顺序', () => {
+    const january = gregorianToDayIndex(2026, 1, 15)
+    const february = gregorianToDayIndex(2026, 2, 15)
+    const march = gregorianToDayIndex(2026, 3, 15)
+    const ledger = makeLedger()
+    postAdvance(ledger, 'c1', 1_000, january)
+    const budget = {
+      companyId: 'c1', commitmentId: 'z-budget', sourceType: 'employment_salary' as const,
+      sourceRef: 'employee', amountCents: 100, period: 'monthly' as const, startAt: january, endAt: march,
+    }
+    const salary = makeInput({
+      companyId: 'c1', idempotencyKey: 'salary:jan', day: january, category: 'salary',
+      amountCents: -100, description: '月薪', referenceId: budget.commitmentId,
+    })
+    expect(ledger.registerCommitment(budget).success).toBe(true)
+    expect(ledger.registerCommitment({ ...budget, commitmentId: 'a-budget' }).success).toBe(true)
+    const januaryTx = ledger.postTransaction(salary).result!.transaction
+    expect(ledger.settleCommitment('c1', budget.commitmentId, 100, januaryTx.transactionId).success).toBe(true)
+    expect(ledger.releaseCommitment('c1', budget.commitmentId, '2026-03').success).toBe(true)
+    const fork = ledger.fork()
+
+    expect(fork.getCommitments('c1')).toStrictEqual(ledger.getCommitments('c1'))
+    expect(fork.getCommitments('c1').map((c) => c.commitmentId)).toEqual(['z-budget', 'a-budget'])
+    const parent = ledger.requireSettlable('c1', budget.commitmentId, 100, '2026-02')
+    const branch = fork.requireSettlable('c1', budget.commitmentId, 100, '2026-02')
+    if (!('commitment' in parent) || !('commitment' in branch)) throw new Error('二月应仍可结算')
+    expect(branch.commitment).toMatchObject({
+      state: 'cancelled', cancelEffectiveMonth: '2026-03', releasedCents: 100, releasedPeriods: 1,
+      cancelledAtPeriods: 2, realizedCents: 100, linkedTxIds: [januaryTx.transactionId],
+    })
+    expect(branch.commitment).not.toBe(parent.commitment)
+    expect(branch.commitment.linkedTxIds).not.toBe(parent.commitment.linkedTxIds)
+    expect(fork.registerCommitment(budget).idempotent).toBe(true)
+    expect(fork.releaseCommitment('c1', budget.commitmentId, '2026-03').idempotent).toBe(true)
+
+    const februaryTx = fork.postTransaction({ ...salary, idempotencyKey: 'salary:feb', day: february }).result!.transaction
+    expect(fork.settleCommitment('c1', budget.commitmentId, 100, februaryTx.transactionId).result!.commitment).toMatchObject({
+      realizedCents: 200, linkedTxIds: [januaryTx.transactionId, februaryTx.transactionId],
+    })
+    expect(fork.registerCommitment({ ...budget, commitmentId: 'fork-only' }).success).toBe(true)
+    expect(ledger.getCommitment('c1', budget.commitmentId)!.realizedCents).toBe(100)
+    expect(ledger.getCommitments('c1').map((c) => c.commitmentId)).toEqual(['z-budget', 'a-budget'])
+    expect(ledger.getCashBalance('c1')).toBe(900)
+    expect(fork.getCashBalance('c1')).toBe(800)
+  })
+})
 
 describe('TC-01 / INV-1：唯一现金入口与派生余额（F-01 方案 a）', () => {
   it('跨公司批次失败后，余额索引和流水一起回滚', () => {

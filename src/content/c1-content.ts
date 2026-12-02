@@ -10,6 +10,7 @@ import platformSegmentShareRows from '@content/platform-segment-share.json'
 import priceReferenceRows from '@content/price-reference.json'
 import genreSegmentAffinityRows from '@content/genre-segment-affinity.json'
 import { dayIndexToGregorian, gregorianToDayIndex, isLeapYear, dayOfYear } from '@domain/value-objects/day-index'
+import { hasActiveMigration, redistributeSegmentShares } from '@content/segment-population'
 import type { DemandScopeInput } from '@simulation/services/demand-pool'
 
 export const C1_DEFAULT_REFERENCE_PRICE_CENTS = 2999
@@ -258,6 +259,61 @@ export function buildDemandScopesForDay(params: {
           availability,
         })
       }
+    }
+  }
+  return applySegmentMigration(scopes, year)
+}
+
+/**
+ * P2 POPs（BATCH-P2-001 §4.3 POP-2）：按史实迁移表把人口从一个客群搬到另一个客群。
+ *
+ * **为什么必须按市场跨平台聚合**：迁移天生是跨平台的——街机爱好者从街机迁往家用机，
+ * 而这两个客群从不出现在同一个平台上。若按「平台×市场」分组再分配，迁移永远不会触发。
+ *
+ * 做法：
+ * 1. 同一市场内，把每个客群在**所有平台**上的受众量加总，得到该客群的人口
+ * 2. 转成份额交给 `redistributeSegmentShares` 做守恒再分配
+ * 3. 逐 scope 按「该客群新份额 ÷ 原份额」等比缩放 `segmentShare`
+ *
+ * 守恒性：份额总和不变 ⇒ 该市场总人口不变，只是换了主人。
+ * 无生效迁移的年份走早退分支，**逐位不变**（§4.4 口径 4）。
+ *
+ * 受众量在此内联计算（`installBase × activity × marketShare × segmentShare`），
+ * 与 `demand-pool.ts:computeAudienceUnits` 同式——content 层不反向依赖 simulation 层，
+ * 这是刻意的依赖方向约束，不是重复实现。
+ */
+function applySegmentMigration(scopes: DemandScopeInput[], year: number): DemandScopeInput[] {
+  if (!hasActiveMigration(year) || scopes.length <= 1) return scopes
+  const byMarket = new Map<string, DemandScopeInput[]>()
+  for (const scope of scopes) {
+    const group = byMarket.get(scope.marketId)
+    if (group === undefined) byMarket.set(scope.marketId, [scope])
+    else group.push(scope)
+  }
+
+  for (const group of byMarket.values()) {
+    const populationBySegment: Record<string, number> = {}
+    let totalPopulation = 0
+    for (const scope of group) {
+      const units =
+        scope.installBaseUnits * scope.activityRate * scope.marketShare * scope.segmentShare
+      if (!(units > 0)) continue
+      populationBySegment[scope.segmentId] = (populationBySegment[scope.segmentId] ?? 0) + units
+      totalPopulation += units
+    }
+    if (!(totalPopulation > 0)) continue
+
+    const shares: Record<string, number> = {}
+    for (const [segmentId, units] of Object.entries(populationBySegment)) {
+      shares[segmentId] = units / totalPopulation
+    }
+    const migrated = redistributeSegmentShares({ shares, year })
+    for (const scope of group) {
+      const before = shares[scope.segmentId]
+      const after = migrated[scope.segmentId]
+      if (before === undefined || after === undefined || !(before > 0)) continue
+      if (after === before) continue
+      scope.segmentShare *= after / before
     }
   }
   return scopes

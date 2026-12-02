@@ -4,7 +4,9 @@ import type { PlatformContent } from '@content/queries'
 import { parseSave } from '@infrastructure/storage/save-schema'
 import { gregorianToDayIndex } from '@domain/value-objects/day-index'
 import { SalesError } from '@simulation/services/sales-formulas'
-import { DEFAULT_DEMAND_TUNING } from '@simulation/services/demand-pool'
+import { DEFAULT_DEMAND_TUNING, demandTuningFromContent } from '@simulation/services/demand-pool'
+import { GameWorld } from '@application/mediators/game-world'
+import { cloneRuntimeGraph, setBudgetDayTestHooks } from '@application/mediators/game-world-runtime'
 import { brandCarryoverForSecondGame } from '@application/queries/brand-carryover'
 import type { Product } from '@domain/entities/product'
 import { makeCompany } from '../../__tests__/helpers'
@@ -68,7 +70,391 @@ function allRecords(world: WorldState) {
   return world.products.flatMap((product) => product.salesByPeriod)
 }
 
+describe('销售运行态分支复制', () => {
+  it('复制解释图及告警并重绑账本与 RNG，不改变已解析配置', () => {
+    const world = makeSalesWorld([
+      makeSalesProduct(),
+      makeSalesProduct({ id: 'invalid-price', launchPriceCents: 0 }),
+    ])
+    const rng = { ...makeStubRng(), gauss: vi.fn(() => 0) }
+    const { service, finance } = makeSalesService(world, { rng })
+    const warm = service.simulateDailySales(world, SALES_DAY)
+    expect(allRecords(warm)).not.toHaveLength(0)
+    expect(service.getWarnings()).not.toHaveLength(0)
+    rng.gauss.mockClear()
+
+    const seen = new Map<object, unknown>()
+    const clone = <T>(value: T): T => cloneRuntimeGraph(value, seen)
+    const draftWorld = clone(warm)
+    const draftFinance = finance.fork()
+    const draftRng = { ...makeStubRng(), gauss: vi.fn(() => 0.02) }
+    const draft = service.fork({ finance: draftFinance, rng: draftRng }, clone)
+    expect(draft['deps']).not.toBe(service['deps'])
+    expect(draft['deps'].inputs).toBe(service['deps'].inputs)
+    expect(draft['deps'].finance).toBe(draftFinance)
+    expect(draft['deps'].rng).toBe(draftRng)
+    expect(draft['tuning']).toBe(service['tuning'])
+    expect(draft['meta']).toBe(service['meta'])
+    expect(draftRng.gauss).not.toHaveBeenCalled()
+    expect(draft['explainCache']).toEqual(service['explainCache'])
+    expect(draft['explainCache']).not.toBe(service['explainCache'])
+    expect(draft['warnings']).toEqual(service['warnings'])
+    expect(draft['warnings']).not.toBe(service['warnings'])
+    expect(draft['warnings'][0]).not.toBe(service['warnings'][0])
+
+    const original = [...service['explainCache'].values()][0]!
+    const copied = [...draft['explainCache'].values()][0]!
+    expect(copied).not.toBe(original)
+    expect(copied.inputs).not.toBe(original.inputs)
+    expect(copied.inputs.qualityProfile).not.toBe(original.inputs.qualityProfile)
+    expect(copied.inputs.qualityProfile).toBe(draftWorld.products[0]?.qualityProfile)
+    expect(copied.stages).not.toBe(original.stages)
+    expect(copied.stages[0]).not.toBe(original.stages[0])
+    expect(copied.stages[0]?.inputs).not.toBe(original.stages[0]?.inputs)
+    expect(copied.segments).not.toBe(original.segments)
+    expect(copied.segments[0]).not.toBe(original.segments[0])
+    expect(copied.segments[0]?.inputs).toBe(copied.inputs)
+    expect(copied.segments[0]?.stages).toBe(copied.stages)
+    expect(copied.demandFactors).not.toBe(original.demandFactors)
+    expect(copied.financialFactors).not.toBe(original.financialFactors)
+    expect(copied.financialFactors[0]).not.toBe(original.financialFactors[0])
+    expect(copied.topDrivers).not.toBe(original.topDrivers)
+    expect(copied.topDrivers[0]).not.toBe(original.topDrivers[0])
+    expect(copied.demandFactors).toContain(copied.topDrivers[0])
+    expect(copied.result).not.toBe(original.result)
+
+    const sourceTransactions = finance.getAllTransactions().length
+    draft.simulateDailySales(draftWorld, SALES_DAY + 1)
+    expect(draftRng.gauss).toHaveBeenCalled()
+    expect(rng.gauss).not.toHaveBeenCalled()
+    expect(draftFinance.getAllTransactions().length).toBeGreaterThan(sourceTransactions)
+    expect(finance.getAllTransactions()).toHaveLength(sourceTransactions)
+  })
+
+  it('复制 intent 热反馈、重绑位次表，并且不继承拒账钩子', () => {
+    const world = makeSalesWorld()
+    const order = new Map([[FIXTURE.projectId, 0]])
+    const { service, finance, rng } = makeSalesService(world, {
+      demandMode: true,
+      pricingModel: 'intent',
+      projectCreationIndexById: order,
+    })
+    const warm = service.simulateDailySales(world, SALES_DAY)
+    const feedback = service.getLatestDemandFeedback(FIXTURE.productId)
+    expect(feedback?.soldUnits).toBeGreaterThan(0)
+    const rejectSource = vi.fn(() => '源实例上的拒账')
+    service.rejectNextSalesPostForTesting(rejectSource)
+
+    const seen = new Map<object, unknown>()
+    const clone = <T>(value: T): T => cloneRuntimeGraph(value, seen)
+    const draftWorld = clone(warm)
+    const draftOrder = clone(order)
+    const draftFinance = finance.fork()
+    const draft = service.fork({ finance: draftFinance, rng: makeStubRng(), projectCreationIndexById: draftOrder, pricingModel: 'budget' }, clone)
+    expect(draft['deps'].rng).not.toBe(rng)
+    expect(draft['deps'].projectCreationIndexById).toBe(draftOrder)
+    expect(draftOrder).not.toBe(order)
+    expect(draftOrder).toEqual(order)
+    expect(draft['deps'].pricingModel).toBe('budget')
+    expect(draft['latestDemandFeedback']).toEqual(service['latestDemandFeedback'])
+    expect(draft['latestDemandFeedback']).not.toBe(service['latestDemandFeedback'])
+    expect(draft.getLatestDemandFeedback(FIXTURE.productId)).toEqual(feedback)
+    expect(draft.getLatestDemandFeedback(FIXTURE.productId)).not.toBe(feedback)
+    expect(draft['rejectNextNonemptySalesPost']).toBeNull()
+    expect(rejectSource).not.toHaveBeenCalled()
+
+    const reject = vi.fn(() => '测试拒账')
+    const bulkPost = vi.spyOn(draftFinance, 'bulkPostTransactions')
+    draft.rejectNextSalesPostForTesting(reject)
+    draft.simulateDailySales({ ...draftWorld, products: [] }, SALES_DAY + 1)
+    expect(reject).not.toHaveBeenCalled()
+    expect(bulkPost).not.toHaveBeenCalled()
+    expect(() => draft.simulateDailySales(draftWorld, SALES_DAY + 1)).toThrow(
+      expect.objectContaining({ code: 'SALES_POSTING_FAILED', message: 'SALES_POSTING_FAILED: 测试拒账' }),
+    )
+    expect(reject).toHaveBeenCalledTimes(1)
+    expect(bulkPost).toHaveBeenCalledTimes(1)
+    expect(bulkPost.mock.results[0]).toMatchObject({
+      type: 'return', value: { success: false, errorMessage: 'amountCents must be non-zero' },
+    })
+    expect(draft.getLatestDemandFeedback(FIXTURE.productId)).toEqual(feedback)
+    draft.simulateDailySales(draftWorld, SALES_DAY + 1)
+    expect(bulkPost).toHaveBeenCalledTimes(2)
+    expect(reject).toHaveBeenCalledTimes(1)
+    expect(rejectSource).not.toHaveBeenCalled()
+    expect(service.getLatestDemandFeedback(FIXTURE.productId)).toBe(feedback)
+    bulkPost.mockRestore()
+  })
+})
+
 describe('销售管线服务（T10–T21 / T24–T26 / T28 / T32 / T34 / T36–T37）', () => {
+  it('P2-002 同世界新项目正常上市首日预算销售可用稳定键，前一日冷读结果一致', () => {
+    const game = new GameWorld(321, makeInputProvider(), { pricingModel: 'budget' })
+    const company = game.createCompany({ name: 'Fresh Launch Studio', cityId: 'san_francisco' })
+    const hires = [
+      { name: 'Designer', role: 'designer' as const },
+      { name: 'Programmer', role: 'programmer' as const },
+      { name: 'Artist', role: 'artist' as const },
+      { name: 'QA', role: 'qa' as const },
+    ].map((employee) => game.hireEmployee({ ...employee, skillLevel: 3, salaryMonthlyCents: 50_000 }))
+    expect(hires.every((hire) => hire.success)).toBe(true)
+
+    const created = game.createProject({
+      name: 'First live project',
+      genreId: 'action',
+      budgetTotalCapCents: 3_000_000,
+      plannedLaunchDay: 30,
+      targetPlatformIds: ['arcade_pre_1975'],
+      audienceSegmentIds: ['arcade_enthusiasts'],
+    })
+    const projectId = created.result?.id
+    if (!projectId) throw new Error('project not created')
+    expect(game.advanceProjectPhase(projectId).success).toBe(true)
+    expect(game.advanceProjectPhase(projectId).success).toBe(true)
+    game.advanceSimulation(220)
+    expect(game.world.projects.find((project) => project.id === projectId)?.phase).toBe('READY_TO_LAUNCH')
+
+    const launched = game.launchProject(projectId)
+    expect(launched.success).toBe(true)
+    const productId = launched.result?.id
+    if (!productId) throw new Error('product not launched')
+    expect(game.setProductPrice({ productId, priceCents: 2999 }).success).toBe(true)
+
+    const beforeSales = structuredClone(game.serialize())
+    const restored = new GameWorld(321, makeInputProvider(), { pricingModel: 'budget' })
+    restored.restore(structuredClone(beforeSales))
+    const orderMap = (world: GameWorld) =>
+      (world.sales as unknown as { deps: { projectCreationIndexById: ReadonlyMap<string, number> } })
+        .deps.projectCreationIndexById
+    expect(orderMap(game).get(projectId)).toBe(0)
+    expect(orderMap(restored).get(projectId)).toBe(0)
+
+    setBudgetDayTestHooks(game, {
+      afterScheduler() {
+        throw new Error('injected post-sales day failure')
+      },
+    })
+    try {
+      expect(() => game.advanceSimulation(1)).toThrow('injected post-sales day failure')
+    } finally {
+      setBudgetDayTestHooks(game)
+    }
+    expect(game.serialize()).toEqual(beforeSales)
+    expect(orderMap(game).get(projectId)).toBe(0)
+
+    game.advanceSimulation(1)
+    restored.advanceSimulation(1)
+    const liveSales = game.world.products.find((product) => product.id === productId)?.salesByPeriod
+    const coldSales = restored.world.products.find((product) => product.id === productId)?.salesByPeriod
+    expect(liveSales?.length).toBeGreaterThan(0)
+    expect(coldSales).toEqual(liveSales)
+    expect(restored.finance.getAllTransactions().map(({ category, amountCents, idempotencyKey }) => ({
+      category,
+      amountCents,
+      idempotencyKey,
+    }))).toEqual(game.finance.getAllTransactions().map(({ category, amountCents, idempotencyKey }) => ({
+      category,
+      amountCents,
+      idempotencyKey,
+    })))
+    expect(company.id).toBe(game.world.companies[0]?.id)
+  })
+
+  it('P2-002 新项目立项后立即进入预算稳定排序索引，失败创建与冷读不改变位次', () => {
+    const game = new GameWorld(123, makeInputProvider(), { pricingModel: 'budget' })
+    game.createCompany({ name: 'Index Studio', cityId: 'san_francisco' })
+    const created = game.createProject({
+      name: 'First project',
+      genreId: 'action',
+      budgetTotalCapCents: 3_000_000,
+      plannedLaunchDay: 200,
+      targetPlatformIds: ['arcade_pre_1975'],
+      audienceSegmentIds: ['arcade_enthusiasts'],
+    })
+    const projectId = created.result?.id
+    if (!projectId) throw new Error('project not created')
+
+    const getOrder = (world: GameWorld) =>
+      (world.sales as unknown as { deps: { projectCreationIndexById: ReadonlyMap<string, number> } })
+        .deps.projectCreationIndexById
+
+    expect(getOrder(game).get(projectId)).toBe(0)
+    expect(game.createProject({
+      name: 'Rejected project',
+      genreId: 'action',
+      budgetTotalCapCents: 3_000_000,
+      plannedLaunchDay: 200,
+      targetPlatformIds: ['arcade_pre_1975'],
+      audienceSegmentIds: ['arcade_enthusiasts'],
+    }).success).toBe(false)
+    expect([...getOrder(game)]).toEqual([[projectId, 0]])
+
+    const restored = new GameWorld(123, makeInputProvider(), { pricingModel: 'budget' })
+    restored.restore(structuredClone(game.serialize()))
+    expect([...getOrder(restored)]).toEqual([[projectId, 0]])
+  })
+
+  it('P2-002 预算模式：GameWorld.advanceSimulation 从统一配置解析并完成真实日结', () => {
+    const tuning = demandTuningFromContent('budget')
+    expect(demandTuningFromContent().pricingModel).toBe('intent')
+    expect(tuning.pricingModel).toBe('budget')
+    expect(() => demandTuningFromContent('invalid')).toThrow('Invalid C1 pricingModel')
+
+    const world = makeSalesWorld([makeSalesProduct({ id: 'budget-entry-product', sourceProjectId: FIXTURE.projectId, launchDay: SALES_DAY })])
+    const game = new GameWorld(world.saveSeed, makeInputProvider(), { pricingModel: 'budget' })
+    game.restore(world)
+    game.advanceSimulation(1)
+
+    const product = game.world.products[0]!
+    const record = product.salesByPeriod[0]
+    const feedback = product.latestPurchaseConstraintSummary
+    const transactions = game.finance.getAllTransactions()
+    const fingerprint = {
+      tuning: { pricingModel: tuning.pricingModel, theta: tuning.theta, awarenessCap: tuning.awarenessCap, launchFloorDays: tuning.launchFloorDays },
+      dayIndex: game.world.currentDayIndex,
+      record: record && {
+        marketId: record.marketId,
+        platformId: record.platformId,
+        grossUnits: record.grossUnits,
+        unitPriceAtSaleCents: record.unitPriceAtSaleCents,
+        grossRevenueCents: record.grossRevenueCents,
+        platformFeeCents: record.platformFeeCents,
+        netSalesRevenueCents: record.netSalesRevenueCents,
+      },
+      feedback: feedback && {
+        soldUnits: feedback.soldUnits,
+        constraints: feedback.constraints,
+        emptyReason: feedback.emptyReason,
+        caliberVersion: feedback.caliberVersion,
+      },
+      transactions: transactions.map(({ category, amountCents }) => ({ category, amountCents })),
+    }
+
+    expect(record).toBeDefined()
+    expect(record?.unitPriceAtSaleCents).toBe(2999)
+    expect(record?.grossRevenueCents).toBe((record?.grossUnits ?? 0) * 2999)
+    expect(record?.grossUnits).toBeGreaterThan(0)
+    expect(feedback?.soldUnits).toBe(record?.grossUnits)
+    expect(transactions.some((tx) => tx.amountCents === record?.grossRevenueCents)).toBe(true)
+    expect(fingerprint).toMatchSnapshot()
+  })
+
+  it('P2-002 预算只写约束首评/最近摘要，不覆写 legacy 反馈', () => {
+    const product = makeSalesProduct({
+      id: 'budget-isolation-product',
+      sourceProjectId: 'budget-isolation-project',
+      latestMarketFeedback: {
+        dayIndex: 1,
+        addressableUnits: 22,
+        purchaseIntentReductionUnits: 3,
+        allocationReductionUnits: 2,
+        marketingAddedIntentUnits: 1,
+        soldUnits: 4,
+        bySegment: { arcade_enthusiasts: { addressableUnits: 22, soldUnits: 4 } },
+      },
+      caliberVersion: 'legacy-listing-marker',
+      fitBreakdown: { sentinel: { genreAffinity: 0.1, themeAffinity: 1, moduleAffinity: 1, platformFit: 1, combined: 0.1, themeFit: 1 } },
+    })
+    const legacyFeedback = structuredClone(product.latestMarketFeedback)
+    const legacyBreakdown = structuredClone(product.fitBreakdown)
+    const world = makeSalesWorld([product])
+    const harness = makeSalesService(world, {
+      demandMode: true,
+      pricingModel: 'budget',
+      projectCreationIndexById: new Map([['budget-isolation-project', 0]]),
+    })
+
+    const state = harness.service.simulateDailySales(world, SALES_DAY)
+    const after = state.products[0]!
+    expect(after.latestMarketFeedback).toEqual(legacyFeedback)
+    expect(after.caliberVersion).toBe('legacy-listing-marker')
+    expect(after.fitBreakdown).toEqual(legacyBreakdown)
+    expect(harness.service.getLatestDemandFeedback(product.id)).toBeUndefined()
+    expect(after.latestPurchaseConstraintSummary).toMatchObject({
+      dayIndex: SALES_DAY,
+      pricingModel: 'budget',
+      caliberVersion: 'p2-pop-budget-2026.11',
+    })
+    expect(after.purchaseConstraintSnapshot).toEqual(expect.objectContaining({
+      ...after.latestPurchaseConstraintSummary,
+      scopes: expect.any(Array),
+    }))
+    expect(after.latestPurchaseConstraintSummary?.soldUnits).toBeGreaterThan(0)
+    expect(after.latestPurchaseConstraintSummary?.emptyReason).toBeUndefined()
+  })
+
+  it('P2-002 budget records zero-sales evaluations and no-scope reason without legacy writes', () => {
+    const noReach = makeSalesProduct({
+      id: 'budget-no-reach',
+      sourceProjectId: 'budget-no-reach-project',
+      audienceSegmentIds: ['arcade_enthusiasts'],
+      awarenessByScope: { 'north_america:arcade_pre_1975:arcade_enthusiasts': 0 },
+    })
+    const noScope = makeSalesProduct({
+      id: 'budget-no-scope',
+      sourceProjectId: 'budget-no-scope-project',
+      supportedPlatformIds: ['unknown-platform'],
+    })
+    const world = makeSalesWorld([noReach, noScope])
+    const harness = makeSalesService(world, {
+      demandMode: true,
+      pricingModel: 'budget',
+      projectCreationIndexById: new Map([
+        ['budget-no-reach-project', 0],
+        ['budget-no-scope-project', 1],
+      ]),
+    })
+    const state = harness.service.simulateDailySales(world, SALES_DAY)
+    const noReachAfter = state.products.find(({ id }) => id === noReach.id)!
+    expect(noReachAfter.latestPurchaseConstraintSummary).toMatchObject({
+      dayIndex: SALES_DAY,
+      pricingModel: 'budget',
+      caliberVersion: 'p2-pop-budget-2026.11',
+      soldUnits: 0,
+      emptyReason: 'noReach',
+    })
+    expect(noReachAfter.purchaseConstraintSnapshot).toEqual(expect.objectContaining({
+      ...noReachAfter.latestPurchaseConstraintSummary,
+      scopes: [],
+    }))
+    const noScopeAfter = state.products.find(({ id }) => id === noScope.id)!
+    expect(noScopeAfter.latestPurchaseConstraintSummary).toMatchObject({
+      dayIndex: SALES_DAY,
+      pricingModel: 'budget',
+      soldUnits: 0,
+      emptyReason: 'noScope',
+    })
+    expect(noScopeAfter.purchaseConstraintSnapshot).toEqual(expect.objectContaining({
+      ...noScopeAfter.latestPurchaseConstraintSummary,
+      scopes: [],
+    }))
+    expect(state.products.every(({ latestMarketFeedback, caliberVersion, fitBreakdown }) =>
+      latestMarketFeedback === undefined && caliberVersion === undefined && fitBreakdown === undefined)).toBe(true)
+  })
+
+  it('P2-002 预算模式：真实日结使用预算成交并按真实售价入账', () => {
+    const product = makeSalesProduct({
+      id: 'budget-product-1',
+      sourceProjectId: 'budget-project-1',
+      launchPriceCents: 2999,
+    })
+    const world = makeSalesWorld([product])
+    const harness = makeSalesService(world, {
+      demandMode: true,
+      pricingModel: 'budget',
+      projectCreationIndexById: new Map([['budget-project-1', 0]]),
+    })
+
+    const state = harness.service.simulateDailySales(world, SALES_DAY)
+    const record = allRecords(state).find((item) => item.productId === product.id)
+    expect(record).toBeDefined()
+    expect(record?.unitPriceAtSaleCents).toBe(2999)
+    expect(record?.grossRevenueCents).toBe((record?.grossUnits ?? 0) * 2999)
+    expect(record?.grossUnits).toBeGreaterThan(0)
+    expect(state.products.find(({ id }) => id === product.id)?.latestPurchaseConstraintSummary?.soldUnits).toBe(record?.grossUnits)
+    expect(harness.finance.getAllTransactions().some((tx) => tx.amountCents === record?.grossRevenueCents)).toBe(true)
+  })
+
   it('T10 多 segment：只取第一个可用族群，受众不相加', () => {
     const product = makeSalesProduct({
       audienceSegmentIds: ['arcade_enthusiasts', 'home_players'],

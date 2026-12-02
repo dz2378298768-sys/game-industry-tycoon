@@ -41,7 +41,10 @@ describe('R-002 员工投入比例非法输入', () => {
     expect(result.success).toBe(false)
     expect(gw.world.employees).toEqual(beforeEmployees)
     expect(gw.world.projects.find((p) => p.id === project.id)).toEqual(beforeProject)
-    expect(project.teamAssignments).toHaveLength(0)
+    // BATCH-P2-005：创建项目即全员自动参与，这里断言「非法输入没有改动名单」，不再断言为空
+    expect(gw.world.projects.find((p) => p.id === project.id)!.teamAssignments).toEqual(
+      beforeProject!.teamAssignments,
+    )
   })
 
   it('ProjectService 直接调用时同样拒绝 NaN', () => {

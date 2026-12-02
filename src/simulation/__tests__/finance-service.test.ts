@@ -14,6 +14,34 @@ function baseCmd(overrides: Partial<Parameters<FinanceService['postTransaction']
 }
 
 describe('FinanceService', () => {
+  it('fork 保留滞后的现金同步基线，分支回写不更新原服务', () => {
+    const fin = new FinanceService()
+    const parentCompany = { id: 'c1', cashBalanceCents: 0 }
+    fin.registerCompany('c1')
+    fin.registerCompany('c2')
+    fin.rememberSyncedCash('c2', 0)
+    fin.postTransaction(baseCmd({ amountCents: 1_000 }))
+    fin.syncCash(parentCompany)
+    fin.postTransaction(baseCmd({ idempotencyKey: 'k2', amountCents: 500 }))
+
+    const fork = fin.fork()
+    expect(fork.getLedger()).not.toBe(fin.getLedger())
+    expect(fork.getCashBalance('c1')).toBe(1_500)
+    expect(fork.getSyncedCash('c1')).toBe(1_000)
+    expect(fork.getSyncedCash('c2')).toBe(0)
+    expect(fork.getSyncedCash('unknown')).toBeUndefined()
+
+    const branchCompany = { ...parentCompany }
+    fork.postTransaction(baseCmd({ idempotencyKey: 'branch', amountCents: 100 }))
+    fork.syncCash(branchCompany)
+    expect(branchCompany.cashBalanceCents).toBe(1_600)
+    expect(fork.getSyncedCash('c1')).toBe(1_600)
+    expect(parentCompany.cashBalanceCents).toBe(1_000)
+    expect(fin.getSyncedCash('c1')).toBe(1_000)
+    expect(fin.getCashBalance('c1')).toBe(1_500)
+    expect(fin.hasTransaction('branch', 'c1')).toBe(false)
+  })
+
   it('注册公司后初始余额为 0', () => {
     const fin = new FinanceService()
     fin.registerCompany('c1')

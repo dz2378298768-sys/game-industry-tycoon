@@ -45,7 +45,11 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
   const [deliveryDay, setDeliveryDay] = React.useState('')
   const [marketScope, setMarketScope] = React.useState('')
   const [platformScope, setPlatformScope] = React.useState('')
+  const [requestedMarket, setRequestedMarket] = React.useState('')
   const [estimate, setEstimate] = React.useState<import('@simulation/services/contract-estimate').ContractEstimate | null>(null)
+  const [quoteComparison, setQuoteComparison] = React.useState<{ key: string; request: SignTemplateCmd; rate: number } | null>(null)
+  const [quoteStatusMessage, setQuoteStatusMessage] = React.useState<string | null>(null)
+  const quoteInvalidated = React.useRef(false)
   const eligiblePublishers = PUBLISHERS.filter((publisher) => publisher.specialties.includes(tpl))
   const selectedPartner = eligiblePublishers.find((publisher) => publisher.id === partnerId) ?? eligiblePublishers[0]
 
@@ -178,7 +182,7 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
     toast(r.message ?? '', r.success ? 'success' : 'error')
   }
 
-  const templateCmd = () => {
+  const templateCmd = (): SignTemplateCmd => {
     const days = Number(templateDuration || '0')
     return {
       productId: product.id,
@@ -187,7 +191,7 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
       durationDays: days === 0 ? null : days,
       partnerId: selectedPartner?.id ?? '',
       ...(selectedPartner && {
-        marketScope: selectedPartner.markets.includes(marketScope) ? [marketScope] : [...selectedPartner.markets],
+        marketScope: requestedMarket === '' ? [...selectedPartner.markets] : [requestedMarket],
       }),
       ...(platformScope.trim() === '' ? {} : { platformScope: platformScope.split(',').map((x) => x.trim()).filter(Boolean) }),
       ...(tpl === 'advance' ? { prepaymentCents: parseYuan(prepayYuan) ?? 0 } : {}),
@@ -195,6 +199,37 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
       ...(tpl === 'advance' ? { qualityThreshold: quality.trim() === '' ? 60 : Number(quality) } : {}),
       ...(tpl === 'advance' && deliveryDay !== '' ? { deliveryDay: Number(deliveryDay) } : {}),
     }
+  }
+
+  const quoteKey = (request: SignTemplateCmd, quotedDay: number) => JSON.stringify({
+    productId: request.productId,
+    marketId: request.marketScope?.length === 1 ? request.marketScope[0] : request.marketScope,
+    platformIds: request.platformScope,
+    quotedDay,
+    priceCents: price,
+    eligibility: { status: product.status, companyId: product.companyId, supportedPlatformIds: product.supportedPlatformIds, audienceSegmentIds: product.audienceSegmentIds, published: true },
+    request: {
+      ...request,
+      ...(request.template === 'channel' ? { prepaymentCents: undefined } : {}),
+    },
+  })
+  const activeQuoteKey = quoteKey(templateCmd(), dayIndex)
+  const activeRequestKey = JSON.stringify({ ...templateCmd(), ratePercent: quoteComparison?.rate })
+  const requestMismatch = quoteComparison !== null && activeRequestKey !== JSON.stringify({ ...quoteComparison.request, ratePercent: quoteComparison.rate })
+  if (requestMismatch) quoteInvalidated.current = true
+  const activeComparison = !quoteInvalidated.current && !requestMismatch && quoteComparison?.key === activeQuoteKey ? quoteComparison : null
+  const quoteIsStale = quoteComparison !== null && activeComparison === null
+  if (requestMismatch) quoteInvalidated.current = true
+  if (quoteStatusMessage === t('contract.quoteComparison.stale')) quoteInvalidated.current = true
+  const quoteScopeState = (request: SignTemplateCmd): 'unauthorized' | 'unchecked' | 'eligible' => {
+    const partner = PUBLISHERS.find((publisher) => publisher.id === request.partnerId)
+    if (!partner || request.marketScope?.some((market) => !partner.markets.includes(market))) return 'unauthorized'
+    if (request.platformScope?.some((platform) => !content.platforms.some((entry) => entry.id === platform))) return 'unauthorized'
+    if (request.marketScope === undefined || request.marketScope.length !== 1 || request.platformScope === undefined || request.platformScope.length === 0) return 'unchecked'
+    const market = request.marketScope[0]!
+    const supported = buildDemandScopesForDay({ dayIndex, platformIds: product.supportedPlatformIds, segmentIds: product.audienceSegmentIds })
+    if (request.platformScope.some((platform) => !product.supportedPlatformIds.includes(platform))) return 'unauthorized'
+    return supported.some((scope) => scope.marketId === market && request.platformScope?.includes(scope.platformId)) ? 'eligible' : 'unchecked'
   }
 
   const runEstimate = () => {
@@ -213,11 +248,25 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
   }
 
   const requestQuote = () => {
-    const response = store.game?.requestPublisherQuote(templateCmd())
+    const request = templateCmd()
+    if (quoteScopeState(request) === 'unauthorized') {
+      quoteInvalidated.current = true
+      setQuoteComparison(null)
+      setQuoteStatusMessage(t('contract.quoteComparison.scopeUnauthorized'))
+      toast(t('contract.quoteComparison.scopeUnauthorized'), 'error')
+      return
+    }
+    const response = store.game?.requestPublisherQuote(request)
     if (!response?.success || !response.result) {
+      setQuoteComparison(null)
+      setQuoteStatusMessage(response?.message ?? t('error.unknown'))
       toast(response?.message ?? t('error.unknown'), 'error')
       return
     }
+    const quotedRequest = { ...request, ratePercent: response.result.rate }
+    quoteInvalidated.current = false
+    setQuoteStatusMessage(null)
+    setQuoteComparison({ key: quoteKey(quotedRequest, dayIndex), request: quotedRequest, rate: response.result.rate })
     setTemplateRate(String(response.result.rate))
     setEstimate(response.result.estimate)
     toast(t('contract.quoteReceived').replace('{rate}', String(response.result.rate)), 'info')
@@ -512,9 +561,9 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
           </select>
           <input aria-label={t('contract.templateRate')} placeholder={t('contract.rate')} value={templateRate} onChange={(e) => setTemplateRate(e.target.value)} style={{ width: 110 }} />
           <input aria-label={t('contract.templateDuration')} placeholder={t('contract.duration')} value={templateDuration} onChange={(e) => setTemplateDuration(e.target.value)} style={{ width: 110 }} />
-          <select aria-label={t('contract.marketScope')} value={selectedPartner?.markets.includes(marketScope) ? marketScope : ''} onChange={(e) => setMarketScope(e.target.value)}>
+          <select aria-label={t('contract.marketScope')} value={marketScope} onChange={(e) => { setMarketScope(e.target.value); setRequestedMarket(e.target.value) }}>
             <option value="">{t('market.regional.contractDefault')}</option>
-            {content.marketRegions.filter((region) => selectedPartner?.markets.includes(region.id)).map((region) => (
+            {content.marketRegions.map((region) => (
               <option key={region.id} value={region.id}>{store.locale === 'zh-CN' ? region.displayNameZh : region.displayName}</option>
             ))}
           </select>
@@ -527,6 +576,34 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
           <button type="button" className="btn btn-secondary btn-small" onClick={requestQuote}>{t('contract.requestQuote')}</button>
           <button className="btn btn-small" onClick={submitTemplate}>{t('contract.signTemplate')}</button>
         </div>
+        {quoteIsStale && <p className="muted" data-testid="publisher-quote-stale">{t('contract.quoteComparison.stale')}</p>}
+        {quoteStatusMessage && <p className="negative" data-testid="publisher-quote-status">{quoteStatusMessage}</p>}
+        {activeComparison && (
+          <section className="panel" data-testid="publisher-quote-comparison" aria-label={t('contract.quoteComparison.title')}>
+            <h4>{t('contract.quoteComparison.title')}</h4>
+            <p>{t('contract.quoteComparison.product').replace('{name}', product.name)} · {t('contract.quoteComparison.day').replace('{day}', String(dayIndex))}</p>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div data-testid="publisher-quote-self">
+                <strong>{t('contract.quoteComparison.self')}</strong>
+                <p>{t('contract.quoteComparison.selfNote')}</p>
+              </div>
+              <div data-testid="publisher-quote-publisher">
+                <strong>{t('contract.quoteComparison.publisher')}</strong>
+                <p>{PUBLISHERS.find((publisher) => publisher.id === activeComparison.request.partnerId)?.name}</p>
+                <p>{t(`contract.template.${activeComparison.request.template}`)} · {t('contract.quoteComparison.rate').replace('{rate}', String(activeComparison.rate))}</p>
+                <p>{activeComparison.request.durationDays === null
+                  ? t('contract.quoteComparison.unlimited')
+                  : t('contract.quoteComparison.duration').replace('{days}', String(activeComparison.request.durationDays))}</p>
+                <p>{t('contract.quoteComparison.scope').replace('{markets}', (activeComparison.request.marketScope ?? []).join(', ') || t('contract.quoteComparison.defaultScope')).replace('{platforms}', (activeComparison.request.platformScope ?? []).join(', ') || t('contract.quoteComparison.defaultScope'))}</p>
+                <p>{t('contract.quoteComparison.control').replace('{control}', t(`contract.control.${activeComparison.request.controlLevel ?? (activeComparison.request.template === 'advance' ? 'full' : activeComparison.request.template === 'channel' ? 'shared' : 'shared')}`))}</p>
+                {activeComparison.request.template === 'advance' && <p>{t('contract.quoteComparison.advanceTerms').replace('{prepayment}', formatMoney(activeComparison.request.prepaymentCents ?? 0)).replace('{recoup}', String(activeComparison.request.recoupRatePercent ?? 100)).replace('{quality}', String(activeComparison.request.qualityThreshold ?? 60)).replace('{deliveryDay}', String(activeComparison.request.deliveryDay ?? t('contract.quoteComparison.unspecified')))}</p>}
+                {activeComparison.request.template === 'co_marketing' && <p>{t('contract.quoteComparison.coMarketingTerms').replace('{commitment}', formatMoney(activeComparison.request.marketingCommitmentCents ?? 0))}</p>}
+                <p>{t(`contract.quoteComparison.scopeStatus.${quoteScopeState(activeComparison.request)}`)}</p>
+                <p>{t('contract.quoteComparison.requestTerms')}</p>
+              </div>
+            </div>
+          </section>
+        )}
         {estimate === null ? null : (
           <div style={{ fontSize: 12, marginBottom: 8 }}>
             <p>{t('contract.quoteHorizon').replace('{days}', String(estimate.horizonDays))}</p>

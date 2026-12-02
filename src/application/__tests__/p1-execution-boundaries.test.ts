@@ -73,6 +73,20 @@ describe('P1 execution and recovery boundaries', () => {
     expect(result.decision.dqVector.marketFit).toBe(computeDesignQuality({ ...result.context, snapshot }, DEFAULT_COMPLETENESS_TUNING).marketFit)
   })
 
+  it('从 legacy 项目题材派生交付门冻结蓝图的 settingIds', () => {
+    const { world, id } = setup()
+    const project = world.world.projects.find((item) => item.id === id)
+    if (project === undefined) throw new Error('project missing')
+    project.settingId = 'sci_fi'
+    const result = evaluateRuntimeDeliveryGate({
+      execution: world.getExecutionProject(id)!,
+      project,
+      dayIndex: world.calendar.currentDayIndex,
+      ledger: world.finance.getLedger(),
+    })
+    expect(result.context.snapshot.frozenBlueprint.positioning.settingIds).toEqual(['sci_fi'])
+  })
+
   it('continues a legacy in-flight session whose target was its original frozen snapshot', () => {
     let { world } = setup()
     const id = world.world.projects[0]!.id

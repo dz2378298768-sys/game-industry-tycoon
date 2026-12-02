@@ -22,6 +22,8 @@ export interface CreateProjectCmd {
   name: string
   companyId: string
   genreId: string
+  /** BATCH-P2-003 S1：题材 id（可选，缺省 = 未选题材，行为同旧档） */
+  settingId?: string
   audienceSegmentIds: string[]
   targetPlatformIds: string[]
   budgetTotalCapCents: number
@@ -41,6 +43,8 @@ export interface CreateProjectCmd {
 
 /** 上市前置条件的跨聚合依赖，由 Application 层注入 */
 export interface ProjectServiceDeps {
+  projectIdAt?: (index: number) => CommandResult<string>
+  productIdAt?: (index: number) => CommandResult<string>
   /** 该项目是否已经生成过 Product */
   hasProductForProject?: (projectId: string) => boolean
   /** 平台在该日期是否可用 */
@@ -137,11 +141,16 @@ export class ProjectService {
     const workTotal = defaultWorkTotalByDiscipline(cmd.budgetTotalCapCents)
     const workRemaining = { ...workTotal }
 
+    const identity = this.deps.projectIdAt?.(this.projects.length)
+    if (identity && (!identity.success || identity.result === undefined)) {
+      return fail(identity.errorCode ?? 'POP_SETTLEMENT_INVALID', identity.errorMessage ?? 'Invalid project identity')
+    }
     const p: Project = {
-      id: uuid(),
+      id: identity?.result ?? uuid(),
       companyId: cmd.companyId,
       name: cmd.name,
       genreId: cmd.genreId,
+      ...(cmd.settingId === undefined ? {} : { settingId: cmd.settingId }),
       audienceSegmentIds: [...cmd.audienceSegmentIds],
       targetPlatformIds: [...cmd.targetPlatformIds],
       phase: 'CONCEPT' as ProjectPhase,
@@ -385,6 +394,10 @@ export class ProjectService {
       }
     }
 
+    const identity = this.deps.productIdAt?.(this.projects.indexOf(p))
+    if (identity && (!identity.success || identity.result === undefined)) {
+      return fail(identity.errorCode ?? 'POP_SETTLEMENT_INVALID', identity.errorMessage ?? 'Invalid product identity')
+    }
     const advanced = transitionProject(p, 'LAUNCHED', dayIndex)
     if (!advanced) return fail('PRJ_INVALID_TRANSITION', 'Cannot transition to LAUNCHED')
 
@@ -403,11 +416,12 @@ export class ProjectService {
     this.updateInPlace(launched)
 
     const product: Product = {
-      id: uuid(),
+      id: identity?.result ?? uuid(),
       sourceProjectId: launched.id,
       companyId: launched.companyId,
       name: launched.name,
       genreId: launched.genreId,
+      ...(launched.settingId === undefined ? {} : { settingIds: [launched.settingId] }),
       audienceSegmentIds: [...launched.audienceSegmentIds],
       supportedPlatformIds: [...launched.targetPlatformIds],
       launchDay: dayIndex,

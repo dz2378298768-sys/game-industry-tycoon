@@ -4,9 +4,11 @@ import type { BlueprintDraftInput } from '@application/mediators/game-world'
 import { parseSave } from '@infrastructure/storage/save-schema'
 import { DEFAULT_CONCEPT } from '@domain/entities/studio-concept'
 import type { Product } from '@domain/entities/product'
+import { makeProject } from '../../__tests__/helpers'
+import { gregorianToDayIndex } from '@domain/value-objects/day-index'
 
-function setup() {
-  const world = createGameWorld(73)
+function setup(pricingModel?: 'intent' | 'budget') {
+  const world = createGameWorld(73, pricingModel === undefined ? {} : { pricingModel })
   world.createCompany({ name: 'REC03 Studio', cityId: 'san_francisco' })
   return world
 }
@@ -26,6 +28,50 @@ function draft(overrides: Partial<Extract<BlueprintDraftInput, { kind: 'draft' }
 }
 
 describe('REC-03 project creation contract', () => {
+  it('derives budget project, execution, and product identities from the stable project slot', () => {
+    const world = setup('budget')
+    const created = world.createExecutionProject(draft({ requestId: 'budget-stable-id' }))
+    expect(created.success).toBe(true)
+    const executionId = created.result!.projectId
+    const legacy = world.world.projects[0]!
+    expect(executionId).toBe('popb-exec-0000000000')
+    expect(legacy.id).toBe('popb-prj-0000000000')
+    expect(world.getExecutionProject(executionId)).toBeDefined()
+
+    const project = makeProject({
+      ...legacy,
+      phase: 'READY_TO_LAUNCH',
+      plannedLaunchDay: 0,
+      workRemainingByDiscipline: { design: 0, programming: 0, art: 0, qa: 0 },
+      workTotalByDiscipline: { ...legacy.workTotalByDiscipline, qa: 0 },
+    })
+    world.world.projects[0] = project
+    const executionIndex = (world as unknown as { executionProjects: Map<string, unknown> }).executionProjects
+    executionIndex.delete(executionId)
+    executionIndex.delete(legacy.id)
+    const projectService = (world as unknown as { projects: { reset: (items: typeof world.world.projects) => void } }).projects
+    projectService.reset([project])
+    const launch = world.launchProject(legacy.id)
+    if (!launch.success) throw new Error(`launch failed: ${launch.errorCode} ${launch.message ?? ''}`)
+    expect(launch.success).toBe(true)
+    expect(launch.result?.id).toBe('popb-prd-0000000000')
+    expect(launch.result?.sourceProjectId).toBe(legacy.id)
+
+    const parsed = parseSave(structuredClone(world.serialize()))
+    if (!parsed.ok) throw new Error(parsed.errorMessage)
+    const loaded = setup('budget')
+    loaded.restore(parsed.state)
+    expect(loaded.world.projects[0]?.id).toBe(legacy.id)
+    expect(loaded.world.products[0]?.id).toBe('popb-prd-0000000000')
+  })
+
+  it('keeps intent mode on UUID identities', () => {
+    const world = setup('intent')
+    const created = world.createExecutionProject(draft({ requestId: 'intent-uuid-id' }))
+    expect(created.success).toBe(true)
+    expect(created.result!.projectId).not.toMatch(/^popb-exec-/)
+    expect(world.world.projects[0]!.id).not.toMatch(/^popb-prj-/)
+  })
   it('freezes the editor choices, decomposes their work, and restores the concept', () => {
     const world = setup()
     const input = draft({ genreId: 'fighting', primaryTypeId: 'fighting' })
@@ -117,6 +163,56 @@ describe('REC-03 project creation contract', () => {
     expect(workload(restored).art).toBeLessThan(before.art)
     expect(workload(restored).code).toBe(before.code)
     expect(restored.startStudioResearch('soundTools').success).toBe(true)
+  })
+
+  it('透传选定题材到冻结蓝图并在真实上市产品保留来源题材', () => {
+    const world = setup()
+    world.restore({ ...world.serialize(), currentDayIndex: gregorianToDayIndex(1970, 1, 1) })
+    const input = draft({ settingId: 'sci_fi', budgetCapacityCents: 10_000_000 })
+    const preview = world.previewExecutionProject(input)
+    expect(preview.success).toBe(true)
+    if (!preview.success) return
+    expect(preview.result!.snapshot?.frozenBlueprint.positioning.settingIds).toEqual(['sci_fi'])
+    const created = world.createExecutionProject(input)
+    expect(created.success).toBe(true)
+    const projectId = world.world.projects[0]!.id
+    for (const role of ['designer', 'programmer', 'artist', 'audio_designer', 'qa'] as const) {
+      const employee = world.hireEmployee({ name: role, role, skillLevel: 5, salaryMonthlyCents: 1_000 }).result!
+      expect(world.assignEmployeeToProject(employee.id, projectId, 1, 'generalist').success).toBe(true)
+    }
+    expect(world.advanceProjectPhase(projectId).success).toBe(true)
+    expect(world.advanceProjectPhase(projectId).success).toBe(true)
+    for (let day = 0; day < 365 && world.getExecutionProject(projectId)!.project.state !== 'READY_TO_DELIVER'; day += 1) {
+      world.advanceSimulation(1)
+    }
+    const gate = world.getDeliveryGateEvaluation(projectId, 'full', true)
+    expect(gate.pass).toBe(true)
+    expect(world.submitDeliveryForProject(projectId, gate.gate, 'full', true).success).toBe(true)
+    world.advanceSimulation(220)
+    expect(world.launchProject(projectId).success).toBe(true)
+    expect(world.world.products.find((product) => product.sourceProjectId === projectId)?.settingIds).toEqual(['sci_fi'])
+    const save = parseSave(structuredClone(world.serialize()))
+    if (!save.ok) throw new Error(save.errorMessage)
+    const restored = setup()
+    restored.restore(save.state)
+    expect(restored.world.products.find((product) => product.sourceProjectId === projectId)?.settingIds).toEqual(['sci_fi'])
+  })
+
+  it('rejects an unknown theme consistently in preview, REC03 submit, and ordinary project creation', () => {
+    const world = setup()
+    const settingId = 'unknown'
+    const errorCode = 'PRJ_THEME_UNKNOWN'
+    const companyId = world.world.companies[0]!.id
+    const ledgerBefore = structuredClone(world.finance.getLedger().getCommitments(companyId))
+    const input = draft({ settingId })
+    expect(world.previewExecutionProject(input)).toMatchObject({ success: false, errorCode })
+    expect(world.createExecutionProject(input)).toMatchObject({ success: false, errorCode })
+    expect(world.createProject({
+      name: 'Invalid theme project', genreId: 'simulation', settingId,
+      budgetTotalCapCents: 2_000_000, plannedLaunchDay: world.world.currentDayIndex + 365,
+    })).toMatchObject({ success: false, errorCode })
+    expect(world.finance.getLedger().getCommitments(companyId)).toEqual(ledgerBefore)
+    expect(world.world.projects).toHaveLength(0)
   })
 
   it('derives work and audience affinity from the selected module combination', () => {

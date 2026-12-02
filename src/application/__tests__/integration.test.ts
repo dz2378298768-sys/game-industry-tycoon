@@ -44,6 +44,7 @@ describe('M1.1 完整集成闭环', () => {
     const created = gw.createProject({
       name: 'Arcade Pioneer',
       genreId: 'action',
+      settingId: 'sci_fi',
       budgetTotalCapCents: 3_000_000,
       plannedLaunchDay: PLANNED_LAUNCH_DAY,
       targetPlatformIds: ['arcade_pre_1975'],
@@ -87,6 +88,7 @@ describe('M1.1 完整集成闭环', () => {
     if (!product) return
 
     expect(product.sourceProjectId).toBe(projectId)
+    expect(product.settingIds).toEqual(['sci_fi'])
     expect(product.launchPriceCents).toBeNull()
     expect(product.launchDay).toBe(gw.calendar.currentDayIndex)
     expect(product.defectLevel).toBeGreaterThanOrEqual(0)
@@ -113,6 +115,7 @@ describe('M1.1 完整集成闭环', () => {
     expect(restored.world.employees).toHaveLength(gw.world.employees.length)
     expect(restored.world.projects[0]?.phase).toBe('LAUNCHED')
     expect(restored.world.products).toHaveLength(1)
+    expect(restored.world.products[0]?.settingIds).toEqual(['sci_fi'])
     expect(restored.finance.getCashBalance(liveCompany.id)).toBe(liveCompany.cashBalanceCents)
   })
 })
@@ -207,24 +210,23 @@ describe('非法操作必须被拒绝且不破坏世界状态', () => {
     expect(res.success).toBe(false)
   })
 
-  it('超过员工分配比例上限被拒绝', () => {
-    const { gw, hired } = buildStudio()
+  it('同一时刻只允许一个进行中项目（BATCH-P2-005 §4）', () => {
+    const { gw } = buildStudio()
     const p1 = gw.createProject({
       name: 'P1', genreId: 'action', budgetTotalCapCents: 3_000_000,
       plannedLaunchDay: 200, targetPlatformIds: ['arcade_pre_1975'],
       audienceSegmentIds: ['arcade_enthusiasts'],
-    }).result
+    })
+    expect(p1.success).toBe(true)
+
+    // 员工作为整体参与唯一进行中项目，故第二个项目必须被拒——否则同一批人会被重复计入产能
     const p2 = gw.createProject({
       name: 'P2', genreId: 'action', budgetTotalCapCents: 3_000_000,
       plannedLaunchDay: 200, targetPlatformIds: ['arcade_pre_1975'],
       audienceSegmentIds: ['arcade_enthusiasts'],
-    }).result
-    const emp = hired[0]?.result
-    if (!p1 || !p2 || !emp) throw new Error('setup failed')
-
-    expect(gw.assignEmployeeToProject(emp.id, p1.id, 0.8, 'generalist').success).toBe(true)
-    const res = gw.assignEmployeeToProject(emp.id, p2.id, 0.5, 'generalist')
-    expect(res.success).toBe(false)
+    })
+    expect(p2.success).toBe(false)
+    expect(p2.errorCode).toBe('PRJ_ONE_AT_A_TIME')
   })
 
   it('对同一操作重复提交不会重复生效', () => {
@@ -238,9 +240,11 @@ describe('非法操作必须被拒绝且不破坏世界状态', () => {
     const emp = hired[0]?.result
     if (!pid || !emp) throw new Error('setup failed')
 
+    // BATCH-P2-005 §8 R2：全员自动参与后，重复分配是同比例幂等成功，不会产生第二条记录
     expect(gw.assignEmployeeToProject(emp.id, pid, 1, 'generalist').success).toBe(true)
     const dup = gw.assignEmployeeToProject(emp.id, pid, 1, 'generalist')
-    expect(dup.success).toBe(false)
-    expect(gw.world.projects.find(p => p.id === pid)?.teamAssignments).toHaveLength(1)
+    expect(dup.success).toBe(true)
+    const rows = gw.world.projects.find(p => p.id === pid)!.teamAssignments.filter(a => a.employeeId === emp.id)
+    expect(rows).toHaveLength(1)
   })
 })

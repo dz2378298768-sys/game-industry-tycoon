@@ -1,0 +1,50 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`销售管线服务（T10–T21 / T24–T26 / T28 / T32 / T34 / T36–T37） > P2-002 预算模式：GameWorld.advanceSimulation 从统一配置解析并完成真实日结 1`] = `
+{
+  "dayIndex": 30,
+  "feedback": {
+    "caliberVersion": "p2-pop-budget-2026.11",
+    "constraints": [
+      "budget",
+      "quality",
+      "integerCap",
+    ],
+    "emptyReason": undefined,
+    "soldUnits": 1,
+  },
+  "record": {
+    "grossRevenueCents": 2999,
+    "grossUnits": 1,
+    "marketId": "japan",
+    "netSalesRevenueCents": 2099,
+    "platformFeeCents": 900,
+    "platformId": "arcade_pre_1975",
+    "unitPriceAtSaleCents": 2999,
+  },
+  "transactions": [
+    {
+      "amountCents": 2999,
+      "category": "sales_revenue",
+    },
+    {
+      "amountCents": -900,
+      "category": "platform_fee",
+    },
+    {
+      "amountCents": -200000,
+      "category": "salary",
+    },
+    {
+      "amountCents": -210000,
+      "category": "office_rent",
+    },
+  ],
+  "tuning": {
+    "awarenessCap": 0.6,
+    "launchFloorDays": 90,
+    "pricingModel": "budget",
+    "theta": 1.5,
+  },
+}
+`;

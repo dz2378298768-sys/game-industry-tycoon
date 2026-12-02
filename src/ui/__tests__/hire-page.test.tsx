@@ -231,7 +231,7 @@ describe('P-05 employees 页（KPI / 口径说明 / 成长降级态 / 缺口对�
     expect(screen.getByTestId('employee-roster-row').textContent).toContain(person.displayName)
     expect(screen.getByTestId('employee-roster-row').textContent).toContain('试用期')
     expect(screen.getByTestId('employees-capacity').textContent).toContain(`1 + 0`)
-    expect(screen.getByTestId('employee-assignments').textContent).toContain('尚未分配')
+    expect(screen.getByTestId('employee-assignments').textContent).toContain('未参与项目')
 
     act(() => {
       const creation = world.createExecutionProject({ name: 'Team Assignment', genreId: 'action', hrb: 0.45, budgetCapacityCents: 800_000 })

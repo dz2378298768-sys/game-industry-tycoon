@@ -1,8 +1,8 @@
 [
-  { "id": "north_america", "displayName": "North America", "displayNameZh": "北美", "primaryCurrency": "USD" },
-  { "id": "western_europe", "displayName": "Western Europe", "displayNameZh": "西欧", "primaryCurrency": "EUR" },
-  { "id": "japan", "displayName": "Japan", "displayNameZh": "日本", "primaryCurrency": "JPY" },
-  { "id": "east_asia", "displayName": "East Asia", "displayNameZh": "东亚", "primaryCurrency": "USD" },
-  { "id": "south_america", "displayName": "South America", "displayNameZh": "南美", "primaryCurrency": "BRL" },
-  { "id": "rest_of_world", "displayName": "Rest of World", "displayNameZh": "世界其他地区", "primaryCurrency": "USD" }
+  { "id": "north_america", "displayName": "North America", "displayNameZh": "北美", "primaryCurrency": "USD", "popKeyframes": [[1970, 10000, 10000], [1985, 10000, 10000], [2000, 10000, 10000], [2026, 10000, 10000]] },
+  { "id": "western_europe", "displayName": "Western Europe", "displayNameZh": "西欧", "primaryCurrency": "EUR", "popKeyframes": [[1970, 9000, 9500], [1985, 9700, 9800], [2000, 10000, 9900], [2026, 10000, 9900]] },
+  { "id": "japan", "displayName": "Japan", "displayNameZh": "日本", "primaryCurrency": "JPY", "popKeyframes": [[1970, 6500, 8000], [1985, 10800, 11000], [2000, 10200, 10600], [2026, 9500, 9800]] },
+  { "id": "east_asia", "displayName": "East Asia", "displayNameZh": "东亚", "primaryCurrency": "USD", "popKeyframes": [[1970, 2500, 3000], [1985, 4500, 4200], [2000, 7500, 7800], [2026, 9200, 10200]] },
+  { "id": "south_america", "displayName": "South America", "displayNameZh": "南美", "primaryCurrency": "BRL", "popKeyframes": [[1970, 4000, 5000], [1985, 4200, 5400], [2000, 5500, 6200], [2026, 6200, 7000]] },
+  { "id": "rest_of_world", "displayName": "Rest of World", "displayNameZh": "世界其他地区", "primaryCurrency": "USD", "popKeyframes": [[1970, 3000, 4000], [1985, 3400, 4300], [2000, 4500, 5200], [2026, 5500, 6000]] }
 ]

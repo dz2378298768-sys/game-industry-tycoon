@@ -205,6 +205,12 @@ export const TUNING = {
    * 销售管线（TASK-M2-001-B，DESIGN-M2-001-B-SALES-PIPELINE v1.2 §8.1）。
    * 所有数值仅此处定义；公式层禁止读取 TUNING，必须由调用方注入本快照。
    */
+  c1: {
+    demand: {
+      pricingModel: 'intent' as 'intent' | 'budget',
+    },
+  },
+
   sales: {
     /** 单位：比例。类别兴趣系数（仅内容缺失时 fallback，Q4）。 */
     categoryInterest: 0.5,

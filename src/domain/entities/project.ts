@@ -18,6 +18,8 @@ export interface Project {
   companyId: string
   name: string
   genreId: string
+  /** BATCH-P2-003 S1：题材 id（themes.json，单题材；缺省 undefined = 旧档/未选） */
+  settingId?: string
   predecessorProductId?: string
   studioConcept?: StudioConcept
   audienceSegmentIds: string[]

@@ -136,7 +136,18 @@ export class PersonnelService {
   private finance: FinanceService
   private params: PersonnelParams
   /** B-01a：由调用方注入的确定性 employmentId 生成器（seed + 递增序号）。 */
-  private readonly nextEmploymentIdFactory: (() => string) | undefined
+  private nextEmploymentIdFactory: (() => string) | undefined
+
+  fork(deps: { finance: FinanceService; nextEmploymentId?: () => string }, clone: <T>(value: T) => T): PersonnelService {
+    const fork = new PersonnelService({ finance: deps.finance, params: clone(this.params), ...(deps.nextEmploymentId === undefined ? {} : { nextEmploymentId: deps.nextEmploymentId }) })
+    fork.persons = clone(this.persons)
+    fork.employments = clone(this.employments)
+    fork.candidates = clone(this.candidates)
+    fork.personEvents = clone(this.personEvents)
+    fork.pendingHires = clone(this.pendingHires)
+    fork.snapshot = clone(this.snapshot)
+    return fork
+  }
 
   constructor(deps: {
     finance: FinanceService

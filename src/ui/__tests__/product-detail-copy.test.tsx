@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Product } from '@domain/entities/product'
 import { ProductDetail } from '@ui/pages/product-detail'
@@ -55,6 +55,73 @@ describe('产品详情页逐客群件数文案（TASK-BRAND-NUMERIC-001）', () 
   function renderDetail() {
     return render(<ProductDetail productId="P-1" onNavigate={vi.fn()} />)
   }
+
+  it('已上市询价只读显示条款白名单，且变更后立即失效', () => {
+    const world = useGameStore.getState().game!
+    const product = makeProduct({ companyId: useGameStore.getState().company!.id, launchDay: 0, salesByPeriod: [{
+      id: 'SALE-1', productId: 'P-1', dayIndex: 110, marketId: 'japan', platformId: 'home_console_g2',
+      grossUnits: 20, unitPriceAtSaleCents: 2000, grossRevenueCents: 40000,
+      netSalesRevenueCents: 36000, platformFeeCents: 4000,
+      estimatedRefundUnits: 0, actualRefundUnits: 0,
+    }] })
+    useGameStore.setState({ products: [product] } as never)
+    world.world.products.push(product)
+    world.world.publishingContracts = []
+    const before = JSON.stringify({
+      world: world.serialize(),
+      playerCash: world.getPlayerCompany()?.cashBalanceCents,
+      transactions: world.finance.getAllTransactions(),
+      contracts: world.world.publishingContracts,
+      events: world.world.events,
+      dayIndex: world.calendar.currentDayIndex,
+    })
+    renderDetail()
+    fireEvent.change(screen.getByLabelText('模板'), { target: { value: 'channel' } })
+    fireEvent.change(screen.getByLabelText('发行商'), { target: { value: 'nippon-soft' } })
+    fireEvent.change(screen.getByLabelText('模板分成比例（%）'), { target: { value: '25' } })
+    fireEvent.change(screen.getByLabelText('模板期限（天）'), { target: { value: '30' } })
+    fireEvent.change(screen.getByLabelText('市场范围（逗号分隔）'), { target: { value: 'japan' } })
+    fireEvent.change(screen.getByPlaceholderText('平台范围（逗号分隔）'), { target: { value: 'home_console_g2' } })
+    fireEvent.click(screen.getByText('向发行商询价'))
+
+    const card = screen.getByTestId('publisher-quote-comparison')
+    expect(card.textContent).toContain('发行条款比较（未签署）')
+    expect(card.textContent).toContain('Nippon Soft')
+    expect(card.textContent).toContain('报价回包玩家分成：23%')
+    expect(card.textContent).not.toContain('质量门槛')
+    expect(card.textContent).not.toMatch(/预计|毛额|退款|平台费|净额|\$\d/)
+    expect(JSON.stringify({
+      world: world.serialize(),
+      playerCash: world.getPlayerCompany()?.cashBalanceCents,
+      transactions: world.finance.getAllTransactions(),
+      contracts: world.world.publishingContracts,
+      events: world.world.events,
+      dayIndex: world.calendar.currentDayIndex,
+    })).toBe(before)
+
+    fireEvent.change(screen.getByLabelText('模板期限（天）'), { target: { value: '60' } })
+    expect(screen.queryByTestId('publisher-quote-comparison')).toBeNull()
+    expect(screen.getByTestId('publisher-quote-stale').textContent).toContain('报价待刷新')
+    fireEvent.change(screen.getByLabelText('模板期限（天）'), { target: { value: '30' } })
+    expect(screen.queryByTestId('publisher-quote-comparison')).toBeNull()
+    expect(screen.getByTestId('publisher-quote-stale').textContent).toContain('报价待刷新')
+  })
+
+  it('channel 未知平台拒绝比较且不展示共用无关预付', () => {
+    const world = useGameStore.getState().game!
+    const product = makeProduct({ companyId: useGameStore.getState().company!.id })
+    useGameStore.setState({ products: [product] } as never)
+    world.world.products.push(product)
+    renderDetail()
+    fireEvent.change(screen.getByLabelText('模板'), { target: { value: 'channel' } })
+    fireEvent.change(screen.getByLabelText('发行商'), { target: { value: 'nippon-soft' } })
+    fireEvent.change(screen.getByLabelText('模板分成比例（%）'), { target: { value: '25' } })
+    fireEvent.change(screen.getByPlaceholderText('平台范围（逗号分隔）'), { target: { value: 'home_console_g2,unknown_platform' } })
+    fireEvent.click(screen.getByText('向发行商询价'))
+    expect(screen.queryByTestId('publisher-quote-comparison')).toBeNull()
+    expect(screen.getByTestId('publisher-quote-status').textContent).toContain('范围未获准')
+    expect(screen.queryByTestId('publisher-quote-comparison')).toBeNull()
+  })
 
   it('segment units labelled as counts not reputation, no strength verdict', () => {
     // 归档优先：会话缓存里没有该产品的反馈（冷读档），仍能显示逐客群件数

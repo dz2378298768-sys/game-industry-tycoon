@@ -185,6 +185,35 @@ export class UnifiedLedger {
     this.tuning = tuning
   }
 
+  /** 创建独立的运行时分支；不经读档重放，以保留账户状态和索引窗口。 */
+  fork(): UnifiedLedger {
+    const fork = new UnifiedLedger(this.tuning)
+    const copiedTransactions = new Map<LedgerTransaction, LedgerTransaction>()
+    fork.transactions = this.transactions.map((transaction) => {
+      const copy = { ...transaction }
+      copiedTransactions.set(transaction, copy)
+      return copy
+    })
+    // 两个索引和流水必须指向同一个副本，冲销只就地更新分支内的原交易。
+    for (const [id, transaction] of this.transactionById) {
+      fork.transactionById.set(id, copiedTransactions.get(transaction)!)
+    }
+    for (const [key, transaction] of this.transactionByCompanyKey) {
+      fork.transactionByCompanyKey.set(key, copiedTransactions.get(transaction)!)
+    }
+    for (const [id, cash] of this.cashByCompany) fork.cashByCompany.set(id, cash)
+    for (const [key, day] of this.idempotencyDay) fork.idempotencyDay.set(key, day)
+    for (const [key, commitment] of this.commitments) {
+      fork.commitments.set(key, cloneCommitment(commitment))
+    }
+    for (const [id, commitmentIds] of this.commitmentIdsByCompany) {
+      fork.commitmentIdsByCompany.set(id, [...commitmentIds])
+    }
+    for (const [id, openedAt] of this.registeredCompanies) fork.registeredCompanies.set(id, openedAt)
+    for (const id of this.sandboxCompanies) fork.sandboxCompanies.add(id)
+    return fork
+  }
+
   // ===== 注册 / 派生只读视图 =====
 
   /** 注册公司：初始余额固定为 0（§5.1，禁止 registerCompany 直接塞现金）。 */

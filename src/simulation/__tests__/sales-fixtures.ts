@@ -128,6 +128,8 @@ export function makeSalesService(
     rng?: SalesRandom
     registerCompany?: boolean
     demandMode?: boolean
+    pricingModel?: 'intent' | 'budget'
+    projectCreationIndexById?: ReadonlyMap<string, number>
   } = {},
 ): SalesServiceHarness {
   const finance = new FinanceService()
@@ -149,6 +151,10 @@ export function makeSalesService(
     rng,
     inputs: options.inputs ?? makeInputProvider(),
     demandMode: options.demandMode === true,
+    ...(options.pricingModel !== undefined ? { pricingModel: options.pricingModel } : {}),
+    ...(options.projectCreationIndexById !== undefined
+      ? { projectCreationIndexById: options.projectCreationIndexById }
+      : {}),
   })
   return { finance, service, rng }
 }

@@ -125,6 +125,8 @@ const projectSchema = z
     companyId: z.string().min(1),
     name: z.string().min(1),
     genreId: z.string().min(1),
+    /** BATCH-P2-003 S1：旧档可缺省题材；存在时保留单题材 id。 */
+    settingId: z.string().min(1).optional(),
     predecessorProductId: z.string().min(1).optional(),
     studioConcept: studioConceptSchema.optional(),
     phase: z.enum([
@@ -240,6 +242,7 @@ const productSchema = z
     sourceProjectId: z.string().min(1),
     companyId: z.string().min(1),
     name: z.string().min(1),
+    settingIds: z.array(z.string().min(1)).optional(),
     launchDay: z.number().int().nonnegative(),
     predecessorProductId: z.string().min(1).optional(),
     lastMaintenanceDay: z.number().int().nonnegative().optional(),
@@ -258,6 +261,36 @@ const productSchema = z
     awarenessByScope: z.record(z.string(), z.number()).optional(),
     /** M2-A：旧存档缺省 []；读取即补，不提升 schemaVersion */
     salesByPeriod: z.array(salesRecordSchema).default([]),
+    purchaseConstraintSnapshot: z.object({
+      dayIndex: z.number().int().nonnegative(),
+      pricingModel: z.literal('budget'),
+      caliberVersion: z.string().min(1).optional(),
+      soldUnits: z.number().int().nonnegative(),
+      scopes: z.array(z.object({
+        scopeKey: z.string().min(1),
+        audienceUnits: z.number().nonnegative(),
+        wantedUnits: z.number().nonnegative(),
+        copiesUnits: z.number().nonnegative(),
+        soldUnits: z.number().int().nonnegative(),
+        gate: z.number().min(0).max(1),
+        scopeBudgetCents: z.number().nonnegative(),
+        assignedBudgetCents: z.number().nonnegative(),
+        spendCapCents: z.number().int().nonnegative(),
+        effectivePriceCents: z.number().int().positive(),
+        referencePriceCents: z.number().int().positive(),
+        share: z.number().min(0).max(1),
+        constraints: z.array(z.enum(['demand', 'budget', 'tied', 'quality', 'integerCap'])),
+      })).optional(),
+      emptyReason: z.enum(['noScope', 'invalidPrice', 'invalidReference', 'noIntent', 'noReach']).optional(),
+    }).optional(),
+    latestPurchaseConstraintSummary: z.object({
+      dayIndex: z.number().int().nonnegative(),
+      pricingModel: z.literal('budget'),
+      caliberVersion: z.string().min(1).optional(),
+      soldUnits: z.number().int().nonnegative(),
+      constraints: z.array(z.enum(['demand', 'budget', 'tied', 'quality', 'integerCap'])),
+      emptyReason: z.enum(['noScope', 'invalidPrice', 'invalidReference', 'noIntent', 'noReach']).optional(),
+    }).optional(),
     latestMarketFeedback: z.object({
       dayIndex: z.number().int().nonnegative(),
       addressableUnits: z.number().int().nonnegative(),
@@ -267,7 +300,32 @@ const productSchema = z
       priorDayMarketingSpendCents: z.number().int().nonnegative().optional(),
       soldUnits: z.number().int().nonnegative(),
       bySegment: z.record(z.string(), z.object({ addressableUnits: z.number().int().nonnegative(), soldUnits: z.number().int().nonnegative() })),
+      /**
+       * P2 设计对齐 C 组（BATCH-P2-001 §1.5）：当日输入快照。
+       * 可选；旧档缺失即视为未记录，复盘降级为 REC-06 三段差分。
+       * **只记录、不做因果分解**（REC-06 立场）。
+       */
+      intentInputs: z.object({
+        awareness01: z.number(),
+        quality01: z.number(),
+        fitCombined: z.number(),
+        brand01: z.number(),
+        priceMultiplier: z.number(),
+        genrePopularity: z.number(),
+        crossoverSegments: z.array(z.string()),
+      }).optional(),
     }).optional(),
+    /** P2 设计对齐 B 组（§1.4）：四因子固化；可选，旧档缺失即未记录。 */
+    fitBreakdown: z.record(z.string(), z.object({
+      genreAffinity: z.number(),
+      themeAffinity: z.number(),
+      moduleAffinity: z.number(),
+      platformFit: z.number(),
+      combined: z.number(),
+      themeFit: z.number(),
+    })).optional(),
+    /** P2 设计对齐 E 组（§1.7）：口径版本；可选，缺省视为 'p1'。 */
+    caliberVersion: z.string().min(1).optional(),
   })
   .passthrough()
 

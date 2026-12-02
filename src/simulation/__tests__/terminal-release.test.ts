@@ -106,19 +106,22 @@ describe('TASK-M1.1-TERMINAL-RELEASE-001 终态解除团队分配', () => {
       budgetTotalCapCents: 3_000_000,
       plannedLaunchDay: 200,
     }).result!
+    expect(gw.assignEmployeeToProject(emp.id, a.id, 1, 'generalist').success).toBe(true)
+    expect(gw.cancelProject(a.id).success).toBe(true)
+    // 终态释放（DESIGN-G05 v1.7 §3.3）：取消后原项目名单清空
+    expect(gw.world.projects.find((p) => p.id === a.id)!.teamAssignments).toHaveLength(0)
+
+    // BATCH-P2-005：单项目限制下，取消之后才能开下一款；员工随新项目自动参与
     const b = gw.createProject({
       name: 'Game B',
       genreId: 'action',
       budgetTotalCapCents: 3_000_000,
       plannedLaunchDay: 200,
-    }).result!
-
-    expect(gw.assignEmployeeToProject(emp.id, a.id, 1, 'generalist').success).toBe(true)
-    expect(gw.cancelProject(a.id).success).toBe(true)
-
-    const promoted = gw.assignEmployeeToProject(emp.id, b.id, 1, 'generalist')
+    })
+    expect(b.success).toBe(true)
+    const promoted = gw.assignEmployeeToProject(emp.id, b.result!.id, 1, 'generalist')
     expect(promoted.success).toBe(true)
-    expect(gw.world.projects.find((p) => p.id === b.id)!.teamAssignments).toHaveLength(1)
+    expect(gw.world.projects.find((p) => p.id === b.result!.id)!.teamAssignments).toHaveLength(1)
   })
 
   it('⑤ 旧存档（终态 + 残留分配）读档后分配被清空且加载成功', () => {

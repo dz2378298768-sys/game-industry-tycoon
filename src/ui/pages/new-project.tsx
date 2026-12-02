@@ -14,6 +14,8 @@ import { ConceptCard, ConceptEditor } from '@ui/components/concept-editor'
 import { DEFAULT_CONCEPT, type StudioConcept } from '@domain/entities/studio-concept'
 import { conceptUnlockState, prototypeForGenre } from '@content/studio-concepts'
 import { brandHintForSecondGame } from '@application/queries/concept-brand-hint'
+import { segmentAffinityForecast } from '@application/queries/segment-affinity-forecast'
+import { affinityBandCopyKey } from '@domain/value-objects/affinity-band'
 import { earlyArcadeDemand } from '@content/opening-regions'
 
 interface Props {
@@ -78,6 +80,18 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, initia
     locale === 'zh-CN' ? entry.displayNameZh : entry.displayName
   const segmentLabels = Object.fromEntries(segments.map((segment) => [segment.id, contentName(segment)]))
   const chosenSegments = segments.filter((segment) => segmentIds.includes(segment.id)).map(contentName)
+
+  /**
+   * P2 市场预判（BATCH-P2-001 §1.3.1）：只给档位词，不给数值。
+   * 返回结构里根本没有原始亲和值，所以这里不可能漏出 0.68 这种数。
+   */
+  const forecast = segmentAffinityForecast({
+    genreId,
+    platformId: effectivePlatformId,
+    year,
+    segmentIds: segments.map((segment) => segment.id),
+    targetedSegmentIds: segmentIds,
+  })
   const listFormat = new Intl.ListFormat(locale)
   const activeResearch = STUDIO_RESEARCH.filter((item) =>
     (company?.researchCompletionDays?.[item.id] ?? Infinity) <= dayIndex,
@@ -307,6 +321,34 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, initia
                   ))}
                 </div>
               )}
+            </div>
+            {/*
+              P2 市场预判：每行 = 一个群体 + 一个档位词。
+              刻意不渲染任何数字（§1.3.1 红线）——玩家要判断的是「值不值得打这群人」，
+              不是把 240 格亲和表背下来。
+            */}
+            <div className="form-row" data-testid="affinity-forecast">
+              <label>{t('affinity.band.title')}</label>
+              {forecast.length === 0 ? (
+                <p className="muted" style={{ fontSize: 12 }}>{t('affinity.forecast.empty')}</p>
+              ) : (
+                <ul className="affinity-forecast" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                  {forecast.map((row) => {
+                    // 目标客群显示当下档位；非目标客群显示「做成爆款后」的出圈档位。
+                    const band = row.targeted ? row.band : row.crossoverBand ?? row.band
+                    const label = segmentLabels[row.segmentId] ?? row.segmentId
+                    return <li key={row.segmentId} data-testid={`affinity-row-${row.segmentId}`} data-band={band}>
+                      <span>{label}</span>
+                      <strong>{t(affinityBandCopyKey(band))}</strong>
+                      {row.targeted
+                        ? <small>{t('affinity.forecast.target')}</small>
+                        : <small>{t('affinity.band.crossover')}</small>}
+                      {row.unaffordable && <small className="negative">{t('affinity.forecast.unaffordable')}</small>}
+                    </li>
+                  })}
+                </ul>
+              )}
+              <p className="muted" style={{ fontSize: 11 }}>{t('affinity.band.hint')}</p>
             </div>
             {/* 玩法模块槽位：词表缺种子 → fail-closed，不伪造（OPEN-CONTENT-MODULES） */}
             <div className="form-row" data-testid="module-selection">

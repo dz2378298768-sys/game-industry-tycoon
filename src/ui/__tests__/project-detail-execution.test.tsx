@@ -126,7 +126,7 @@ describe('P-06 研发推进页（project-detail 增量）', () => {
     expect(screen.queryByTestId('capacity-panel')).toBeNull()
   })
 
-  it('REC-09：项目推进提示和分配成功反馈切换语言，保留玩家输入的名字', () => {
+  it('REC-09：员工到岗即计入团队，推进提示随语言切换且保留玩家输入的名字', () => {
     const { gw, projectId } = bootWithProject()
     expect(gw.advanceProjectPhase(projectId).success).toBe(true)
     expect(gw.advanceProjectPhase(projectId).success).toBe(true)
@@ -134,17 +134,15 @@ describe('P-06 研发推进页（project-detail 增量）', () => {
     expect(hire.success).toBe(true)
     useGameStore.getState().refresh()
     const view = render(<ProjectDetail projectId={projectId} onNavigate={vi.fn()} />)
-    expect(screen.getByTestId('project-block-hint').textContent).toContain('项目尚无团队')
+    // BATCH-P2-005：没有「分配」这一步，招到即在职即参与，缺的是学科而不是团队
+    expect(view.container.textContent).toContain('顾问 $&')
+    expect(screen.queryByRole('button', { name: '分配' })).toBeNull()
+
     act(() => useGameStore.getState().setLocale('en'))
     expect(view.container.textContent).toContain('Action · Production')
-    expect(screen.getByTestId('project-block-hint').textContent).toContain('Assign staff in Project Team')
-    fireEvent.click(screen.getByRole('button', { name: 'Assign' }))
-    expect(screen.getByTestId('project-block-hint').textContent).toContain('Programming and Art')
-    expect(useGameStore.getState().messages.at(-1)?.text).toBe('顾问 $& joined Proj X.')
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
-    expect(useGameStore.getState().messages.at(-1)?.text).toBe('顾问 $& was removed from the project.')
+    expect(screen.getByTestId('project-block-hint').textContent).toContain('Programming')
     act(() => useGameStore.getState().setLocale('zh-CN'))
-    expect(screen.getByTestId('project-block-hint').textContent).toContain('项目尚无团队')
+    expect(screen.getByTestId('project-block-hint').textContent).toContain('程序')
   })
 
   it('REC-09：项目分配失败显示当前语言的错误，领域原文不会作为玩家提示', () => {

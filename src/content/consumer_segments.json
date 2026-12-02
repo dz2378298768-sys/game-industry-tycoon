@@ -1,8 +1,8 @@
 [
-  { "id": "arcade_enthusiasts", "displayName": "Arcade Enthusiasts", "displayNameZh": "街机爱好者", "availableYearStart": 1970 },
-  { "id": "home_players", "displayName": "Home Console Players", "displayNameZh": "家用机玩家", "availableYearStart": 1977 },
-  { "id": "pc_gamers", "displayName": "PC Gamers", "displayNameZh": "PC 玩家", "availableYearStart": 1980 },
-  { "id": "casual_players", "displayName": "Casual Players", "displayNameZh": "休闲玩家", "availableYearStart": 1995 },
-  { "id": "online_gamers", "displayName": "Online Gamers", "displayNameZh": "在线玩家", "availableYearStart": 2001 },
-  { "id": "mobile_gamers", "displayName": "Mobile Gamers", "displayNameZh": "移动玩家", "availableYearStart": 2008 }
+  { "id": "arcade_enthusiasts", "displayName": "Arcade Enthusiasts", "displayNameZh": "街机爱好者", "availableYearStart": 1970, "occupationKey": "coin_op_regulars", "gameBudgetShareBp": 400, "gameSensitivityBp": 7000 },
+  { "id": "home_players", "displayName": "Home Console Players", "displayNameZh": "家用机玩家", "availableYearStart": 1977, "occupationKey": "household_buyers", "gameBudgetShareBp": 500, "gameSensitivityBp": 6500 },
+  { "id": "pc_gamers", "displayName": "PC Gamers", "displayNameZh": "PC 玩家", "availableYearStart": 1980, "occupationKey": "pc_hobbyists", "gameBudgetShareBp": 800, "gameSensitivityBp": 7500 },
+  { "id": "casual_players", "displayName": "Casual Players", "displayNameZh": "休闲玩家", "availableYearStart": 1995, "occupationKey": "occasional_buyers", "gameBudgetShareBp": 300, "gameSensitivityBp": 3500 },
+  { "id": "online_gamers", "displayName": "Online Gamers", "displayNameZh": "在线玩家", "availableYearStart": 2001, "occupationKey": "online_regulars", "gameBudgetShareBp": 700, "gameSensitivityBp": 8000 },
+  { "id": "mobile_gamers", "displayName": "Mobile Gamers", "displayNameZh": "移动玩家", "availableYearStart": 2008, "occupationKey": "mobile_everyday", "gameBudgetShareBp": 300, "gameSensitivityBp": 5000 }
 ]

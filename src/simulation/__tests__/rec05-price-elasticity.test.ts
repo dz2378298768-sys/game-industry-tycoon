@@ -64,11 +64,12 @@ function launchWithDefaultEconomy(seed: number, reworkCore = 0) {
     }
   }
   let readyDay = world.calendar.currentDayIndex
-  if (!reworkCore) expect(readyDay).toBe(123)
+  // BATCH-P2-005：员工到岗即参与（不再等待手动分配），研发提前 3 天成熟
+  if (!reworkCore) expect(readyDay).toBe(120)
   expect(world.getExecutionProject(projectId)!.project.state).toBe('READY_TO_DELIVER')
   let assessment = world.getDeliveryGateEvaluation(projectId, 'full', true)
   if (reworkCore === 2) {
-    expect(readyDay).toBe(128)
+    expect(readyDay).toBe(125)
     expect(assessment.blockingUnmet).toEqual(['N-01'])
     expect(assessment.coreIntensityGap).toEqual({ current: 2, required: 3 })
     expect(world.getReworkEstimate(projectId, 'C', 3).available).toBe(true)
@@ -94,7 +95,7 @@ function launchWithDefaultEconomy(seed: number, reworkCore = 0) {
       expect(newDelivered).toBeCloseTo(beforeDelivered)
       expect(newRemaining).toBeCloseTo(newBaseline - beforeDelivered)
       expect(newRemaining).toBeCloseTo(23.5)
-      expect(world.calendar.currentDayIndex).toBe(131)
+      expect(world.calendar.currentDayIndex).toBe(128)
       checkedWork = true
     }
     expect(checkedWork).toBe(true)
@@ -142,14 +143,14 @@ describe('REC-05 price elasticity on the canonical desktop path', () => {
     const { world, companyId, projectId, productId, readyDay } = launchWithDefaultEconomy(42, 2)
     const project = world.world.projects.find((item) => item.id === projectId)!
     const build = world.getExecutionProject(projectId)!.builds[0]!
-    expect(readyDay).toBe(138)
-    expect(world.finance.getCashBalance(companyId)).toBe(718_581)
-    expect(project.remainingCapCents).toBe(2_735_544)
+    expect(readyDay).toBe(135)
+    expect(world.finance.getCashBalance(companyId)).toBe(716_796)
+    expect(project.remainingCapCents).toBe(2_733_759)
     expect(project.budgetSpentCents).toBe(build.actualCostCents)
     priceAndMarket(world, productId, 28)
     world.advanceSimulation(20)
     expect(salesOf(world, productId)[0]?.dayIndex).toBe(201)
-    expect(world.finance.getCashBalance(companyId)).toBe(6_925_944)
+    expect(world.finance.getCashBalance(companyId)).toBe(6_924_159)
   })
 
   it('checks the first project cash path when core intensity changes from 1 to 3 on Day 10', () => {
@@ -157,7 +158,7 @@ describe('REC-05 price elasticity on the canonical desktop path', () => {
     const project = world.world.projects.find((item) => item.id === projectId)!
     const build = world.getExecutionProject(projectId)!.builds[0]!
     expect(switchedDay).toBe(11)
-    expect(readyDay).toBe(133)
+    expect(readyDay).toBe(130)
     expect(world.finance.getCashBalance(companyId)).toBeGreaterThan(0)
     expect(project.remainingCapCents).toBe(project.budgetTotalCapCents - build.actualCostCents)
     expect(project.budgetSpentCents).toBe(build.actualCostCents)

@@ -178,7 +178,7 @@ function deriveFrozenBlueprint(input: RuntimeGateInput): { frozen: FrozenBluepri
   const positioning: PositioningProfile = {
     primaryTypeId: archetype.archetypeId,
     secondaryTypeIds: [],
-    settingIds: [],
+    settingIds: input.project.settingId === undefined ? [] : [input.project.settingId],
     perspectiveId: 'side_scroll',
     structureId: 'linear',
     // 玩家未显式宣称受众 → 空（真实缺省；不臆造 segment claim）。

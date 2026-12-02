@@ -51,6 +51,7 @@ export const ERROR_I18N: Record<string, string> = {
   FIN_INSUFFICIENT_CASH: 'error.insufficientCash',
   EMP_NOT_FOUND: 'error.employeeNotFound',
   EMP_ALREADY_TERMINATED: 'error.employeeAlreadyTerminated',
+  PRJ_ONE_AT_A_TIME: 'error.prjOneAtATime',
   PRJ_PLATFORM_UNAVAILABLE: 'error.platformUnavailable',
   PRJ_SEGMENT_UNAVAILABLE: 'error.segmentUnavailable',
   PRJ_TERMINAL: 'error.projectTerminal',

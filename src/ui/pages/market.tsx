@@ -13,6 +13,8 @@ import { computeAudienceUnits } from '@simulation/services/demand-pool'
 import { earlyArcadeDemand } from '@content/opening-regions'
 import { PUBLISHERS } from '@content/publishers'
 import affinityRows from '@content/genre-segment-affinity.json'
+import { genrePopularityMultiplier, popularityBandOf, popularityTrendOf } from '@content/genre-popularity'
+import { yearOfDay } from '@content/queries'
 
 interface Props { onNavigate: (route: string, param?: string) => void }
 
@@ -66,6 +68,7 @@ export const Market: React.FC<Props> = ({ onNavigate }) => {
     [company?.id, products, worldProducts],
   )
   const salesChanges = React.useMemo(() => readGenreSalesChanges(marketProducts, dayIndex, marketId), [marketProducts, dayIndex, marketId])
+  const marketYear = yearOfDay(dayIndex)
   const strongestGenres = content.genres.filter((genre) => bandOf(availableAffinity.get(genre.id)?.max ?? 0) === 'high')
   const genreList = new Intl.ListFormat(locale)
   const units = new Intl.NumberFormat(locale)
@@ -181,6 +184,7 @@ export const Market: React.FC<Props> = ({ onNavigate }) => {
             <tr>
               <th>{t('market.col.category')}</th>
               <th>{t('market.col.trend')}</th>
+              <th>{t('market.col.popularity')}</th>
               <th>{t('market.col.affinityBand')}</th>
               <th>{t('market.col.topSegment')}</th>
               <th style={{ width: 130 }} />
@@ -192,10 +196,19 @@ export const Market: React.FC<Props> = ({ onNavigate }) => {
               const segment = content.consumerSegments.find((s) => s.id === aff?.topSegmentId)
               const segmentLabel = segment === undefined ? t('market.missing')
                 : locale === 'zh-CN' ? segment.displayNameZh : segment.displayName
+              const popularityBand = popularityBandOf(genrePopularityMultiplier(g.id, marketYear))
+              const popularityTrend = popularityTrendOf(g.id, marketYear)
+              const trendArrow = popularityTrend === 'up' ? '↑' : popularityTrend === 'down' ? '↓' : '→'
               return (
                 <tr key={g.id} data-testid="market-genre-row">
                   <td>{t(`genre.${g.id}`)}</td>
                   <td data-testid="market-trend">{renderSalesChange(g.id)}</td>
+                  <td data-testid="market-popularity" data-trend={popularityTrend}>
+                    <span className={`badge ${popularityBand === 'hot' ? 'active' : popularityBand === 'fading' ? 'danger' : ''}`}>
+                      {t(`market.popularity.${popularityBand}`)}
+                    </span>{' '}
+                    <span aria-label={t(`market.popularity.trend.${popularityTrend}`)} title={t(`market.popularity.trend.${popularityTrend}`)}>{trendArrow}</span>
+                  </td>
                   <td>
                     {aff
                       ? <span className={`badge ${bandOf(aff.max) === 'high' ? 'active' : bandOf(aff.max) === 'medium' ? '' : 'danger'}`}>
@@ -215,7 +228,7 @@ export const Market: React.FC<Props> = ({ onNavigate }) => {
           </tbody>
         </table>
         <p className="muted" style={{ fontSize: 11 }}>
-          {t('market.trend.period')} {t('market.band.hint')}
+          {t('market.trend.period')} {t('market.band.hint')} {t('market.popularity.hint').replace('{year}', String(marketYear)).replace('{nextYear}', String(marketYear + 1))}
         </p>
       </div>
 

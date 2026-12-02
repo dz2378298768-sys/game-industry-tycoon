@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { RefundService } from '@simulation/services/refund-service'
+import { cloneRuntimeGraph } from '@application/mediators/game-world-runtime'
 import type { Transaction } from '@domain/entities/transaction'
 import type { WorldState } from '@simulation/services/world-state'
 import {
@@ -35,6 +36,94 @@ function actualOf(world: WorldState, salesRecordId: string): number {
 function eventsOf(world: WorldState, type: string) {
   return world.events.filter((e) => e.type === type)
 }
+
+describe('退款运行态分支复制', () => {
+  it('逐槽复制热状态，保留旧批次、当前批次和未替换批次的身份关系', () => {
+    const paid = makeAutoBatch()
+    const failed = makeAutoBatch({ id: `${paid.id}-failed`, source: 'player_request' })
+    const future = makeAutoBatch({ refundDayIndex: F1.refundDay + 1 })
+    const world = makeFixtureWorld({ batches: [paid, failed, future], currentDayIndex: F1.refundDay })
+    const { service, finance } = makeService(world)
+    const originalPost = finance.postTransaction.bind(finance)
+    const post = vi.spyOn(finance, 'postTransaction')
+    post.mockImplementation((cmd, options) => cmd.idempotencyKey === failed.idempotencyKey
+      ? { success: false, errorCode: 'TEST_DECLINED' }
+      : originalPost(cmd, options))
+    const warm = service.processDueRefunds(world, F1.refundDay)
+    expect(warm.postedBatchIds).toEqual([paid.id])
+    expect(warm.failed).toEqual([{ batchId: failed.id, errorCode: 'TEST_DECLINED' }])
+    expect(findBatch(warm.world, paid.id).status).toBe('posted')
+    expect(findBatch(warm.world, failed.id).status).toBe('pending')
+
+    const seen = new Map<object, unknown>()
+    const clone = <T>(value: T): T => cloneRuntimeGraph(value, seen)
+    const draftWorld = clone(warm.world)
+    const draftFinance = finance.fork()
+    const isCompanyRegistered = vi.fn((id: string) => draftWorld.companies.some((c) => c.id === id))
+    post.mockClear()
+    const draft = service.fork({ finance: draftFinance, isCompanyRegistered }, clone)
+    expect(post).not.toHaveBeenCalled()
+    expect(isCompanyRegistered).not.toHaveBeenCalled()
+    expect(draft['deps']).not.toBe(service['deps'])
+    expect(draft['deps'].finance).toBe(draftFinance)
+    expect(draft['deps'].isCompanyRegistered).toBe(isCompanyRegistered)
+    expect(draft['deps'].refundWindowDays).toBe(service['deps'].refundWindowDays)
+
+    for (const slot of ['postedUnitsByRecord', 'countedBatchIds', 'dueIndex', 'appendedTxKeys', 'eventIds'] as const) {
+      expect(draft[slot]).toEqual(service[slot])
+      expect(draft[slot]).not.toBe(service[slot])
+    }
+    for (const slot of ['indexSeeded', 'indexedBatchCount', 'lastIndexedBatchId', 'scannedThroughDay'] as const) {
+      expect(draft[slot]).toBe(service[slot])
+    }
+    expect(draft['indexSeeded']).toBe(true)
+    expect(draft['indexedBatchCount']).toBe(3)
+    expect(draft['lastIndexedBatchId']).toBe(future.id)
+    expect(draft['scannedThroughDay']).toBe(F1.refundDay)
+    const sourceDay = service['dueIndex'].get(F1.refundDay)!
+    const draftDay = draft['dueIndex'].get(F1.refundDay)!
+    const sourceNext = service['dueIndex'].get(F1.refundDay + 1)!
+    const draftNext = draft['dueIndex'].get(F1.refundDay + 1)!
+    expect(draftDay).not.toBe(sourceDay)
+    expect(draftNext).not.toBe(sourceNext)
+    for (const stale of sourceDay) {
+      const copy = draftDay.find((batch) => batch.id === stale.id)!
+      const draftCurrent = findBatch(draftWorld, stale.id)
+      expect(copy).toEqual(stale)
+      expect(copy).not.toBe(stale)
+      expect(copy).not.toBe(draftCurrent)
+      expect(draftCurrent).not.toBe(findBatch(warm.world, stale.id))
+    }
+    expect(draftDay.find((batch) => batch.id === paid.id)?.status).toBe('pending')
+    expect(findBatch(draftWorld, paid.id).status).toBe('posted')
+    expect(sourceNext[0]).toBe(findBatch(warm.world, future.id))
+    expect(draftNext[0]).toBe(findBatch(draftWorld, future.id))
+    expect(draftNext[0]).not.toBe(sourceNext[0])
+
+    const next = draft.processDueRefunds(draftWorld, F1.refundDay + 1)
+    expect(next.postedBatchIds).toEqual([future.id])
+    expect(findBatch(next.world, failed.id).status).toBe('pending')
+    expect(isCompanyRegistered.mock.calls).toEqual([[F1.companyId]])
+    expect(draftFinance.getTransactionByKey(future.idempotencyKey, F1.companyId)).toBeDefined()
+    expect(finance.getTransactionByKey(future.idempotencyKey, F1.companyId)).toBeUndefined()
+    expect(post).not.toHaveBeenCalled()
+    post.mockRestore()
+  })
+
+  it('保留冷状态的空索引与未初始化标记', () => {
+    const { service, finance } = makeService(makeFixtureWorld())
+    const draft = service.fork({ finance: finance.fork() }, cloneRuntimeGraph)
+    expect(draft['postedUnitsByRecord']).toEqual(new Map())
+    expect(draft['countedBatchIds']).toEqual(new Set())
+    expect(draft['dueIndex']).toEqual(new Map())
+    expect(draft['indexSeeded']).toBe(false)
+    expect(draft['indexedBatchCount']).toBe(0)
+    expect(draft['lastIndexedBatchId']).toBeNull()
+    expect(draft['scannedThroughDay']).toBe(-1)
+    expect(draft['appendedTxKeys']).toBeNull()
+    expect(draft['eventIds']).toBeNull()
+  })
+})
 
 describe('M2-C 退款服务：到期兑现与请求（DESIGN-M2-001-C R07–R23/R39/R40）', () => {
   it('R07 未到期不兑现（Day 113）', () => {

@@ -33,6 +33,10 @@ describe('studio concept persistence (C §6 #4)', () => {
       name: 'First Game', genreId: 'fighting', budgetTotalCapCents: 1_000_000, plannedLaunchDay: game.world.currentDayIndex + 30,
     })
     expect(firstProject.success).toBe(true)
+    // BATCH-P2-005：同一时刻只允许一个进行中项目，占位项目直接置为终态，避免阻塞后面的立项
+    game.world.projects = game.world.projects.map((item) =>
+      item.id === firstProject.result!.id ? { ...item, phase: 'LAUNCHED' as const } : item,
+    )
     // C §4：高级 2 维定稿要求已完成产品数 ≥ 1（业务 1 款 = 代码 1 条 active/retired 产品记录）。
     game.world.products.push({
       id: 'completed-first-game', sourceProjectId: firstProject.result!.id, companyId: game.getPlayerCompany()!.id,

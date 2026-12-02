@@ -1,4 +1,5 @@
 import { createEmptyWorld, type WorldState } from '@simulation/services/world-state'
+import { cloneRuntimeGraph, createServiceHandle, GameWorldRuntime, getBudgetDayTestHooks } from './game-world-runtime'
 import { GameCalendar } from '@simulation/services/game-calendar'
 import { FinanceService } from '@simulation/services/finance-service'
 import { UnifiedLedger } from '@domain/entities/finance'
@@ -67,7 +68,9 @@ import genreSegmentAffinity from '@content/genre-segment-affinity.json'
 import genresContent from '@content/genres.json'
 import { planAiMonth, suggestedStartBudget, type AiCompanyView, type AiPlan } from '@simulation/ai/ai-planner'
 import { projectMonthlyBurnCents } from '@simulation/ai/ai-runway'
-import { computeMarketingLift } from '@simulation/services/demand-pool'
+import { computeMarketingLift, demandTuningFromContent } from '@simulation/services/demand-pool'
+import type { PricingModel } from '@simulation/services/demand-pool-budget'
+import { staffWithAllHired } from '@simulation/services/team-staffing'
 import { MARKETING_BUDGET_MAX_CENTS, MARKETING_BUDGET_MIN_CENTS } from '@domain/value-objects/marketing-response'
 import { DailyScheduler } from '@simulation/phase/daily-scheduler'
 import { PersonnelService, D03_SCHEMA_VERSION } from '@simulation/services/personnel-service'
@@ -89,9 +92,11 @@ import { MarketingService } from '@simulation/services/marketing-service'
 import type { MarketingChannel } from '@domain/value-objects/marketing-response'
 import { hasFullControl, estimateContractProceeds, type ContractEstimate } from '@simulation/services/contract-estimate'
 import { ContractService, templateRateRange, validateTemplateContract, type SignTemplateCmd } from '@simulation/services/contract-service'
-import { uuid } from '@domain/types'
+import { fail, ok, uuid } from '@domain/types'
+import { PopSettlementInvalidError } from '@simulation/services/demand-pool-budget'
 import { createNewCompany } from '@domain/entities/company'
 import { TUNING } from '@content/tuning'
+import { findTheme } from '@content/themes'
 import {
   cityRentMultiplier,
   citySalaryMultiplier,
@@ -189,7 +194,7 @@ export interface ExecutionProjectPreview {
 }
 
 export type BlueprintDraftInput =
-  | { kind: 'draft'; requestId: string; workingTitle: string; genreId: string; primaryTypeId: string; targetSegmentClaims: string[]; platformTargets: string[]; modules: Array<{ templateId: string; slotId: string; instanceId: string; intensity: 1 | 2 | 3 | 4 | 5; depthSelection: import('@domain/entities/product-blueprint').DepthSelection; optionSelections: Record<string, string>; contentPackId: string | null }>; deliveryForm: ReleaseForm; hrb: number; budgetCapacityCents: number; scopePolicy?: 'recommended' | 'custom'; predecessorProductId?: string; studioConcept?: StudioConcept }
+  | { kind: 'draft'; requestId: string; workingTitle: string; genreId: string; primaryTypeId: string; targetSegmentClaims: string[]; platformTargets: string[]; settingId?: string; modules: Array<{ templateId: string; slotId: string; instanceId: string; intensity: 1 | 2 | 3 | 4 | 5; depthSelection: import('@domain/entities/product-blueprint').DepthSelection; optionSelections: Record<string, string>; contentPackId: string | null }>; deliveryForm: ReleaseForm; hrb: number; budgetCapacityCents: number; scopePolicy?: 'recommended' | 'custom'; predecessorProductId?: string; studioConcept?: StudioConcept }
   | { kind: 'snapshotRef'; requestId: string; snapshotId: string; versionId: string; workingTitle: string; genreId: string; plannedLaunchDay: number; hrb: number; budgetCapacityCents: number }
 
 interface Rec03SnapshotEntry {
@@ -294,6 +299,20 @@ export interface DeliveryGateEvaluationInput {
   source?: string
 }
 
+const runtimeBranch = Symbol('budget-runtime-branch')
+const budgetServices = [
+  'calendar', 'finance', 'employees', 'personnel', 'projects', 'rng', 'sales',
+  'refunds', 'pricing', 'marketing', 'contracts', 'scheduler',
+] as const
+const budgetReadableServices: Partial<Record<(typeof budgetServices)[number], readonly string[]>> = {
+  calendar: ['currentDayIndex', 'getSpeed'],
+  finance: [
+    'getLedger', 'getCashBalance', 'isInFinancialDistress', 'getTransactionsByCompany',
+    'getAllTransactions', 'hasTransaction', 'getTransactionByKey', 'getSyncedCash',
+  ],
+}
+const budgetReadableMethods = new Set(['serialize'])
+
 export class GameWorld {
   public world: WorldState
   public calendar: GameCalendar
@@ -308,7 +327,7 @@ export class GameWorld {
   public pricing: ProductPricingService
   public marketing: MarketingService
   public contracts: ContractService
-  public scheduler: DailyScheduler
+  public scheduler!: DailyScheduler
   private readonly salesInputs: MarketInputProvider
   /** P-03/P-04：ExecutionProject 状态（内存暂存；存档序列化未包含 → OPEN-PROJ-EXEC-PERSIST） */
   private readonly executionProjects = new Map<string, ProjectExecutionState>()
@@ -323,6 +342,10 @@ export class GameWorld {
 
   /** AI 竞争开关：默认关闭，M3-A2 决策器接入后由生产工厂显式开启（避免既有 Tests 世界被 AI 公司污染） */
   private readonly aiCompetitionEnabled: boolean
+  /** C1 价格模式：缺省由内容配置解析为 intent；非法显式值在统一解析点失败。 */
+  private readonly pricingModel?: unknown
+  /** 预算排序使用 world.projects 的权威创建顺序；销售服务持有此 Map 的稳定引用。 */
+  private readonly projectCreationIndexById = new Map<string, number>()
 
   /**
    * B-01a：参与模拟判定（hash01 离职判定）的实体 ID 生成器。
@@ -330,18 +353,30 @@ export class GameWorld {
    * `emp-<seed>-<seq>` 还原序号，避免续跑后 ID 碰撞。事件/会话/展示 ID 仍用 uuid()。
    */
   private employmentSeq = 0
+  private runtimeRoot?: GameWorldRuntime<GameWorld>
+  private runtimeMode: PricingModel = 'intent'
+  private pendingMigrationDiagnostics: string[] | undefined
 
+  private assertWritable(): void {
+    if (this.runtimeRoot?.isLocked()) throw new Error('BUDGET_DAY_LOCKED')
+  }
+
+  constructor(seed?: number, salesInputs?: MarketInputProvider, options?: { aiCompetition?: boolean; pricingModel?: unknown })
+  constructor(seed: number, salesInputs: MarketInputProvider, options: { aiCompetition?: boolean; pricingModel?: unknown }, branch: typeof runtimeBranch)
   constructor(
     seed = 42,
     salesInputs: MarketInputProvider = NULL_MARKET_INPUT_PROVIDER,
-    options: { aiCompetition?: boolean } = {},
+    options: { aiCompetition?: boolean; pricingModel?: unknown } = {},
+    branch?: typeof runtimeBranch,
   ) {
     this.aiCompetitionEnabled = options.aiCompetition === true
+    this.pricingModel = options.pricingModel
     this.world = createEmptyWorld(seed)
     this.calendar = new GameCalendar(0)
     this.rng = new RandomService(seed)
     // A-1：账本唯一——FinanceService 只是它的委托层，二者共享同一实例。
     this.finance = new FinanceService(new UnifiedLedger())
+    this.employmentSeq = 0
     this.salesInputs = salesInputs
     this.personnel = new PersonnelService({
       finance: this.finance,
@@ -356,21 +391,138 @@ export class GameWorld {
         return all
       },
     })
+    const demandTuning = demandTuningFromContent(this.pricingModel)
     this.projects = new ProjectService({
+      ...(demandTuning.pricingModel === 'budget' ? {
+        projectIdAt: (index: number) => this.budgetIdentity('prj', index),
+        productIdAt: (index: number) => this.budgetIdentity('prd', index),
+      } : {}),
       hasProductForProject: (projectId) => this.world.products.some((x) => x.sourceProjectId === projectId),
       isPlatformAvailable,
       getCompanyStatus: (companyId) => this.world.companies.find((c) => c.id === companyId)?.status ?? null,
     })
+    this.rebuildProjectCreationIndex()
     this.sales = new MarketSimulationService({
       finance: this.finance,
       rng: this.rng,
       inputs: this.salesInputs,
       demandMode: true,
+      demandTuning,
+      pricingModel: demandTuning.pricingModel as PricingModel,
+      projectCreationIndexById: this.projectCreationIndexById,
     })
     this.refunds = this.createRefundService()
     this.pricing = new ProductPricingService()
     this.marketing = new MarketingService({ finance: this.finance, tuning: TUNING.sales })
     this.contracts = new ContractService(this.finance)
+    this.bindScheduler()
+    this.runtimeMode = demandTuning.pricingModel as PricingModel
+    if (this.runtimeMode === 'budget' && branch !== runtimeBranch) {
+      const initial = new GameWorld(seed, salesInputs, {
+        aiCompetition: this.aiCompetitionEnabled,
+        pricingModel: this.runtimeMode,
+      }, runtimeBranch)
+      this.bindBudgetHost(new GameWorldRuntime(initial))
+    }
+  }
+
+  private bindBudgetHost(runtime: GameWorldRuntime<GameWorld>): void {
+    this.runtimeRoot = runtime
+    for (const name of budgetServices) {
+      const handle = createServiceHandle(
+        () => runtime.read()[name],
+        (member) => {
+          if (typeof member !== 'string' || !budgetReadableServices[name]?.includes(member)) this.assertWritable()
+        },
+        (member, value) => {
+          if (name === 'calendar' && member === 'currentDayIndex') return value
+          if (name === 'personnel' && (member === 'tuning' || member === 'formulaSnapshot')) return value
+          if (name === 'sales' && member === 'deps') {
+            return { projectCreationIndexById: runtime.read().projectCreationIndexById }
+          }
+          return undefined
+        },
+      )
+      Object.defineProperty(this, name, {
+        enumerable: true,
+        get: () => handle,
+        set: () => {
+          this.assertWritable()
+          throw new Error('BUDGET_SERVICE_REPLACEMENT')
+        },
+      })
+    }
+    const stateSlots = [
+      'world', 'executionProjects', 'rec04RecruitingGuardByCompany', 'rec03Snapshots', 'rec03Requests',
+      'deliveryGateEvaluations', 'aiCompetitionEnabled', 'projectCreationIndexById', 'employmentSeq', 'aiDecisionLog',
+    ] as const
+    for (const name of stateSlots) {
+      const record = () => runtime.read() as unknown as Record<(typeof stateSlots)[number], unknown>
+      Object.defineProperty(this, name, {
+        enumerable: true,
+        get: () => record()[name],
+        set: (value: unknown) => {
+          this.assertWritable()
+          record()[name] = value
+        },
+      })
+    }
+    // 公开命令继续以公开实例为 receiver，保留内部虚调用和实例 spy。
+    for (const name of Object.getOwnPropertyNames(GameWorld.prototype)) {
+      if (name === 'constructor' || name === 'assertWritable') continue
+      const method: unknown = Object.getOwnPropertyDescriptor(GameWorld.prototype, name)?.value
+      if (typeof method !== 'function') continue
+      Object.defineProperty(this, name, {
+        configurable: true,
+        writable: true,
+        value: (...args: unknown[]) => {
+          if (!budgetReadableMethods.has(name)) this.assertWritable()
+          return Reflect.apply(method, this, args)
+        },
+      })
+    }
+  }
+
+  private static forkRuntime(base: GameWorld): GameWorld {
+    const seen = new Map<object, unknown>()
+    const clone = <T>(value: T): T => cloneRuntimeGraph(value, seen)
+    const branch = new GameWorld(base.world.saveSeed, base.salesInputs, {
+      aiCompetition: base.aiCompetitionEnabled,
+      pricingModel: base.runtimeMode,
+    }, runtimeBranch)
+    branch.world = clone(base.world)
+    branch.finance = base.finance.fork()
+    branch.calendar = new GameCalendar(base.calendar.currentDayIndex)
+    branch.calendar.setSpeed(base.calendar.getSpeed())
+    branch.rng = new RandomService(base.world.saveSeed)
+    branch.rng.restoreState(base.rng.state())
+    const finance = branch.finance
+    const rng = branch.rng
+    branch.employmentSeq = base.employmentSeq
+    for (const [key, value] of base.executionProjects) branch.executionProjects.set(key, clone(value))
+    for (const [key, value] of base.rec03Snapshots) branch.rec03Snapshots.set(key, clone(value))
+    for (const [key, value] of base.rec03Requests) branch.rec03Requests.set(key, clone(value))
+    for (const [key, value] of base.deliveryGateEvaluations) branch.deliveryGateEvaluations.set(key, clone(value))
+    branch.rec04RecruitingGuardByCompany = clone(base.rec04RecruitingGuardByCompany)
+    branch.aiDecisionLog = clone(base.aiDecisionLog)
+    branch.projectCreationIndexById.clear()
+    for (const [key, value] of base.projectCreationIndexById) branch.projectCreationIndexById.set(key, value)
+    branch.personnel = base.personnel.fork({ finance, nextEmploymentId: () => branch.nextEmploymentId() }, clone)
+    branch.projects.reset(clone(base.projects.listAll()))
+    branch.employees.reset(clone(base.employees.listAll()))
+    branch.sales = base.sales.fork({ finance, rng, projectCreationIndexById: branch.projectCreationIndexById }, clone)
+    branch.refunds = base.refunds.fork({
+      finance,
+      isCompanyRegistered: (companyId) => branch.world.companies.some((company) => company.id === companyId),
+    }, clone)
+
+    branch.marketing = new MarketingService({ finance, tuning: TUNING.sales })
+    branch.contracts = new ContractService(finance)
+    branch.bindScheduler()
+    return branch
+  }
+
+  private bindScheduler(): void {
     this.scheduler = new DailyScheduler({
       finance: this.finance,
       isExecutionProject: (projectId) => this.executionProjects.has(projectId),
@@ -421,6 +573,35 @@ export class GameWorld {
     return this.calendar.currentDayIndex
   }
 
+  private budgetIdentity(kind: 'prj' | 'prd' | 'exec', index: number) {
+    if (!Number.isSafeInteger(index) || index < 0 || index > 9_999_999_999) {
+      return fail<string>('POP_SETTLEMENT_INVALID', `Invalid ${kind} project slot: ${index}`)
+    }
+    const id = `popb-${kind}-${String(index).padStart(10, '0')}`
+    const occupied = kind === 'prd'
+      ? this.world.products.some((product) => product.id === id)
+      : this.world.projects.some((project) => project.id === id) || this.executionProjects.has(id)
+    return occupied ? fail<string>('POP_SETTLEMENT_INVALID', `Identity already in use: ${id}`) : ok(id)
+  }
+
+  private executionIdentity() {
+    if (this.runtimeMode !== 'budget') return ok(uuid())
+    const index = this.world.projects.length
+    const legacy = this.budgetIdentity('prj', index)
+    if (!legacy.success) return legacy
+    const execution = this.budgetIdentity('exec', index)
+    if (!execution.success) return execution
+    return ok(execution.result!)
+  }
+
+  /** 由 world.projects 的权威顺序重建预算排序索引，避免失败操作遗留临时项目位次。 */
+  private rebuildProjectCreationIndex(): void {
+    this.projectCreationIndexById.clear()
+    this.world.projects.forEach((project, index) => {
+      this.projectCreationIndexById.set(project.id, index)
+    })
+  }
+
   /** 把 world 项目同步进 ProjectService，执行操作，再写回 world */
   private withProjects<T>(fn: () => T): T {
     this.projects.reset(this.world.projects)
@@ -428,7 +609,54 @@ export class GameWorld {
       return fn()
     } finally {
       this.world.projects = this.projects.listAll()
+      this.rebuildProjectCreationIndex()
     }
+  }
+
+  /**
+   * BATCH-P2-005 §3：员工不分团队——公司在职员工自动全部参与当前项目。
+   *
+   * 只增不删、幂等；返回到底有没有产生变化，便于调用方决定是否需要重置项目服务缓存。
+   * 这里是**兜底自愈**：旧存档、任何遗漏路径、以及执行引擎读 `this.world` 的时点都靠它对齐。
+   */
+  private staffOpenProjects(): boolean {
+    const hired = this.world.employees.filter((employee) => employee.status === 'hired')
+    if (hired.length === 0) return false
+    const before = this.world.projects
+
+    // 玩家与 AI 同规则：在职即全员参与。每家公司同一时刻只补一个在研项目，
+    // 优先补给已有团队的那个，其次补最早立项的那个——旧存档里若同公司存在两个
+    // 在研项目，另一款保持零产能，避免同一批人被记两遍产能。
+    const targets = new Map<string, Project>()
+    for (const project of before) {
+      if (project.phase === 'LAUNCHED' || project.phase === 'CANCELLED') continue
+      const current = targets.get(project.companyId)
+      if (current === undefined) {
+        targets.set(project.companyId, project)
+      } else if (current.teamAssignments.length === 0 && project.teamAssignments.length > 0) {
+        targets.set(project.companyId, project)
+      }
+    }
+    if (targets.size === 0) return false
+
+    const next = before.map((project) =>
+      targets.get(project.companyId)?.id === project.id ? staffWithAllHired(project, hired) : project,
+    )
+    const changed = next.some((project, index) => project !== before[index])
+    if (!changed) return false
+    this.world.projects = next
+    this.projects.reset(next)
+    return true
+  }
+
+  /** BATCH-P2-005 §4：同一时刻只允许一个非终态项目（多项目并行开发不在当前范围） */
+  private findOpenProject(companyId: string): Project | undefined {
+    return this.world.projects.find(
+      (project) =>
+        project.companyId === companyId &&
+        project.phase !== 'LAUNCHED' &&
+        project.phase !== 'CANCELLED',
+    )
   }
 
   private syncEmployeesFromWorld(): void {
@@ -532,8 +760,12 @@ export class GameWorld {
       params: DEFAULT_PERSONNEL_PARAMS,
       regionOf: () => 'default',
     })
-    for (const log of migration.logs) console.info(`[d03-migrate] ${log.legacyId}: ${log.message}`)
-    for (const repair of migration.repairs) console.info(`[d03-repair] ${repair.code}: ${repair.message}`)
+    const diagnostics = [
+      ...migration.logs.map((log) => `[d03-migrate] ${log.legacyId}: ${log.message}`),
+      ...migration.repairs.map((repair) => `[d03-repair] ${repair.code}: ${repair.message}`),
+    ]
+    if (this.pendingMigrationDiagnostics) this.pendingMigrationDiagnostics.push(...diagnostics)
+    else for (const diagnostic of diagnostics) console.info(diagnostic)
     for (const c of migration.salaryCommitments) this.finance.getLedger().registerCommitment(c)
     state.persons = migration.persons
     state.employments = migration.employments
@@ -1071,7 +1303,11 @@ export class GameWorld {
     }
     // 立项 = 立约承诺登记（不改现金，A-7 红线）：承诺先行，失败即整体拒绝；
     // legacy Project 随后创建，其失败则回滚承诺（原子性）。
-    const projectId = uuid()
+    const identity = this.executionIdentity()
+    if (!identity.success || identity.result === undefined) {
+      return { success: false, errorCode: identity.errorCode, message: identity.errorMessage }
+    }
+    const projectId = identity.result
     let execution: ProjectExecutionState
     try {
       execution = createProjectExecution(
@@ -1222,7 +1458,7 @@ export class GameWorld {
     const packs = modules.filter((m) => m.contentPackId !== null).map((m) => REC03_CONTENT_PACKS.find((p) => p.packId === m.contentPackId)).filter((p): p is typeof REC03_CONTENT_PACKS[number] => p !== undefined)
       .map((pack) => ({ ...pack, workUnitsPerTier: applyResearch(pack.workUnitsPerTier) }))
     if (packs.length !== content.length) return { success: false, errorCode: 'REC03_CONTENT_PACK_INVALID', message: 'content module requires a valid REC03 content pack' }
-    const positioning: PositioningProfile = { primaryTypeId, secondaryTypeIds: [], settingIds: [], perspectiveId: 'side_scroll', structureId: 'linear', targetSegmentClaims: targetTags, sellingPoints: [], platformTargets: [...platformTargets], commercialPositioning: 'premium', presetId: null, ...(concept && { studioConcept: { ...concept } }) }
+    const positioning: PositioningProfile = { primaryTypeId, secondaryTypeIds: [], settingIds: params.settingId !== undefined && findTheme(params.settingId) !== undefined ? [params.settingId] : [], perspectiveId: 'side_scroll', structureId: 'linear', targetSegmentClaims: targetTags, sellingPoints: [], platformTargets: [...platformTargets], commercialPositioning: 'premium', presetId: null, ...(concept && { studioConcept: { ...concept } }) }
     const slots = REC03_SLOTS.map((s) => ({ ...s, domainAcceptance: [...s.domainAcceptance], bindings: instances.filter((i) => i.slotId === s.slotId).map((i) => i.instanceId), outsourcingEligible: false }))
     const frozen: FrozenBlueprint = { positioning, slots, instances, contentPacks: packs.map((p) => ({ ...p, workUnitsPerTier: { ...p.workUnitsPerTier } })) }
     const composition = checkCompositionRules(frozen, templatesById, { combineRules: [], requireRules: [], conflictRules: [] } as CompositionRules, DEFAULT_BLUEPRINT_TUNING)
@@ -1254,7 +1490,18 @@ export class GameWorld {
     return { snapshot: locked.snapshot, decomposition, estimates, violations, name: params.workingTitle, genreId: params.genreId, plannedLaunchDay: this.dayIndex + TUNING.project.defaultLaunchHorizonDays }
   }
 
+  private validateProjectSetting(settingId: string | undefined): CommandOutcome | null {
+    if (settingId === undefined) return null
+    const theme = findTheme(settingId)
+    if (theme === undefined) {
+      return { success: false, errorCode: 'PRJ_THEME_UNKNOWN', message: `未知题材：${settingId}` }
+    }
+    return null
+  }
+
   private previewRec03(params: BlueprintDraftInput): CommandOutcome<ExecutionProjectPreview> {
+    const settingError = this.validateProjectSetting('settingId' in params ? params.settingId : undefined)
+    if (settingError !== null) return { success: false, errorCode: settingError.errorCode, message: settingError.message }
     const availableCashCents = this.getFinancialOverview()?.availableCashCents ?? 0
     const commitmentCents = Math.round(params.hrb * params.budgetCapacityCents)
     if (commitmentCents > availableCashCents) return { success: false, errorCode: 'PROJ_BUDGET_CAPACITY_EXCEEDS_CASH', message: 'PROJ_BUDGET_CAPACITY_EXCEEDS_CASH' }
@@ -1266,6 +1513,8 @@ export class GameWorld {
   }
 
   private createRec03(params: BlueprintDraftInput): CommandOutcome<{ projectId: string }> {
+    const settingError = this.validateProjectSetting('settingId' in params ? params.settingId : undefined)
+    if (settingError !== null) return { success: false, errorCode: settingError.errorCode, message: settingError.message }
     const payloadHash = JSON.stringify(params)
     const prior = this.rec03Requests.get(params.requestId)
     if (prior !== undefined && prior.hash !== payloadHash) return { success: false, errorCode: 'REC03_REQUEST_PAYLOAD_MISMATCH', message: 'requestId payload mismatch' }
@@ -1290,12 +1539,16 @@ export class GameWorld {
       this.rec03Requests.set(params.requestId, { hash: payloadHash, result })
       return { success: true, result: { projectId: result.projectId } }
     }
-    const projectId = uuid()
+    const identity = this.executionIdentity()
+    if (!identity.success || identity.result === undefined) {
+      return { success: false, errorCode: identity.errorCode, message: identity.errorMessage }
+    }
+    const projectId = identity.result
     let execution = createProjectExecution({ projectId, companyId: company.id, studioId: company.id, versionId: built.snapshot.versionId, snapshotId: built.snapshot.snapshotId, formulaVersion: REC03_FORMULA_VERSION, day: this.dayIndex, hrb: params.hrb, budgetCapacityCents: params.budgetCapacityCents, availableCashCents: this.getFinancialOverview()?.availableCashCents ?? 0, plannedLaunchDay: built.plannedLaunchDay, deliveryFormTarget: params.kind === 'draft' ? params.deliveryForm : 'full', decomposition: { ...built.decomposition, projectId } }, DEFAULT_PROJECT_FORMULA_PARAMS)
     execution = setupBudgetCommitment(execution, { ledger: this.finance.getLedger(), day: this.dayIndex })
     const legacyPlatformIds = params.platformTargets.map((id) => id === 'PLT-ARCADE' ? 'arcade_pre_1975' : id === 'PLT-HOME_CONSOLE_ATARI2600' ? 'home_console_g2' : id === 'PLT-HOME_COMPUTER_APPLEII' ? 'pc_pre_ibm' : id)
     const legacySegmentIds = [...new Set(params.targetSegmentClaims.map((x) => REC03_SEGMENT_MAP[x]).filter((x): x is string => x !== undefined))]
-    const legacy = this.createProject({ name: built.name, genreId: built.genreId, budgetTotalCapCents: execution.project.budgetCapCents, plannedLaunchDay: built.plannedLaunchDay, targetPlatformIds: legacyPlatformIds, audienceSegmentIds: legacySegmentIds })
+    const legacy = this.createProject({ name: built.name, genreId: built.genreId, ...(params.settingId === undefined ? {} : { settingId: params.settingId }), budgetTotalCapCents: execution.project.budgetCapCents, plannedLaunchDay: built.plannedLaunchDay, targetPlatformIds: legacyPlatformIds, audienceSegmentIds: legacySegmentIds })
     if (!legacy.success || legacy.result === undefined) {
       for (const cid of execution.project.commitmentIds) this.finance.getLedger().releaseCommitment(company.id, cid, monthKeyFromOffsetForRunway(dayIndexToGregorian(this.dayIndex)))
       return { success: false, errorCode: legacy.errorCode, message: legacy.message }
@@ -2189,6 +2442,8 @@ export class GameWorld {
   createProject(params: {
     name: string
     genreId: string
+    /** BATCH-P2-003 S1：题材 id（可选；未知 id 会被拒绝） */
+    settingId?: string
     budgetTotalCapCents: number
     plannedLaunchDay: number
     audienceSegmentIds?: string[]
@@ -2197,6 +2452,10 @@ export class GameWorld {
     const guard = this.assertCompanyActive()
     if (!('id' in guard)) return guard
     const company = guard as Company
+
+    // BATCH-P2-003 S1：拒绝未知题材，避免预览与正式创建出现不一致。
+    const settingError = this.validateProjectSetting(params.settingId)
+    if (settingError !== null) return { ...settingError, success: false }
 
     if (this.isFinanciallyDistressed(company)) {
       return { success: false, errorCode: 'FIN_DISTRESS', message: '公司现金为负（财务困难），无法创建新项目。' }
@@ -2223,11 +2482,21 @@ export class GameWorld {
       }
     }
 
+    // BATCH-P2-005 §4：员工全员参与 ⇒ 同一时刻只能有一个进行中项目，否则同一批人会被重复计入产能
+    if (this.findOpenProject(company.id) !== undefined) {
+      return {
+        success: false,
+        errorCode: 'PRJ_ONE_AT_A_TIME',
+        message: '已有进行中的项目。请先完成或取消它，再开始下一款。',
+      }
+    }
+
     const result = this.withProjects(() =>
       this.projects.create({
         name: params.name,
         companyId: company.id,
         genreId: params.genreId,
+        ...(params.settingId === undefined ? {} : { settingId: params.settingId }),
         audienceSegmentIds: segmentIds,
         targetPlatformIds: platformIds,
         budgetTotalCapCents: params.budgetTotalCapCents,
@@ -2238,7 +2507,10 @@ export class GameWorld {
     if (!result.success || !result.result) {
       return { success: false, errorCode: result.errorCode, message: result.errorMessage ?? '创建项目失败' }
     }
-    return { success: true, result: result.result }
+    // BATCH-P2-005 §3：新项目立刻带上全员，玩家不必再点「分配」
+    this.staffOpenProjects()
+    const staffed = this.world.projects.find((project) => project.id === result.result!.id)
+    return { success: true, result: staffed ?? result.result }
   }
 
   advanceProjectPhase(projectId: string): CommandOutcome<Project> {
@@ -2508,14 +2780,22 @@ export class GameWorld {
       return { success: false, message: '项目已结束，无法分配团队。' }
     }
     if (project.teamAssignments.some((a) => a.employeeId === employeeId)) {
-      return { success: false, message: '该员工已在此项目中。' }
+      // BATCH-P2-005 §8 R2：全员自动参与后，重复分配不再报错——
+      // 同比例视为幂等成功；不同比例则覆盖该人的比例（兼容旧调用与旧测试）
+      const current = project.teamAssignments.find((a) => a.employeeId === employeeId)!
+      if (current.allocationRatio === allocationRatio) return { success: true }
     }
     if (!Number.isFinite(allocationRatio) || allocationRatio <= 0 || allocationRatio > 1) {
       return { success: false, message: '投入比例必须是 1%–100% 之间的有效数值。' }
     }
 
     const existing: TeamAssignment[] = []
-    for (const p of this.world.projects) existing.push(...p.teamAssignments)
+    for (const p of this.world.projects) {
+      for (const a of p.teamAssignments) {
+        if (p.id === projectId && a.employeeId === employeeId) continue
+        existing.push(a)
+      }
+    }
     const newAssignment: TeamAssignment = {
       employeeId,
       projectId,
@@ -2526,7 +2806,10 @@ export class GameWorld {
     const result = this.withProjects(() =>
       this.projects.reassignTeam({
         projectId,
-        assignments: [...project.teamAssignments, newAssignment],
+        assignments: [
+          ...project.teamAssignments.filter((a) => a.employeeId !== employeeId),
+          newAssignment,
+        ],
         allAssignmentsInCompany: [...existing, newAssignment],
       }),
     )
@@ -3108,6 +3391,9 @@ export class GameWorld {
               plannedLaunchDay: dayIndex + 120,
             }),
           )
+          if (created.errorCode === 'POP_SETTLEMENT_INVALID') {
+            throw new PopSettlementInvalidError(created.errorMessage ?? 'projectId')
+          }
           if (created.success && created.result) this.assignAiTeam(company.id, created.result.id)
           break
         }
@@ -3117,6 +3403,9 @@ export class GameWorld {
         }
         case 'LAUNCH': {
           const launched = this.withProjects(() => this.projects.launch(params.projectId, dayIndex))
+          if (launched.errorCode === 'POP_SETTLEMENT_INVALID') {
+            throw new PopSettlementInvalidError(launched.errorMessage ?? 'productId')
+          }
           if (launched.success && launched.result) {
             this.world.products.push(launched.result.product)
             const product = this.world.products.find((p) => p.sourceProjectId === params.projectId)
@@ -3214,25 +3503,26 @@ export class GameWorld {
   }
 
   advanceSimulation(days: number): { totalDays: number; events: DomainEvent[] } {
+    if (this.runtimeMode === 'budget') return this.advanceBudgetSimulation(days)
     const events: DomainEvent[] = []
     for (let i = 0; i < days; i++) {
-      const previousDay = this.calendar.currentDayIndex
+      const checkpoint = structuredClone(this.serialize())
+      const beforeEvents = this.world.events.length
       this.calendar.advanceDay()
       this.rng.setCurrentDayIndex(this.calendar.currentDayIndex)
-      const beforeEvents = this.world.events.length
       try {
         this.seedAiCompanies(this.calendar.currentDayIndex)
         if (this.aiCompetitionEnabled) {
           const g = dayIndexToGregorian(this.calendar.currentDayIndex)
           if (g.day === 1) this.runAiMonthly(this.calendar.currentDayIndex)
         }
+        // BATCH-P2-005 §3：每日推进前对齐团队（在职即全员参与）。
+        // 放在 executeDay 之前而非调度器内部：执行引擎的 executionTeamFor 读的是 this.world。
+        this.staffOpenProjects()
         this.world = this.scheduler.executeDay(this.world, this.calendar.currentDayIndex)
+        this.rebuildProjectCreationIndex()
       } catch (error) {
-        const lastAppliedDay = Math.max(previousDay, this.world.currentDayIndex)
-        this.calendar.rewindTo(lastAppliedDay)
-        this.rng.setCurrentDayIndex(lastAppliedDay)
-        this.projects.reset(this.world.projects)
-        this.employees.reset(this.world.employees)
+        this.restore(checkpoint)
         throw error
       }
       if (this.world.events.length > beforeEvents) {
@@ -3252,6 +3542,51 @@ export class GameWorld {
     // CODE-06：推进结束后把派生 Employee 视图与 Employment 状态对齐（双轨一致性）
     this.reconcileEmployeeView()
     this.employees.reset(this.world.employees)
+    return { totalDays: days, events }
+  }
+
+  private advanceBudgetSimulation(days: number): { totalDays: number; events: DomainEvent[] } {
+    const runtime = this.runtimeRoot!
+    const events: DomainEvent[] = []
+    for (let i = 0; i < days; i++) {
+      let dayEvents: DomainEvent[] = []
+      const diagnostics: string[] = []
+      runtime.run(
+        (base) => GameWorld.forkRuntime(base),
+        (draft) => {
+          const hooks = getBudgetDayTestHooks(this)
+          const beforeEvents = draft.world.events.length
+          draft.pendingMigrationDiagnostics = diagnostics
+          draft.calendar.advanceDay()
+          const day = draft.calendar.currentDayIndex
+          draft.rng.setCurrentDayIndex(day)
+          draft.seedAiCompanies(day)
+          if (draft.aiCompetitionEnabled && dayIndexToGregorian(day).day === 1) draft.runAiMonthly(day)
+          draft.staffOpenProjects()
+          if (hooks?.rejectSalesPost) draft.sales.rejectNextSalesPostForTesting(hooks.rejectSalesPost)
+          draft.world = draft.scheduler.executeDay(draft.world, day)
+          if (hooks?.rejectSalesPost) draft.sales.rejectNextSalesPostForTesting(null)
+          hooks?.afterScheduler?.(draft.world, draft.finance)
+          draft.rebuildProjectCreationIndex()
+          draft.projects.reset(draft.world.projects)
+          draft.employees.reset(draft.world.employees)
+          draft.reconcileEmployeeView()
+          draft.employees.reset(draft.world.employees)
+          draft.pendingMigrationDiagnostics = undefined
+          dayEvents = draft.world.events.slice(beforeEvents)
+        },
+        (draft) => {
+          for (const company of draft.world.companies) {
+            if (company.status !== 'dissolved') draft.finance.assertCashConsistent(company)
+          }
+          if (draft.world.currentDayIndex !== draft.calendar.currentDayIndex) {
+            throw new Error('BUDGET_DAY_STATE_MISMATCH')
+          }
+        },
+      )
+      events.push(...dayEvents)
+      for (const diagnostic of diagnostics) console.info(diagnostic)
+    }
     return { totalDays: days, events }
   }
 
@@ -3382,6 +3717,7 @@ export class GameWorld {
   // ----- Persistence -----
 
   serialize(): WorldState {
+    if (this.runtimeRoot) return cloneRuntimeGraph(this.runtimeRoot.read().serialize())
     return {
       ...this.world,
       currentDayIndex: this.calendar.currentDayIndex,
@@ -3408,6 +3744,18 @@ export class GameWorld {
   }
 
   restore(state: WorldState): void {
+    if (this.runtimeRoot) {
+      const runtime = this.runtimeRoot
+      runtime.run(
+        (base) => new GameWorld(state.saveSeed, base.salesInputs, {
+          aiCompetition: base.aiCompetitionEnabled,
+          pricingModel: base.runtimeMode,
+        }, runtimeBranch),
+        (draft) => draft.restore(cloneRuntimeGraph(state)),
+        () => {},
+      )
+      return
+    }
     // M2-H §4.3：旧档空认知度回填（只写认知度，不回补历史销量/现金），并留事件
     for (const product of state.products) {
       if (product.status === 'active' && product.awarenessByScope === undefined) {
@@ -3470,6 +3818,7 @@ export class GameWorld {
       state.transactions,
       state.companies.map((c) => c.id),
       state.commitments ?? [],
+      { restoreReversalOf: demandTuningFromContent(this.pricingModel).pricingModel === 'budget' },
     )
     for (const company of state.companies) {
       // 读档 hydrate：先按账本派生回写，再做 A-3 一致性断言（旧档 cash 字段与流水不符即拒绝读档）。
@@ -3484,27 +3833,22 @@ export class GameWorld {
       finance: this.finance,
       nextEmploymentId: () => this.nextEmploymentId(),
     })
+    this.rebuildProjectCreationIndex()
+    const demandTuning = demandTuningFromContent(this.pricingModel)
     this.sales = new MarketSimulationService({
       finance: this.finance,
       rng: this.rng,
       inputs: this.salesInputs,
       demandMode: true,
+      demandTuning,
+      pricingModel: demandTuning.pricingModel as PricingModel,
+      projectCreationIndexById: this.projectCreationIndexById,
     })
     this.refunds = this.createRefundService()
     this.pricing = new ProductPricingService()
     this.marketing = new MarketingService({ finance: this.finance, tuning: TUNING.sales })
     this.contracts = new ContractService(this.finance)
-    this.scheduler = new DailyScheduler({
-      finance: this.finance,
-      isExecutionProject: (projectId) => this.executionProjects.has(projectId),
-      advanceExecutionProjects: this.advanceProjectsBeforeCashCheck,
-      sales: this.sales,
-      refunds: this.refunds,
-      pricing: this.pricing,
-      marketing: this.marketing,
-      contracts: this.contracts,
-      personnelTick: this.personnelTick,
-    })
+    this.bindScheduler()
 
     this.projects.reset(state.projects)
     this.employees.reset(state.employees)

@@ -119,6 +119,23 @@ describe('DemandPool Stage 0 (C1-T3)', () => {
     expect(result.rows.every((row) => row.allocatedUnits <= Math.floor(row.poolUnits))).toBe(true)
   })
 
+  it('预算仅报告目标产品的零意愿、正意愿和无触达，不改变分配行', () => {
+    const scopeInput = scope({ platformId: 'p1', segmentId: 's1', poolCents: 1000 })
+    const noIntent = product({ productId: 'zero', genreAffinityBySegment: { s1: 0 } })
+    const noReach = product({ productId: 'unaware', awarenessByScope: {} })
+    const reachable = product({ productId: 'reachable', budgetOrderKey: { kind: 'project', index: 0 } })
+    const result = buildDailyDemand({
+      dayIndex: 10,
+      scopes: [scopeInput],
+      products: [noIntent, noReach, reachable],
+      pricingModel: 'budget',
+    }).scopes[0]!
+    expect(result.eligibleProductIds).toEqual(['reachable', 'unaware', 'zero'])
+    expect(result.positiveIntentProductIds).toEqual(['reachable', 'unaware'])
+    expect(result.rows.map(({ productId }) => productId)).toEqual(['reachable'])
+    expect(result.rows[0]?.allocatedUnits).toBeGreaterThanOrEqual(0)
+  })
+
   it('D04 同 scope 守恒：Σ allocated ≤ audience', () => {
     const s = scope()
     const result = buildDailyDemand({

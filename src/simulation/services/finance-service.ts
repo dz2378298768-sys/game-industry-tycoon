@@ -70,6 +70,13 @@ export class FinanceService {
    */
   constructor(private readonly ledger: UnifiedLedger = new UnifiedLedger(DEFAULT_FINANCE_TUNING)) {}
 
+  /** 复制账本与上次同步基线，不回写或重新对齐公司现金。 */
+  fork(): FinanceService {
+    const fork = new FinanceService(this.ledger.fork())
+    for (const [id, cash] of this.syncedCashBaseline) fork.syncedCashBaseline.set(id, cash)
+    return fork
+  }
+
   /** 底层账本（只读用法；供上层做承诺注册表 / 快照 / 不变量断言）。 */
   getLedger(): UnifiedLedger {
     return this.ledger
@@ -208,7 +215,21 @@ export class FinanceService {
     transactions: Transaction[],
     companyIds: string[],
     commitments: ReadonlyArray<BudgetCommitment> = [],
+    options: { restoreReversalOf?: boolean } = {},
   ): Map<string, number> {
+    const reversalOf = new Map<string, string>()
+    if (options.restoreReversalOf === true) {
+      const byId = new Map<string, Transaction | null>()
+      for (const tx of transactions) byId.set(tx.id, byId.has(tx.id) ? null : tx)
+      for (const original of transactions) {
+        if (original.status !== 'reversed' || original.reversedBy === undefined || byId.get(original.id) !== original) continue
+        const reversal = byId.get(original.reversedBy)
+        // v3 将冲销两端分别记在 reversedBy 和 referenceId。仅恢复明确互指的同公司交易。
+        if (reversal && reversal.id !== original.id && reversal.referenceId === original.id && reversal.companyId === original.companyId) {
+          reversalOf.set(reversal.id, original.id)
+        }
+      }
+    }
     const running = new Map<string, number>(companyIds.map((id) => [id, 0]))
     const ledgerTxs: LedgerTransaction[] = transactions.map((t) => {
       const balanceAfterCents = (running.get(t.companyId) ?? 0) + t.amountCents
@@ -227,7 +248,7 @@ export class FinanceService {
         description: t.description,
         status: t.status,
         reversedBy: t.reversedBy ?? null,
-        reversalOf: null,
+        reversalOf: reversalOf.get(t.id) ?? null,
         postedAt: t.day,
       }
     })

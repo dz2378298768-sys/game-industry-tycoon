@@ -18,16 +18,25 @@ import { REC03_MODULES, REC03_SEGMENT_MAP } from '@content/rec03-content'
 import { brandCarryoverForSecondGame } from '@application/queries/brand-carryover'
 import {
   buildDemandScopesForDay,
+  calendarOfDay,
   genreSegmentAffinity,
   referencePriceCents,
 } from '@content/c1-content'
+import { genrePopularityMultiplier } from '@content/genre-popularity'
+import { segmentPopBudgetCentsPerMonth } from '@content/segment-population'
+import { isOpeningMarketRelease } from '@content/opening-market'
+import { CALIBER_CURRENT } from '@domain/value-objects/caliber-version'
 import {
+  buildCrossoverSegments,
   buildDailyDemand,
   computeAudienceUnits,
+  DEFAULT_DEMAND_TUNING,
   computeLaunchAwarenessFloor,
   computeMarketingLift,
+  isCrossoverEligible,
 } from './demand-pool'
 import type { DemandProductInput, DemandScopeInput, DemandTuning } from './demand-pool'
+import { compareOrderKey, resolvePricingModel } from './demand-pool-budget'
 import { awarenessByScopeOf, rollupAwarenessByMarket } from './product-awareness'
 import {
   getConsumerSegment,
@@ -35,7 +44,7 @@ import {
   isPlatformAvailable,
   isSegmentAvailable,
 } from '@content/queries'
-import type { Product } from '@domain/entities/product'
+import type { Product, PurchaseConstraintLabel, PurchaseConstraintScope, PurchaseConstraintSummary } from '@domain/entities/product'
 import { CHANNEL_FACTOR, effectivePriceCents, productMarketingSpendKey } from '@domain/value-objects'
 import type { MarketingChannel } from '@domain/value-objects/marketing-response'
 import { stableProductKey } from './sales-formulas'
@@ -98,6 +107,10 @@ export interface MarketSimulationDeps {
   demandMode?: boolean
   /** C1 需求池参数；缺省 TUNING.c1.demand */
   demandTuning?: DemandTuning
+  /** P2-002：显式预算模式开关；缺省由 tuning 解析为 intent。 */
+  pricingModel?: import('./demand-pool-budget').PricingModel
+  /** P2-002：预算排序使用权威项目创建位次。 */
+  projectCreationIndexById?: ReadonlyMap<string, number>
 }
 
 export interface DemandSalesFeedback {
@@ -132,21 +145,74 @@ function readGenreWeights(genreId: string): unknown {
   return (genre as unknown as Record<string, unknown>).qualityPrefWeight
 }
 
+/**
+ * P2 设计对齐 B 组（BATCH-P2-001 §1.4）：上市/结算时固化四因子拆分。
+ *
+ * 键 = 消费者客群 id。只固化目标客群（出圈客群是当日的临时状态，不入库，
+ * 否则旧档复盘会把「某天恰好在出圈」误读成产品的固有属性）。
+ * 返回 undefined 表示无可用输入（不写字段，保持旧档形状）。
+ */
+function buildFitBreakdown(
+  product: DemandProductInput | undefined,
+): Product['fitBreakdown'] | undefined {
+  if (product === undefined) return undefined
+  if (product.audienceSegmentIds.length === 0) return undefined
+  const result: NonNullable<Product['fitBreakdown']> = {}
+  for (const segmentId of product.audienceSegmentIds) {
+    const genreAffinity = Math.max(0, Math.min(1, product.genreAffinityBySegment[segmentId] ?? 0.5))
+    const moduleAffinity = Math.max(0, Math.min(1, product.moduleAffinityBySegment?.[segmentId] ?? 1))
+    const platformId = product.supportedPlatformIds[0]
+    const platformFit = platformId === undefined
+      ? 1
+      : Math.max(0, Math.min(1, product.platformFitByPlatform?.[platformId] ?? 1))
+    const combined = Math.max(0.05, Math.min(1, genreAffinity * moduleAffinity * platformFit))
+    result[segmentId] = {
+      genreAffinity,
+      themeAffinity: 1,
+      moduleAffinity,
+      platformFit,
+      combined,
+      themeFit: 1,
+    }
+  }
+  return Object.keys(result).length > 0 ? result : undefined
+}
+
 export class MarketSimulationService {
   private readonly deps: MarketSimulationDeps
   private readonly tuning: SalesTuning
   private readonly meta: SalesFormulaMeta
-  private readonly explainCache = new Map<string, SalesExplanation>()
-  private readonly latestDemandFeedback = new Map<string, DemandSalesFeedback>()
+  private explainCache = new Map<string, SalesExplanation>()
+  private latestDemandFeedback = new Map<string, DemandSalesFeedback>()
   private warnings: SalesWarning[] = []
+  private rejectNextNonemptySalesPost: (() => string) | null = null
 
-  constructor(deps: MarketSimulationDeps) {
+  /** 仅复制会话数据；外部配置保留，草稿依赖由装配方覆盖。 */
+  fork(depsOverride: Partial<MarketSimulationDeps>, clone: <T>(value: T) => T): MarketSimulationService {
+    const fork = new MarketSimulationService({ ...this.deps, ...depsOverride }, { tuning: this.tuning, meta: this.meta })
+    fork.explainCache = clone(this.explainCache)
+    fork.latestDemandFeedback = clone(this.latestDemandFeedback)
+    fork.warnings = clone(this.warnings)
+    return fork
+  }
+
+  /** @internal 只对当前草稿中的下一批非空预算销售注入拒账。 */
+  rejectNextSalesPostForTesting(reject: (() => string) | null): void {
+    this.rejectNextNonemptySalesPost = reject
+  }
+
+  constructor(deps: MarketSimulationDeps, config?: { tuning: SalesTuning; meta: SalesFormulaMeta }) {
+    this.deps = deps
+    if (config !== undefined) {
+      this.tuning = config.tuning
+      this.meta = config.meta
+      return
+    }
     const tuning: SalesTuning | undefined = TUNING.sales
     if (tuning === undefined) {
       throw new SalesError('SALES_TUNING_INVALID', 'TUNING.sales is missing')
     }
     validateSalesTuning(tuning, TUNING.version)
-    this.deps = deps
     this.tuning = tuning
     this.meta = {
       tuningVersion: String(TUNING.version),
@@ -298,18 +364,44 @@ export class MarketSimulationService {
     })
     if (launched.length === 0) return world
 
+    const pricingModel = resolvePricingModel(this.deps.pricingModel ?? (this.deps.demandTuning ?? DEFAULT_DEMAND_TUNING).pricingModel)
+    const budgetMode = pricingModel === 'budget'
     const platformIds = [...new Set(launched.flatMap((product) => product.supportedPlatformIds))]
     const scopes = buildDemandScopesForDay({ dayIndex, platformIds })
-    if (scopes.length === 0) return world
+    if (!budgetMode && scopes.length === 0) return world
+
+    const positiveAudienceScopesByPlatform = new Map<string, Set<string>>()
+    const matchingAudienceProductIds = new Set<string>()
+    if (budgetMode) {
+      for (const scope of scopes) {
+        if (computeAudienceUnits(scope) <= 0 || (scope.availability ?? 1) <= 0) continue
+        const segments = positiveAudienceScopesByPlatform.get(scope.platformId) ?? new Set<string>()
+        segments.add(scope.segmentId)
+        positiveAudienceScopesByPlatform.set(scope.platformId, segments)
+        for (const product of launched) {
+          if (product.supportedPlatformIds.includes(scope.platformId) && product.audienceSegmentIds.includes(scope.segmentId)) {
+            matchingAudienceProductIds.add(product.id)
+          }
+        }
+      }
+    }
+
+    // 出圈候选客群：本日该平台集下真正有盘的客群（从 scopes 派生，避免二次查表）。
+    const crossoverCandidateSegments = [...new Set(scopes.map((scope) => scope.segmentId))].sort()
+    // P2 品类热度（M1）：年份维乘子，只缩放盘子，不进 fit 与购买意向。
+    const demandYear = calendarOfDay(dayIndex).year
 
     const brandById = new Map(world.companies.map((company) => [company.id, company.brand]))
     const productById = new Map(launched.map((product) => [product.id, product]))
     const priorDaySpendByProduct = new Map<string, number>()
     const demandProducts: DemandProductInput[] = []
 
+    const invalidPriceProductIds = new Set<string>()
+    const invalidReferenceProductIds = new Set<string>()
     for (const product of launched) {
       const priceCents = salePriceCents(product)
-      if (priceCents === null) {
+      if (priceCents === null || (budgetMode && (!Number.isSafeInteger(priceCents) || priceCents <= 0))) {
+        if (budgetMode) invalidPriceProductIds.add(product.id)
         this.warn({
           code:
             product.pricePerUnitCents == null && product.launchPriceCents == null
@@ -321,9 +413,34 @@ export class MarketSimulationService {
         continue
       }
       const segmentIds = product.audienceSegmentIds.filter((id) => isSegmentAvailable(id, dayIndex))
-      if (segmentIds.length === 0) continue
+      if (segmentIds.length === 0) {
+        if (budgetMode && matchingAudienceProductIds.has(product.id)) invalidReferenceProductIds.add(product.id)
+        continue
+      }
       const availablePlatforms = product.supportedPlatformIds.filter((id) => isPlatformAvailable(id, dayIndex))
-      if (availablePlatforms.length === 0) continue
+      if (availablePlatforms.length === 0) {
+        if (budgetMode && matchingAudienceProductIds.has(product.id)) invalidReferenceProductIds.add(product.id)
+        continue
+      }
+
+      const referencePlatformId = budgetMode
+        ? product.supportedPlatformIds[0]
+        : availablePlatforms[0]
+      const referenceSegmentId = budgetMode
+        ? product.audienceSegmentIds[0]
+        : segmentIds[0]
+      if (
+        referencePlatformId === undefined || getPlatform(referencePlatformId) === null ||
+        referenceSegmentId === undefined || getConsumerSegment(referenceSegmentId) === null
+      ) {
+        if (budgetMode) invalidReferenceProductIds.add(product.id)
+        this.warn({
+          code: 'SALES_INVALID_INPUT',
+          message: 'product has an invalid reference-price anchor; demand candidate skipped',
+          productId: product.id,
+        })
+        continue
+      }
 
       const affinity: Record<string, number> = {}
       const moduleAffinity: Record<string, number> = {}
@@ -349,9 +466,13 @@ export class MarketSimulationService {
       for (const platformId of availablePlatforms) platformFit[platformId] = 1
       const reference = referencePriceCents(
         product.genreId,
-        availablePlatforms[0]!,
-        segmentIds[0]!,
+        referencePlatformId,
+        referenceSegmentId,
       )
+      if (budgetMode && (!Number.isSafeInteger(reference) || reference <= 0)) {
+        invalidReferenceProductIds.add(product.id)
+        continue
+      }
       const genreMatch = segmentIds.length > 0 ? affinitySum / segmentIds.length : 0
       const priorDayMarketingSpendCents = this.priorDayMarketingSpend(product, dayIndex)
       const company = world.companies.find((item) => item.id === product.companyId)
@@ -369,6 +490,22 @@ export class MarketSimulationService {
         this.tuning.marketingResponseScaleCents[marketingScaleKeyOf(product.lifecycleStage)],
       )
 
+      // P2 出圈（规格 §3.5）：质量与口碑双过线的产品，非目标客群按折扣亲和进入候选池。
+      // 关键约束：绝不写入 `audienceSegmentIds`——那条数组同时决定认知度平摊基数
+      // （product-awareness.ts:26），合并会让目标客群认知度被稀释（规格 §3.4 红线）。
+      const productAwarenessByMarket = product.awarenessByMarket ?? {}
+      const crossoverBySegment = buildCrossoverSegments({
+        eligible: isCrossoverEligible({
+          quality01: Math.max(0, Math.min(1, product.finalQualityScore / 100)),
+          reviewScore: product.reviewScore,
+        }),
+        targetSegmentIds: segmentIds,
+        allSegmentIds: crossoverCandidateSegments,
+        affinityOf: (segmentId) => genreSegmentAffinity(product.genreId, segmentId),
+        awarenessByMarket: productAwarenessByMarket,
+        markets: Object.keys(productAwarenessByMarket),
+      })
+
       demandProducts.push({
         genreId: product.genreId,
         productId: product.id,
@@ -381,26 +518,44 @@ export class MarketSimulationService {
         brand01: Math.max(0, Math.min(1, ((brandById.get(product.companyId) ?? 10) * 0.7 + memoryAverage * 0.3) / 100)),
         referencePriceCents: reference,
         effectivePriceCents: priceCents,
+        ...(isOpeningMarketRelease(product)
+          ? { budgetOrderKey: { kind: 'opening' as const, id: product.id } }
+          : (() => {
+              const index = this.deps.projectCreationIndexById?.get(product.sourceProjectId)
+              return index === undefined
+                ? {}
+                : { budgetOrderKey: { kind: 'project' as const, index } }
+            })()),
         paidMarketingLift,
         genreAffinityBySegment: affinity,
         moduleAffinityBySegment: moduleAffinity,
         platformFitByPlatform: platformFit,
-        launchAwarenessFloor: computeLaunchAwarenessFloor({
+        launchAwarenessFloor: budgetMode ? 0.05 + 0.10 * Math.max(0, Math.min(1, genreMatch)) : computeLaunchAwarenessFloor({
           storeVisibility: 1,
           genreMatch,
           finalQualityScore: product.finalQualityScore,
         }),
         launchDay: product.lastMaintenanceDay ?? product.launchDay,
         clearanceAvailability: product.clearanceDiscountRatePercent ? 0.7 : 1,
+        genrePopularityMultiplier: genrePopularityMultiplier(product.genreId, demandYear),
+        ...(crossoverBySegment !== undefined ? { crossoverBySegment } : {}),
       })
     }
 
-    if (demandProducts.length === 0) return world
+    if (demandProducts.length === 0 && !budgetMode) return world
     const demand = buildDailyDemand({
       dayIndex,
-      scopes,
+      scopes: scopes.map((scope) => ({
+        ...scope,
+        poolCents: computeAudienceUnits(scope) * segmentPopBudgetCentsPerMonth(
+          scope.segmentId,
+          scope.marketId,
+          demandYear,
+        ) / 30,
+      })),
       products: demandProducts,
       ...(this.deps.demandTuning ? { tuning: this.deps.demandTuning } : {}),
+      ...(this.deps.pricingModel ? { pricingModel: this.deps.pricingModel } : {}),
     })
 
     interface AggregateRow {
@@ -463,13 +618,29 @@ export class MarketSimulationService {
       settledRecordIds.add(recordId)
     }
 
-    const sortedProducts = [...launched].sort((a, b) => a.id.localeCompare(b.id))
+    const orderKeys = new Map(demandProducts.map(({ productId, budgetOrderKey }) => [productId, budgetOrderKey]))
+    const sortedProducts = budgetMode
+      ? launched.filter((product) => recordsByProduct.has(product.id)).sort((a, b) =>
+          compareOrderKey(orderKeys.get(a.id)!, orderKeys.get(b.id)!))
+      : [...launched].sort((a, b) => a.id.localeCompare(b.id))
     const batches = this.buildBatches(sortedProducts, recordsByProduct, dayIndex)
     const transactions = this.buildTransactions(sortedProducts, recordsByProduct)
     if (transactions.length > 0) {
-      const posted = this.deps.finance.bulkPostTransactions(transactions, {
-        allowNegativeBalance: true,
-      })
+      const reject = budgetMode ? this.rejectNextNonemptySalesPost : null
+      if (reject !== null) this.rejectNextNonemptySalesPost = null
+      let posted: ReturnType<FinanceService['bulkPostTransactions']>
+      if (reject === null) {
+        posted = this.deps.finance.bulkPostTransactions(transactions, { allowNegativeBalance: true })
+      } else {
+        const rejectionMessage = reject()
+        const rejectedTransactions = transactions.map((transaction, index) =>
+          index === 0 ? { ...transaction, amountCents: 0 } : transaction)
+        const result = this.deps.finance.bulkPostTransactions(rejectedTransactions, { allowNegativeBalance: true })
+        if (result.success) {
+          throw new Error('Budget sales rejection hook unexpectedly posted the sales batch')
+        }
+        posted = { ...result, errorMessage: rejectionMessage }
+      }
       if (!posted.success) {
         throw new SalesError('SALES_POSTING_FAILED', posted.errorMessage ?? 'bulk posting failed')
       }
@@ -477,14 +648,72 @@ export class MarketSimulationService {
 
     const feedbackByProduct = new Map<string, DemandSalesFeedback>()
     const segmentFeedbackByProduct = new Map<string, Record<string, { addressableUnits: number; soldUnits: number }>>()
+    const purchaseScopesByProduct = new Map<string, PurchaseConstraintScope[]>()
+    const positiveIntentBudgetProductIds = new Set<string>()
+    /**
+     * P2 设计对齐 C 组：当日判断的**输入快照**。
+     * 只记录、不做因果分解——REC-06 明确当前数据无法识别各通道的独立贡献。
+     * 同一产品跨 scope 取「件数加权平均」，避免多市场产品只看到其中一个市场的数。
+     */
+    const snapshotAccumulator = new Map<
+      string,
+      {
+        weight: number
+        awareness01: number
+        fitCombined: number
+        priceMultiplier: number
+      }
+    >()
     for (const scope of demand.scopes) {
+      if (budgetMode) {
+        for (const productId of scope.positiveIntentProductIds ?? []) positiveIntentBudgetProductIds.add(productId)
+      }
       for (const row of scope.rows) {
+        if (budgetMode && row.pricingModel === 'budget') {
+          const labels: PurchaseConstraintLabel[] = []
+          if (row.wantedUnits! < row.copiesUnits!) labels.push('demand')
+          else if (row.copiesUnits! < row.wantedUnits!) labels.push('budget')
+          else labels.push('tied')
+          if (row.gate! < 1) labels.push('quality')
+          if (row.integerCapApplied) labels.push('integerCap')
+          const scopeRow: PurchaseConstraintScope = {
+            scopeKey: row.scopeKey,
+            audienceUnits: row.audienceUnits,
+            wantedUnits: row.wantedUnits!,
+            copiesUnits: row.copiesUnits!,
+            soldUnits: row.soldUnits!,
+            gate: row.gate!,
+            scopeBudgetCents: row.scopeBudgetCents!,
+            assignedBudgetCents: row.assignedBudgetCents!,
+            spendCapCents: row.spendCapCents!,
+            effectivePriceCents: row.effectivePriceCents!,
+            referencePriceCents: row.referencePriceCents!,
+            share: row.share,
+            constraints: labels,
+          }
+          const productScopes = purchaseScopesByProduct.get(row.productId) ?? []
+          productScopes.push(scopeRow)
+          purchaseScopesByProduct.set(row.productId, productScopes)
+        }
         if (!recordsByProduct.has(row.productId)) continue
         const recordId = makeSalesRecordId(row.productId, dayIndex, scope.marketId, scope.platformId)
         if (!settledRecordIds.has(recordId)) continue
 
         const addressable = Math.floor(row.audienceUnits)
         const matched = Math.floor(row.poolUnits)
+        // 输入快照：权重用受众量，避免小 scope 与大 scope 等权
+        const weight = Math.max(1, addressable)
+        const accumulator = snapshotAccumulator.get(row.productId) ?? {
+          weight: 0,
+          awareness01: 0,
+          fitCombined: 0,
+          priceMultiplier: 0,
+        }
+        accumulator.weight += weight
+        accumulator.awareness01 += row.awareness01 * weight
+        accumulator.fitCombined += row.fit * weight
+        accumulator.priceMultiplier += row.priceMultiplier * weight
+        snapshotAccumulator.set(row.productId, accumulator)
         const feedback = feedbackByProduct.get(row.productId) ?? {
           dayIndex,
           addressableUnits: 0,
@@ -508,14 +737,74 @@ export class MarketSimulationService {
         segmentFeedbackByProduct.set(row.productId, bySegment)
       }
     }
-    for (const [productId, feedback] of feedbackByProduct) {
-      this.latestDemandFeedback.set(productId, feedback)
+    // 快照收尾：加权平均 → 落成 intentInputs；同时固化 fitBreakdown 与口径版本。
+    const snapshotByProduct = new Map<
+      string,
+      NonNullable<NonNullable<Product['latestMarketFeedback']>['intentInputs']>
+    >()
+    // 逐产品索引，供快照取品类热度与出圈客群
+    const demandProductByProduct = new Map(demandProducts.map((item) => [item.productId, item]))
+    for (const [productId, acc] of snapshotAccumulator) {
       const product = productById.get(productId)
-      if (product !== undefined) {
+      if (product === undefined || acc.weight <= 0) continue
+      const demandProduct = demandProductByProduct.get(productId)
+      snapshotByProduct.set(productId, {
+        awareness01: acc.awareness01 / acc.weight,
+        quality01: Math.max(0, Math.min(1, product.finalQualityScore / 100)),
+        fitCombined: acc.fitCombined / acc.weight,
+        brand01: Math.max(0, Math.min(1, ((brandById.get(product.companyId) ?? 10) * 0.7) / 100)),
+        priceMultiplier: acc.priceMultiplier / acc.weight,
+        genrePopularity: demandProduct?.genrePopularityMultiplier ?? 1,
+        crossoverSegments: Object.keys(demandProduct?.crossoverBySegment ?? {}).sort(),
+      })
+    }
+
+    for (const product of launched) {
+      const productId = product.id
+      const feedback = feedbackByProduct.get(productId)
+      if (budgetMode) {
+        const scopesForProduct = (purchaseScopesByProduct.get(productId) ?? []).sort((a, b) => a.scopeKey.localeCompare(b.scopeKey))
+        const soldUnits = scopesForProduct.reduce((sum, scope) => sum + scope.soldUnits, 0)
+        const hasMatchingScope = matchingAudienceProductIds.has(productId)
+        const emptyReason = scopesForProduct.length > 0
+          ? undefined
+          : !hasMatchingScope
+            ? 'noScope'
+            : invalidPriceProductIds.has(productId)
+              ? 'invalidPrice'
+              : invalidReferenceProductIds.has(productId)
+                ? 'invalidReference'
+                : positiveIntentBudgetProductIds.has(productId)
+                  ? 'noReach'
+                  : 'noIntent'
+        const seenConstraints = new Set(scopesForProduct.flatMap((scope) => scope.constraints))
+        const constraints = (['demand', 'budget', 'tied', 'quality', 'integerCap'] as const)
+          .filter((constraint) => seenConstraints.has(constraint))
+        const summary: PurchaseConstraintSummary = {
+          dayIndex,
+          pricingModel: 'budget',
+          caliberVersion: 'p2-pop-budget-2026.11',
+          soldUnits,
+          constraints,
+          ...(emptyReason !== undefined ? { emptyReason } : {}),
+        }
+        product.latestPurchaseConstraintSummary = summary
+        if (product.purchaseConstraintSnapshot === undefined) {
+          product.purchaseConstraintSnapshot = {
+            ...summary,
+            scopes: scopesForProduct,
+          }
+        }
+      } else if (feedback !== undefined) {
+        this.latestDemandFeedback.set(productId, feedback)
         product.latestMarketFeedback = {
           ...feedback,
           bySegment: segmentFeedbackByProduct.get(productId) ?? {},
+          ...(snapshotByProduct.has(productId) ? { intentInputs: snapshotByProduct.get(productId)! } : {}),
         }
+        product.caliberVersion = CALIBER_CURRENT
+        const breakdown = buildFitBreakdown(demandProductByProduct.get(productId))
+        if (breakdown !== undefined) product.fitBreakdown = breakdown
       }
     }
 

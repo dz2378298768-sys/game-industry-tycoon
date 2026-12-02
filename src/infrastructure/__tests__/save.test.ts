@@ -11,6 +11,7 @@ vi.mock('idb-keyval', () => ({
 import { saveGame, loadGame, clearSave, hasSave } from '@infrastructure/storage/save-service'
 import { parseSave, SAVE_SCHEMA_VERSION } from '@infrastructure/storage/save-schema'
 import { GameWorld } from '@application/mediators/game-world'
+import { makeSalesProduct, makeSalesWorld } from '@simulation/__tests__/sales-fixtures'
 
 function sampleWorld() {
   const gw = new GameWorld(9)
@@ -121,6 +122,74 @@ describe('存档安全 (G10/G21)', () => {
     // The next scheduler tick must not re-realize an already arrived one-off commitment.
     restored.advanceSimulation(1)
     expect(restored.serialize().commitments?.find((commitment) => commitment.commitmentId === pendingBefore!.recruitFeeCommitmentId)?.linkedTxIds).toEqual(feeTransactionIds)
+  })
+
+  it('预算约束快照与摘要在 v3 存档往返，旧档缺省不补造', () => {
+    const world = makeSalesWorld([makeSalesProduct()])
+    const product = world.products[0]
+    if (product === undefined) throw new Error('product missing')
+    product.purchaseConstraintSnapshot = {
+      dayIndex: 12,
+      pricingModel: 'budget',
+      caliberVersion: 'p2-pop-budget-2026.11',
+      soldUnits: 2,
+      scopes: [{
+        scopeKey: 'north_america:arcade_pre_1975:arcade_enthusiasts',
+        audienceUnits: 10,
+        wantedUnits: 4,
+        copiesUnits: 3,
+        soldUnits: 2,
+        gate: 1,
+        scopeBudgetCents: 300,
+        assignedBudgetCents: 300,
+        spendCapCents: 300,
+        effectivePriceCents: 100,
+        referencePriceCents: 100,
+        share: 1,
+        constraints: ['budget'],
+      }],
+    }
+    product.latestPurchaseConstraintSummary = {
+      dayIndex: 12,
+      pricingModel: 'budget',
+      caliberVersion: 'p2-pop-budget-2026.11',
+      soldUnits: 2,
+      constraints: ['budget'],
+    }
+    const parsed = parseSave(structuredClone(world))
+    expect(parsed.ok).toBe(true)
+    if (parsed.ok) expect(parsed.state.products[0]).toMatchObject({
+      purchaseConstraintSnapshot: product.purchaseConstraintSnapshot,
+      latestPurchaseConstraintSummary: product.latestPurchaseConstraintSummary,
+    })
+
+    const legacy = structuredClone(world)
+    delete legacy.products[0]!.purchaseConstraintSnapshot
+    delete legacy.products[0]!.latestPurchaseConstraintSummary
+    const legacyParsed = parseSave(legacy)
+    expect(legacyParsed.ok).toBe(true)
+    if (legacyParsed.ok) {
+      expect(legacyParsed.state.products[0]?.purchaseConstraintSnapshot).toBeUndefined()
+      expect(legacyParsed.state.products[0]?.latestPurchaseConstraintSummary).toBeUndefined()
+    }
+  })
+
+  it('题材字段保存并读取，且缺失题材的旧档仍可加载', async () => {
+    const world = sampleWorld()
+    const project = world.projects[0]
+    if (project === undefined) throw new Error('project missing')
+    project.settingId = 'sci_fi'
+    const parsed = parseSave(structuredClone(world))
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.state.projects[0]?.settingId).toBe('sci_fi')
+
+    const legacy = structuredClone(world)
+    delete legacy.projects[0]!.settingId
+    const legacyParsed = parseSave(legacy)
+    expect(legacyParsed.ok).toBe(true)
+    if (!legacyParsed.ok) return
+    expect(legacyParsed.state.projects[0]?.settingId).toBeUndefined()
   })
 
   it('损坏存档拒绝加载', async () => {

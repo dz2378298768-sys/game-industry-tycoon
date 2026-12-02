@@ -29,8 +29,6 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate, focusSec
   const project = store.projects.find(p => p.id === projectId)
   const { employees, toggleProjectPause, cancelProject, advanceProjectPhase, launchProject } = store
 
-  const [selectedEmployeeId, setSelectedEmployeeId] = React.useState<string>('')
-  const [allocation, setAllocation] = React.useState<number>(100)
   const [topUpOpen, setTopUpOpen] = React.useState(false)
   const [topUpAmount, setTopUpAmount] = React.useState('')
   const [topUpReason, setTopUpReason] = React.useState('')
@@ -121,11 +119,11 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate, focusSec
     const employment = employmentById.get(employee.id)
     return personLabel(employment === undefined ? undefined : people.get(employment.personId), employee.name)
   }
-  const assignedEmployees = employees.filter(e => project.teamAssignments.some(a => a.employeeId === e.id))
-  const availableEmployees = employees.filter(
-    e => e.status === 'hired' && !project.teamAssignments.some(a => a.employeeId === e.id),
-  )
   const isTerminal = project.phase === 'LAUNCHED' || project.phase === 'CANCELLED'
+  // BATCH-P2-005：员工不分团队——在职即参与；终态项目团队已释放，不再展示
+  const assignedEmployees = isTerminal
+    ? []
+    : employees.filter(e => e.status === 'hired' && e.companyId === project.companyId)
   // 破产三维矩阵 + 阶段守卫（DESIGN-UI-LAYER §3.2）；hint 只做展示，命令层为权威
   const actions = selectProjectActionState(project, store.company, store.dayIndex)
   const deliveryState = store.getDeliveryStatus?.(project.id).state ?? null
@@ -137,10 +135,8 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate, focusSec
 
   // 预估每日产出（按学科拆分，供预计完成时间使用）
   const dailyByDiscipline = { design: 0, programming: 0, art: 0, qa: 0 }
-  for (const a of project.teamAssignments) {
-    const emp = employees.find(e => e.id === a.employeeId)
-    if (!emp || emp.status !== 'hired') continue
-    const work = baseEffectiveWorkPerDay(emp, a.allocationRatio)
+  for (const emp of assignedEmployees) {
+    const work = baseEffectiveWorkPerDay(emp, 1)
     dailyByDiscipline.design += work.design
     dailyByDiscipline.programming += work.programming
     dailyByDiscipline.art += work.art
@@ -159,27 +155,10 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate, focusSec
   const estimateDay = estimateDays === null ? null : store.dayIndex + estimateDays
   const delayDays = estimateDay === null ? null : estimateDay - project.plannedLaunchDay
 
-  const selectedEmp = availableEmployees.find(e => e.id === selectedEmployeeId) ?? availableEmployees[0] ?? null
-
-  const handleAssign = () => {
-    if (!selectedEmp) return
-    const result = store.assignEmployeeToProject(selectedEmp.id, project.id, allocation / 100, 'generalist')
-    if (result.success) {
-      const message = t('project.team.assigned').replace(
-        /\{employee\}|\{project\}/g,
-        (token) => token === '{employee}' ? employeeName(selectedEmp) : project.name,
-      )
-      store.toast(message, 'success')
-      setSelectedEmployeeId('')
-    }
-  }
-
   // 提示当前无法推进的原因
   const staffedDisciplines = new Set(
-    project.teamAssignments
-      .map(a => {
-        const emp = employees.find(e => e.id === a.employeeId)
-        if (!emp || emp.status !== 'hired') return null
+    assignedEmployees
+      .map(emp => {
         if (emp.role === 'programmer') return 'programming'
         if (emp.role === 'designer') return 'design'
         if (emp.role === 'artist') return 'art'
@@ -192,7 +171,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate, focusSec
 
   let blockHint: string | null = null
   if (!isTerminal) {
-    if (project.teamAssignments.length === 0) {
+    if (assignedEmployees.length === 0) {
       if (project.phase === 'PRODUCTION' || project.phase === 'QA') {
         blockHint = t('project.block.noTeam')
       }
@@ -774,88 +753,35 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate, focusSec
       <div className="panel" id="project-team" tabIndex={-1}>
         <h2>{t('project.teamAssignments')}</h2>
         <p className="muted" style={{ fontSize: 12, marginBottom: 12 }}>
-          {project.teamAssignments.length === 0
+          {assignedEmployees.length === 0
             ? t(isTerminal ? 'project.team.emptyTerminal' : 'project.team.empty')
             : t('project.team.assignedHint')
-                .replace('{n}', String(project.teamAssignments.length))
+                .replace('{n}', String(assignedEmployees.length))
                 .replace('{pts}', String(Math.round(dailyPoints)))}
-          {!isTerminal && <>{' '}{t('project.team.hint')}</>}
+          {!isTerminal && assignedEmployees.length > 0 && <>{' '}{t('project.team.hint')}</>}
         </p>
 
         {assignedEmployees.length === 0 ? (
           <p className="muted" style={{ marginBottom: 12 }}>—</p>
         ) : (
-          <table className="data-table" style={{ marginBottom: 16 }}>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>{t('employee.fields.name')}</th>
                 <th>{t('employee.fields.role')}</th>
                 <th>{t('employee.fields.skillLevel')}</th>
-                <th>{t('project.team.allocation')}</th>
-                <th style={{ width: 90 }} />
               </tr>
             </thead>
             <tbody>
-              {assignedEmployees.map(emp => {
-                const assign = project.teamAssignments.find(a => a.employeeId === emp.id)
-                return (
-                  <tr key={emp.id}>
-                    <td>{employeeName(emp)}</td>
-                    <td>{t(`employee.role.${emp.role}`)}</td>
-                    <td>{emp.skillLevel}</td>
-                    <td>{assign ? Math.round(assign.allocationRatio * 100) + '%' : '-'}</td>
-                    <td>
-                      {!isTerminal && (
-                        <button
-                          className="btn btn-secondary btn-small"
-                          onClick={() => {
-                            const r = store.unassignEmployeeFromProject(emp.id, project.id)
-                            if (r.success) store.toast(t('project.team.unassigned').replace('{employee}', () => employeeName(emp)), 'info')
-                          }}
-                        >
-                          {t('project.team.remove')}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
+              {assignedEmployees.map(emp => (
+                <tr key={emp.id}>
+                  <td>{employeeName(emp)}</td>
+                  <td>{t(`employee.role.${emp.role}`)}</td>
+                  <td>{emp.skillLevel}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
-        )}
-
-        {!isTerminal && (
-          availableEmployees.length === 0 ? (
-            <p className="muted" style={{ fontSize: 12 }}>{t('project.team.noAvailable')}</p>
-          ) : (
-            <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-              <div className="form-row" style={{ marginBottom: 0, flex: '1 1 240px' }}>
-                <label>{t('employee.fields.name')}</label>
-                <select
-                  value={selectedEmp?.id ?? ''}
-                  onChange={e => setSelectedEmployeeId(e.target.value)}
-                >
-                  {availableEmployees.map(e => (
-                    <option key={e.id} value={e.id}>
-                      {employeeName(e)} · {t(`employee.role.${e.role}`)} · Lv.{e.skillLevel}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="form-row" style={{ marginBottom: 0, flex: '0 0 140px' }}>
-                <label>{t('project.team.allocation')} (%)</label>
-                <input
-                  type="number"
-                  min={10}
-                  max={100}
-                  step={10}
-                  value={allocation}
-                  onChange={e => setAllocation(Math.max(10, Math.min(100, Number(e.target.value) || 100)))}
-                />
-              </div>
-              <button className="btn" onClick={handleAssign}>{t('project.team.assign')}</button>
-            </div>
-          )
         )}
       </div>
 

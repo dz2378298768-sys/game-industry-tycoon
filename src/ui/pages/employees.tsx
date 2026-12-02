@@ -173,7 +173,8 @@ export const Employees: React.FC = () => {
                         <ul style={{ margin: 0, paddingInlineStart: 18 }}>
                           {assignments.map(({ project, ratio }) => (
                             <li key={project.id}>
-                              {project.name} · {percent.format(ratio)}
+                              {/* BATCH-P2-005：全员默认 100% 投入，只在非满投入时显示比例 */}
+                              {ratio >= 1 ? project.name : `${project.name} · ${percent.format(ratio)}`}
                               {project.isPaused && ` · ${t('employee.assignment.paused')}`}
                             </li>
                           ))}

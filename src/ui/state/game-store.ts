@@ -1,5 +1,10 @@
+import type {BreakInfo} from './schedule'
+import {prototypeChoice} from '@content/production-scope'
+import {discovery} from '@content/company-research'
 import { create } from 'zustand'
+import {positions,summarize} from './period'
 import type { GameWorld } from '@application/mediators/game-world'
+import type { OpeningScenario } from '@content/opening-scenarios'
 import { createGameWorld } from '@application/factories/create-game-world'
 import { saveGame, loadGame, hasSave, clearSave } from '@infrastructure/storage/save-service'
 import type { Company } from '@domain/entities/company'
@@ -14,7 +19,7 @@ import type { CalendarSpeed, EmployeeRole, ProjectRole } from '@domain/enums'
 import type { ReworkCategory } from '@domain/entities/project-execution'
 import { BUDGET_TOP_UP_EVENT, recomputeRemaining } from '@domain/value-objects'
 import { EntityNotFoundError } from '@domain/errors'
-import { t, formatMoney, formatDay, setLocale as setI18nLocale, getLocale as getI18nLocale } from '@i18n'
+import { t, formatMoney, formatDay as formatCalendarDay, setLocale as setI18nLocale, getLocale as getI18nLocale } from '@i18n'
 
 interface Message { id: string; text: string; type: 'info' | 'error' | 'success' }
 
@@ -24,8 +29,20 @@ interface BudgetActionResult extends ActionResult { errorCode?: string | undefin
 /** REC-02 / ADJ-26 A6：交付页选择的三档方案，UI 态暂存，上市成功后经内核命令写入 Product。 */
 interface DeliveryLaunchPlan { priceCents: number; dailyBudgetCents: number }
 
+function visibleToPlayer<T>(rows: T[], belongsToPlayer: (row: T) => boolean): T[] {
+  return rows.every(belongsToPlayer) ? rows : rows.filter(belongsToPlayer)
+}
+
+function canReleaseProject(project: Project, day: number): boolean {
+  return project.phase === 'READY_TO_LAUNCH' && !project.isPaused && day >= project.plannedLaunchDay
+}
+
 /** 领域错误码 → i18n 文案键超集（DESIGN-UI-LAYER §3.2 / §9.1，按领域实际字符串逐字匹配） */
 export const ERROR_I18N: Record<string, string> = {
+  STUDIO_NOT_ESTABLISHED: 'studio.hireLocked',
+  LOAN_COMPANY_INACTIVE: 'finance.loan.inactive',
+  LOAN_INVALID_AMOUNT: 'finance.loan.invalidAmount',
+  LOAN_ALREADY_ACTIVE: 'finance.loan.alreadyActive',
   NO_COMPANY: 'error.noCompany',
   FIN_COMPANY_BANKRUPT: 'error.finCompanyBankrupt',
   PRJ_COMPANY_INACTIVE: 'error.prjCompanyInactive',
@@ -37,6 +54,7 @@ export const ERROR_I18N: Record<string, string> = {
   EMP_NOT_FOUND: 'error.employeeNotFound',
   EMP_ALREADY_TERMINATED: 'error.employeeAlreadyTerminated',
   PRJ_PLATFORM_UNAVAILABLE: 'error.platformUnavailable',
+  PRJ_PLATFORM_RETIRED: 'development.platformRetired',
   PRJ_SEGMENT_UNAVAILABLE: 'error.segmentUnavailable',
   PRJ_TERMINAL: 'error.projectTerminal',
   PRJ_NOT_FOUND: 'error.projectNotFound',
@@ -99,6 +117,7 @@ function localizeError(errorCode: string | undefined, message: string | undefine
 }
 
 interface GameStore {
+  takeSmallLoan(principalCents: number): ActionResult
   game: GameWorld | null
   company: Company | null
   employees: Employee[]
@@ -111,11 +130,21 @@ interface GameStore {
   /** CODE-07A：公司级财务派生视图（game-world.getFinancialOverview 只读投影，随 refresh 刷新） */
   financial: import('@application/mediators/game-world').GameFinancialOverview | null
   dayIndex: number
+  loadRevision?: number
+  period: Record<string,string>
+  pauseBusiness: boolean
+  stopInvites?:boolean
+  stopLicenses?:boolean
+  stopTarget?:BreakInfo|null
+  digest?:{start:number;end:number;contracts:number;partners:string[];alerts:BreakInfo[];days:number}[]
   speed: CalendarSpeed
+  pauseReport?:string
   messages: Message[]
   locale: 'en' | 'zh-CN'
-  init(seed?: number): void
-  createCompany(name: string, cityId: string): void
+  init(seed?: number, startDay?: number): void
+  createCompany(name: string, cityId: string, startingMarketId?: string, openingScenario?: OpeningScenario, engineFounder?:boolean,founder?:import('@content/industry-network').Sector): void
+  completeOpeningTutorial(): boolean
+  establishStudio(): boolean
   hireEmployee(name: string, role: EmployeeRole, skillLevel: number, salaryMonthlyCents: number): { error?: string }
   fireEmployee(employeeId: string): ActionResult
   createProject(params: {
@@ -127,7 +156,9 @@ interface GameStore {
     targetPlatformIds?: string[]
   }): { error?: string }
   advanceProjectPhase(projectId: string): ActionResult
-  launchProject(projectId: string): ActionResult
+  startDevelopment(projectId: string): ActionResult
+  launchProject(projectId: string, launchPriceCents?: number, launchPlatformId?: string,region?:string,publisherId?:string): ActionResult
+  replaceRetiredProjectPlatform(projectId: string, platformId: string): ActionResult
   toggleProjectPause(projectId: string): ActionResult
   topUpBudget(projectId: string, amountCents: number, reason: string): BudgetActionResult
   resumeProject(projectId: string): ActionResult
@@ -189,7 +220,7 @@ interface GameStore {
   /** P-04：立项预览（内核同源派生 Budget_cap/Cost_est/ratio/verdict/WP） */
   previewExecutionProject(params: { hrb: number; budgetCapacityCents: number }): { success: boolean; errorCode?: string | undefined; message?: string | undefined } & { preview?: import('@application/mediators/game-world').ExecutionProjectPreview }
   /** P-04：立项确认（PROJ_BUDGET_CAPACITY_EXCEEDS_CASH 校验 + project_budget 承诺，原子） */
-  createExecutionProject(params: { name: string; genreId: string; hrb: number; budgetCapacityCents: number }): { success: boolean; errorCode?: string | undefined; message?: string | undefined }
+  createExecutionProject(params: Parameters<GameWorld['createExecutionProject']>[0]): { success: boolean; developmentProjectId?: string | undefined; errorCode?: string | undefined; message?: string | undefined }
   /** P-06：研发推进摘要（WP/Cap_d 瓶颈/Cost_est ratio verdict，内核同源） */
   getExecutionSummary(projectId: string): import('@application/mediators/game-world').ExecutionSummary | null
   /** P-11：现金流预测只读投影（FIN §6.1/§6.3 → netCashByMonth）。 */
@@ -233,23 +264,54 @@ export const useGameStore = create<GameStore>((set, get) => ({
   transactions: [],
   financial: null,
   dayIndex: 0,
+  period:{},
+  pauseBusiness: false,
   speed: 'paused',
   messages: [],
   locale: 'zh-CN',
   deliveryLaunchPlans: {},
 
-  init(seed = 42) {
-    const gw = createGameWorld(seed)
+  init(seed = 42, startDay = 0) {
+    const gw = createGameWorld(seed,{startDay,...(startDay>0?{stackVersion:2 as const}:{})})
     gw.calendar.setSpeed('paused')
-    set({ game: gw, dayIndex: gw.calendar.currentDayIndex, speed: gw.calendar.getSpeed() })
+    set({ pauseReport:'',stopTarget:null,digest:[],period:{},game: gw, dayIndex: gw.calendar.currentDayIndex, speed: gw.calendar.getSpeed() })
   },
 
-  createCompany(name: string, cityId: string) {
+  createCompany(name: string, cityId: string, startingMarketId?: string, openingScenario?: OpeningScenario, engineFounder=false,founder?:import('@content/industry-network').Sector) {
     const gw = get().game
     if (!gw) return
-    const company = gw.createCompany({ name, cityId })
+    const company = gw.createCompany({
+      name, cityId, engineFounder,...(founder?{founder}:{}),organizationRules:!!openingScenario,
+      ...(startingMarketId ? { startingMarketId } : {}),
+      ...(openingScenario ? { openingScenario } : {}),
+    })
     set({ company })
     get().refresh()
+  },
+
+  completeOpeningTutorial() {
+    const completed = get().game?.completeOpeningTutorial() ?? false
+    if (completed) get().refresh()
+    return completed
+  },
+
+  establishStudio() {
+    const established = get().game?.establishStudio() ?? false
+    if (established) {
+      get().refresh()
+      get().toast(t('studio.established'), 'success')
+    }
+    return established
+  },
+
+  takeSmallLoan(principalCents) {
+    const game = get().game
+    if (!game) return { success: false, message: t('finance.loan.inactive') }
+    const result = game.takeSmallLoan(principalCents)
+    get().refresh()
+    const message = result.success ? t('finance.loan.received') : localizeError(result.errorCode, result.message)
+    get().toast(message, result.success ? 'success' : 'error')
+    return { success: result.success, message }
   },
 
   hireEmployee(name, role, skillLevel, salaryMonthlyCents) {
@@ -296,15 +358,28 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const gw = get().game
     if (!gw) return { success: false, message: t('error.noCompany') }
     const result = gw.advanceProjectPhase(projectId)
+    if (result.success && result.result && canReleaseProject(result.result, gw.calendar.currentDayIndex)) {
+      get().setSpeed('paused')
+    }
     get().refresh()
     if (!result.success) get().toast(result.message ?? t('error.unknown'), 'error')
     return { success: result.success, ...(result.message ? { message: result.message } : {}) }
   },
 
-  launchProject(projectId) {
+  startDevelopment(projectId) {
     const gw = get().game
     if (!gw) return { success: false, message: t('error.noCompany') }
-    const result = gw.launchProject(projectId)
+    const result = gw.startDevelopment(projectId)
+    if (result.success) get().setSpeed('normal')
+    else get().toast(localizeError(result.errorCode, result.message), 'error')
+    get().refresh()
+    return { success: result.success, message: result.message }
+  },
+
+  launchProject(projectId, launchPriceCents, launchPlatformId,region,publisherId) {
+    const gw = get().game
+    if (!gw) return { success: false, message: t('error.noCompany') }
+    const result = gw.launchProject(projectId, launchPriceCents, launchPlatformId,region,publisherId)
     if (!result.success) {
       get().refresh()
       const message = localizeError(result.errorCode, result.message)
@@ -334,6 +409,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   setDeliveryLaunchPlan(projectId, plan) {
     set((state) => ({ deliveryLaunchPlans: { ...state.deliveryLaunchPlans, [projectId]: plan } }))
+  },
+
+  replaceRetiredProjectPlatform(projectId, platformId) {
+    const game = get().game
+    if (!game) return { success: false, message: t('error.noCompany') }
+    const result = game.replaceRetiredProjectPlatform(projectId, platformId)
+    get().refresh()
+    if (!result.success) get().toast(localizeError(result.errorCode, result.message), 'error')
+    return { success: result.success }
   },
 
   toggleProjectPause(projectId) {
@@ -552,10 +636,75 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   advanceDays(days) {
     const gw = get().game
-    if (!gw) return
+    if (!gw || !Number.isSafeInteger(days) || days <= 0) return
     try {
-      gw.advanceSimulation(days)
+      const startDay=gw.calendar.currentDayIndex
+      const partners:string[]=[],alerts:BreakInfo[]=[]
+      let halt:BreakInfo|null=null
+      const stop=(info:BreakInfo)=>{get().setSpeed('paused');return info}
+      const opening=positions(gw.world.companies.find(c=>c.isPlayer))
+      for (let day = 0; day < days; day++) {
+        const player = gw.world.companies.find(c=>c.isPlayer)
+        if(player?.status==='dissolved'){halt=stop({kind:'finance',why:'公司已清算'});break}
+        const oldStatus=player?.status, oldPhase=player?.bankruptcyPhase
+        const companyId = player?.id
+        const projects = gw.world.projects.filter(project => project.companyId === companyId)
+        const budgetExhausted = new Set(projects.filter(p => p.budgetExhausted).map(p => p.id))
+        const studying=discovery(player?.research?.id)
+        const stocked=new Set(player?.organization?.ventures?.filter(v=>v.kind==='hardware'&&v.stock>0).map(v=>v.id))
+        const previousDay = gw.calendar.currentDayIndex
+        const launchable = new Set(projects.filter(p => canReleaseProject(p, previousDay)).map(p => p.id))
+        gw.advanceSimulation(1)
+        if(studying && gw.getPlayerCompany()?.technologies?.includes(studying.id) && get().locale==='zh-CN'){
+          get().toast('已掌握'+studying.tech+'，下次立项可加入「'+studying.feature+'」。','success')
+        }
+        const missedPayment = gw.getPlayerCompany()?.loan?.installments.some(
+          payment => payment.paidDay === undefined && payment.dueDay === gw.calendar.currentDayIndex,
+        ) ?? false
+        const now=gw.calendar.currentDayIndex
+        const project=gw.world.projects.find(p=>p.companyId===companyId&&(
+          prototypeChoice(p)||(p.budgetExhausted&&!budgetExhausted.has(p.id))||
+          (canReleaseProject(p,now)&&!launchable.has(p.id))))
+        const next=gw.world.companies.find(c=>c.isPlayer)
+        const lab=next?.engineLab
+        const expired=[...lab?.deals??[],...lab?.purchased??[]].filter(t=>t.until===now)
+        for(const a of expired)partners.push(a.name)
+        const reminders:BreakInfo[]=[]
+        for(const v of next?.organization?.ventures??[]){
+          if(v.closed!==undefined)continue
+          if(stocked.has(v.id)&&!v.stock&&!v.console?.automatic)reminders.push({kind:'hardware',why:v.name+' 已售罄，可安排补货'})
+          if(v.mandate?.launched&&!v.mandate.rights&&v.ready+180===now+7)reminders.push({kind:'publishing',why:v.name+' 续作权窗口剩 7 天'})
+        }
+        if(next?.organization?.businesses.includes('platform'))for(const p of gw.world.products){
+          const deal=p.storefront
+          if(deal&&deal.owner===companyId&&p.status==='active'&&(deal.exclusiveUntil===now+7||deal.until===now+7))
+            reminders.push({kind:'platform',why:p.name+(deal.until===now+7?' 入驻':' 独占')+'剩 7 天'})
+        }
+        alerts.push(...reminders.map(r=>({...r,at:now})))
+        if(missedPayment||next?.status!==oldStatus||next?.bankruptcyPhase!==oldPhase){
+          halt=stop({kind:'finance',why:missedPayment?t('finance.loan.paymentMissed'):next?.status==='dissolved'?'公司已清算':next?.status==='bankrupt'?'公司进入财务危机，请检查还款和重组方案':'公司财务状态已变化，请查看收支'})
+        }else if(project){
+          halt=stop({kind:'game',id:project.id,why:'《'+project.name+'》'+(prototypeChoice(project)?'需要决定玩法方向':project.budgetExhausted?'需要处理开发问题':'已可发售')})
+        }else if(lab?.build?.finish===now){
+          halt=stop({kind:'engine',why:'引擎研发完成，前往「引擎」发布新版。'})
+        }else if(get().stopInvites&&next?.season?.issues[0]?.day===now){
+          halt=stop({kind:next.season.issues[0].kind,why:'收到产业邀约，可在日程中答复'})
+        }else if(expired.length&&get().stopLicenses){
+          halt=stop({kind:'engine',why:expired.length+' 份引擎授权到期，可查看合同'})
+        }else if(get().pauseBusiness&&reminders[0])halt=stop(reminders[0])
+        if(halt)break
+      }
+      const end=gw.calendar.currentDayIndex,elapsed=end-startDay
+      const digest=[...get().digest??[]]
+      if(partners.length||alerts.length){
+        const last=digest[0]
+        if(last&&end-last.start<30&&last.end<=startDay)digest[0]={start:last.start,end,days:end-last.start+1,contracts:last.contracts+partners.length,partners:[...new Set([...last.partners,...partners])],alerts:[...last.alerts,...alerts]}
+        else digest.unshift({start:startDay+1,end,days:elapsed,contracts:partners.length,partners:[...new Set(partners)],alerts})
+      }
+      set({digest:digest.slice(0,12),stopTarget:halt,pauseReport:halt?(elapsed<days?'计划推进 '+days+' 天，实际推进 '+elapsed+' 天 · ':'')+halt.why:''})
+      if(opening.length||Object.keys(get().period).length)set({period:summarize(opening,gw.world.companies.find(c=>c.isPlayer),gw.calendar.currentDayIndex-startDay)})
     } catch (error) {
+      get().setSpeed('paused')
       const message = error instanceof Error ? error.message : String(error)
       get().toast(message, 'error')
       get().refresh()
@@ -567,6 +716,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   setSpeed(speed) {
     const gw = get().game
     if (!gw) return
+    if(gw.world.companies.some(c=>c.isPlayer&&c.status==='dissolved'))speed='paused'
     gw.calendar.setSpeed(speed)
     set({ speed })
   },
@@ -577,14 +727,20 @@ export const useGameStore = create<GameStore>((set, get) => ({
     // 破产后 getPlayerCompany() 返回 undefined → 回退到 isPlayer（否则横幅/顶栏失效，DESIGN-UI-LAYER §3.3）
     const company =
       gw.getPlayerCompany() ?? gw.world.companies.find((c) => c.isPlayer) ?? null
+    const products = visibleToPlayer(gw.world.products, product => product.companyId === company?.id)
+    const productIds = new Set(products.map(product => product.id))
+    const projects = visibleToPlayer(gw.world.projects, project => project.companyId === company?.id)
+    const projectIds = new Set(projects.map(project => project.id))
     set({
       company,
-      employees: gw.world.employees,
-      projects: gw.world.projects,
-      products: gw.world.products,
-      refundBatches: gw.world.refundBatches,
-      marketingCampaigns: gw.world.marketingCampaigns,
-      publishingContracts: gw.world.publishingContracts,
+      employees: visibleToPlayer(gw.world.employees, employee => employee.companyId === company?.id),
+      projects,
+      products,
+      refundBatches: visibleToPlayer(gw.world.refundBatches, batch => productIds.has(batch.productId)),
+      marketingCampaigns: visibleToPlayer(gw.world.marketingCampaigns, campaign =>
+        productIds.has(campaign.productId) || (campaign.projectId !== undefined && projectIds.has(campaign.projectId)),
+      ),
+      publishingContracts: visibleToPlayer(gw.world.publishingContracts, contract => productIds.has(contract.productId)),
       transactions: company ? gw.finance.getTransactionsByCompany(company.id) : [],
       financial: gw.getFinancialOverview(),
       dayIndex: gw.calendar.currentDayIndex,
@@ -596,7 +752,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const gw = createGameWorld(Math.floor(Math.random() * 1_000_000))
     gw.calendar.setSpeed('paused')
     set({
-      game: gw,
+      pauseReport:'',stopTarget:null,digest:[],period:{},game: gw,
       company: null,
       employees: [],
       projects: [],
@@ -646,7 +802,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }
     const gw = get().game ?? createGameWorld(result.state.saveSeed)
     gw.restore(result.state)
-    set({ game: gw, speed: gw.calendar.getSpeed(), dayIndex: gw.calendar.currentDayIndex })
+    gw.calendar.setSpeed('paused')
+    set({ pauseReport:'',stopTarget:null,digest:[],loadRevision:(get().loadRevision??0)+1,period:{},game: gw, speed: gw.calendar.getSpeed(), dayIndex: gw.calendar.currentDayIndex })
     get().refresh()
     get().toast(t('load.success'), 'success')
     return true
@@ -699,9 +856,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!gw) return { success: false, errorCode: 'NO_COMPANY', message: t('error.noCompany') }
     const r = gw.createExecutionProject(params)
     get().refresh()
-    if (r.success) get().toast(t('newProject.created'), 'success')
+    if (r.success) get().toast(t(params.startImmediately ? 'development.startedToast' : 'newProject.created'), 'success')
     else get().toast(localizeError(r.errorCode, r.message), 'error')
-    return { success: r.success, errorCode: r.errorCode, message: r.message }
+    return { success: r.success, developmentProjectId: r.result?.developmentProjectId, errorCode: r.errorCode, message: r.message }
   },
 
   getExecutionSummary(projectId) {
@@ -765,4 +922,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 }))
 
 // Re-export helpers for components
-export { t, formatMoney, formatDay, getI18nLocale }
+export function formatDay(dayIndex:number, originDay?:number):string {
+  return formatCalendarDay(dayIndex,originDay??useGameStore.getState().company?.foundingDay??0)
+}
+export { t, formatMoney, getI18nLocale }

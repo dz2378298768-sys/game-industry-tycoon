@@ -1,9 +1,24 @@
+import {technicalPlanSchema} from '@content/platform-tech'
+import {engineSchema} from '@content/engine-business'
+import {officeSchema} from '@content/office'
+import {centers,capitalSchema} from '@content/capital'
+import {rivalrySchema} from '@content/rivalry'
+import {circuitSchema} from '@content/circuit'
+import {notebookSchema} from '@content/storyboard'
+import {followingSchema} from '@content/following'
+import {seasonSchema} from '@content/season'
+import {houseSchema} from '@content/house'
+import {imprintSchema} from '@content/imprint'
+import {legacySchema} from '@content/legacy'
+import {innovationSchema} from '@content/innovation'
+import {organizationSchema} from '@content/organization'
 import { z } from 'zod'
 import type { WorldState } from '@simulation/services/world-state'
 import { migrateSave } from './save-migrations'
 import { isTerminalProjectPhase } from '@simulation/systems/phase-rules'
 import { makeSalesRecordId } from '@domain/entities/sales-record'
 import type { SalesRecord } from '@domain/entities/sales-record'
+import { OPENING_SCENARIOS } from '@content/opening-scenarios'
 import { makeRefundBatchId, refundBatchIdempotencyKey } from '@domain/entities/refund-batch'
 
 /** 当前存档结构版本 */
@@ -62,8 +77,43 @@ const companySchema = z
     id: z.string().min(1),
     name: z.string().min(1),
     cityId: z.string().min(1),
+    startingMarketId: z.string().min(1).optional(),
+    openingScenario: z.enum(OPENING_SCENARIOS).optional(),
+    tutorialCompletedDay: z.number().int().nonnegative().optional(),
+    archivedDay: z.number().int().nonnegative().optional(),
+    office:officeSchema.optional(),
+    centers:centers.optional(),
+    capital:capitalSchema.optional(),
+    rivalry:rivalrySchema.optional(),
+    circuit:circuitSchema.array().max(40).optional(),
+    notebook:notebookSchema.optional(),
+    following:followingSchema.optional(),
+    season:seasonSchema.optional(),
+    house:houseSchema.optional(),
+    imprints:imprintSchema.optional(),
+    legacy:legacySchema.optional(),
+    innovations:z.array(innovationSchema).optional(),
+    organization:organizationSchema.optional(),
+    studioEstablished: z.boolean().optional(),
+    loan: z.object({
+      id: z.string().min(1),
+      principalCents: z.number().int().positive(),
+      feeCents: z.number().int().nonnegative(),
+      installments: z.array(z.object({
+        dueDay: z.number().int().nonnegative(),
+        amountCents: z.number().int().positive(),
+        paidDay: z.number().int().nonnegative().optional(),
+      })).min(1),
+    }).optional(),
     foundingDay: z.number().int().nonnegative(),
     brand: z.number(),
+    engineLab:engineSchema.optional(),
+    industryVersion:z.literal('R03').optional(),
+    stackVersion:z.literal(2).optional(),
+    technicalKnowledge:z.array(z.string()).optional(),
+    industryRef:z.string().optional(),
+    technologies:z.array(z.string()).optional(),
+    research:z.object({id:z.string(),started:z.number().int(),finish:z.number().int()}).optional(),
     technologyCapacity: z.number(),
     managementCapacity: z.number(),
     cashBalanceCents: z.number().int(),
@@ -108,9 +158,15 @@ const employeeSchema = z
 
 const projectSchema = z
   .object({
+    technicalPlan:technicalPlanSchema.optional(),
+    organizationUnitId:z.string().optional(),
     id: z.string().min(1),
     companyId: z.string().min(1),
     name: z.string().min(1),
+    productName: z.string().min(1).optional(),
+    founderLed: z.boolean().optional(),
+    designOptionIds: z.array(z.string()).optional(),
+    predecessorProductId: z.string().min(1).optional(),
     genreId: z.string().min(1),
     phase: z.enum([
       'CONCEPT',
@@ -161,6 +217,8 @@ const projectSchema = z
 
 // ===== M2-A：销售领域实体（DESIGN-M2-001-A §10.8.1/§10.8.2）=====
 
+import {channelSchema} from '@content/platform-ecosystem'
+import {allocationSchema} from '@content/settlement'
 const salesRecordSchema = z
   .object({
     id: z.string().min(1),
@@ -168,6 +226,8 @@ const salesRecordSchema = z
     dayIndex: z.number().int().nonnegative(),
     marketId: z.string().min(1),
     platformId: z.string().min(1),
+    allocations:z.array(allocationSchema).optional(),
+    channel:channelSchema.optional(),
     grossUnits: z.number().int().positive(),
     unitPriceAtSaleCents: z.number().int().nonnegative(),
     grossRevenueCents: z.number().int().nonnegative(),
@@ -219,12 +279,20 @@ const refundBatchSchema = z
     }
   })
 
+import {dealSchema} from '@content/industry-network'
 const productSchema = z
   .object({
+    technicalPlan:technicalPlanSchema.optional(),
+    publisher:dealSchema.optional(),storefront:dealSchema.optional(),partnerRate:z.number().optional(),
+    industryRef:z.string().optional(),
     id: z.string().min(1),
     sourceProjectId: z.string().min(1),
+    launchMarketId: z.string().min(1).optional(),
+    designOptionIds: z.array(z.string()).optional(),
+    predecessorProductId: z.string().min(1).optional(),
     companyId: z.string().min(1),
     name: z.string().min(1),
+    firstSellingDay: z.number().int().nonnegative().optional(),
     launchDay: z.number().int().nonnegative(),
     launchPriceCents: z.number().int().nullable(),
     /** M2-D：三字段可选，旧档缺失即 undefined，由 effectivePriceCents 兜底（不升 schemaVersion） */
@@ -747,6 +815,8 @@ export function parseSave(raw: unknown): ParseSaveResult {
     const sum = state.transactions
       .filter((t) => t.companyId === company.id)
       .reduce((acc, t) => acc + t.amountCents, 0)
+    // Liquidation closes the operating balance; the ledger preserves the pre-liquidation amount.
+    if (company.status === 'dissolved' && company.cashBalanceCents === 0) continue
     if (sum !== company.cashBalanceCents) {
       return {
         ok: false,

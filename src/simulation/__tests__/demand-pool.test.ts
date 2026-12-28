@@ -109,6 +109,21 @@ describe('DemandPool Stage 0 (C1-T3)', () => {
     expect(row.allocatedUnits).toBe(Math.floor(row.poolUnits))
   })
 
+  it('单款产品也有价格取舍：提价降低成交量', () => {
+    const sales = (effectivePriceCents: number) => buildDailyDemand({
+      dayIndex: 1, scopes: [scope()], products: [product({ effectivePriceCents })],
+    }).totalAllocatedUnits
+    expect(sales(1500)).toBeGreaterThan(sales(2000))
+    expect(sales(2500)).toBeLessThan(sales(2000))
+  })
+
+  it('没有竞品时，作品质量也能影响购买量', () => {
+    const sales = (quality01: number) => buildDailyDemand({
+      dayIndex: 1, scopes: [scope()], products: [product({ quality01 })],
+    }).totalAllocatedUnits
+    expect(sales(0.9)).toBeGreaterThan(sales(0.7))
+  })
+
   it('D07 多平台：每个平台单独进池，不重复取完整 audience', () => {
     const result = buildDailyDemand({
       dayIndex: 1,
@@ -189,4 +204,14 @@ describe('DemandPool Stage 0 (C1-T3)', () => {
     expect(japan.rows).toHaveLength(0)
     expect(result.scopes.find((s) => s.marketId === 'north_america')!.rows).toHaveLength(1)
   })
+})
+
+it('独占市场仍受知名度、溢价和上市时间影响', () => {
+  const sold = (dayIndex:number, awareness:number, price=2000) => buildDailyDemand({
+    dayIndex, scopes:[scope({installBaseUnits:100000})],
+    products:[product({modelReach:true, effectivePriceCents:price, awarenessByScope:{[scopeKeyOf(scope())]:awareness}})],
+  }).scopes[0]!.allocatedUnitsTotal
+  expect(sold(0,.3)).toBeGreaterThan(sold(0,.1))
+  expect(sold(0,.3)).toBeGreaterThan(sold(60,.3))
+  expect(sold(0,.3,4000)).toBeLessThan(sold(0,.3)/2)
 })

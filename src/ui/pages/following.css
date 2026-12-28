@@ -1,0 +1,29 @@
+.folio307{width:min(1080px,95vw);height:min(710px,92vh);padding:0;border:2px solid #192f43;color:#19334c;background:#f9efd8;box-shadow:0 16px 70px #09152c66;margin:auto;font:15px/1.55 "Microsoft YaHei",sans-serif}
+.folio307[open]{display:flex;flex-direction:column}
+.folio307::backdrop{background:#081c30ae}
+.folio307 header,.folio307 .mf-row,.mf-list{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.folio307 header{background:#122f47;color:#fff3cf;padding:12px 22px;border-bottom:4px solid #e9a448}
+.folio307 header h2{margin:0;color:inherit;font-size:23px}
+.folio307 nav{display:flex;gap:5px}
+.folio307 button,.folio307 select{border:1px solid #987d59;background:#fff6dd;color:#15344b;padding:6px 12px;font-weight:bold;font-size:14px;cursor:pointer;max-width:100%}
+.folio307 button:is(:hover,[aria-pressed=true]),.folio307 .mf-primary{background:#aa311e;color:white}
+.folio307 main{display:grid;grid-template-columns:1.6fr 1fr;min-height:0;flex:1;overflow:hidden;padding:0}
+.folio307 main>:is(section,aside){padding:15px 23px 22px;overflow:auto;overflow-wrap:anywhere}
+.folio307 aside{background:#eaddbd;border-left:1px solid #c5af88}
+.folio307 h3{color:#92361e;margin:12px 0 6px;font-size:17px;border-bottom:1px solid #bca784;padding-bottom:6px}
+.folio307 p{margin:7px 0;font-size:14px}
+.folio307 strong{font-size:16px}
+.folio307 article{background:#fff9e9;padding:10px 14px;margin:9px 0;border-left:4px solid #317b73}
+.folio307 small{font-size:13px;opacity:.88}
+.folio307 select{max-width:70%}
+.folio307 summary{cursor:pointer;color:#0b6565;margin:10px 0;font-weight:bold}
+.mf-bar{display:flex;height:10px;margin:10px 0}
+.mf-list{flex-wrap:wrap;font-size:13px;margin-bottom:8px}
+.mf-list i{display:inline-block;border-radius:50%;width:9px;height:9px;margin-right:3px}
+.mf-bar i,.mf-list i{background:#d5d2c8}
+.mf-bar i:nth-child(2),.mf-list span:nth-child(2) i{background:#6c9dae}
+.mf-bar i:nth-child(3),.mf-list span:nth-child(3) i{background:#d9992f}
+.mf-bar i:nth-child(4),.mf-list span:nth-child(4) i{background:#188475}
+.mf-bar i:nth-child(5),.mf-list span:nth-child(5) i{background:#847497}
+.mf-bar i:nth-child(6),.mf-list span:nth-child(6) i{background:#bf4935}
+@media(max-width:850px){.folio307 header{flex-wrap:wrap}.folio307 main{grid-template-columns:1fr;overflow:auto;display:block}.folio307 main>:is(section,aside){overflow:visible}}

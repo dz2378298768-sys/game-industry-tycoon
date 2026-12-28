@@ -2,12 +2,15 @@ import React from 'react'
 import { useGameStore, t, formatMoney, formatDay, getI18nLocale } from '@ui/state/game-store'
 import { budgetUsageRatio, recomputeRemaining } from '@domain/value-objects'
 import type { ProjectCostAllocation } from '@domain/entities/project-cost-allocation'
-import { completionRatio, allProductionDisciplinesCompleteAtLeast, isQaComplete, estimateDaysToFinish } from '@simulation/systems/project-progress'
+import { completionRatio, allProductionDisciplinesCompleteAtLeast, isQaComplete, estimateDaysToFinish, founderWorkPerDay } from '@simulation/systems/project-progress'
+import { referencePriceCents } from '@content/c1-content'
+import { P1_UI_TUNING } from '@content/p1-ui-tuning'
 import { baseEffectiveWorkPerDay } from '@simulation/systems/work-systems'
 import { defectLevelOf, computeInitialDefectLevel } from '@simulation/systems/qa-quality'
 import { TUNING } from '@content/tuning'
 import { content } from '@infrastructure/loading/content-loader'
 import { CancelReasonDialog } from '@ui/components/cancel-reason-dialog'
+import { CancelProjectConfirmation } from '@ui/components/cancel-project-confirmation'
 import { ProjectStatusBadge } from '@ui/components/project-status-badge'
 import { DescopeDialog } from '@ui/components/descope-dialog'
 import { DelayLaunchDialog } from '@ui/components/delay-launch-dialog'
@@ -15,21 +18,32 @@ import { selectProjectActionState, selectRiskBadges } from '@ui/components/proje
 import { CANCEL_BANNER_KEY, projectCancelledDay, resolveCancelReason, resolveProjectStatus } from '@ui/components/project-status'
 import { ChangeReworkPanel } from '@ui/components/change-rework-panel'
 import { QaOptimizationPanel } from '@ui/components/qa-optimization-panel'
+import { DevelopmentDesk } from './development-desk'
 
 interface Props { projectId: string; onNavigate: (route: string, param?: string) => void }
 
 export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
+  const { company, projects } = useGameStore()
+  const useDesk = company?.openingScenario !== undefined && projects.some(project => project.id === projectId && project.founderLed)
+  const [detailed, setDetailed] = React.useState(false)
+  if (useDesk && !detailed) return <DevelopmentDesk projectId={projectId} onNavigate={onNavigate} onSettings={() => setDetailed(true)} />
+  return <DetailedProject projectId={projectId} onNavigate={onNavigate} onReturnToDesk={useDesk ? () => setDetailed(false) : undefined} />
+}
+
+const DetailedProject: React.FC<Props & { onReturnToDesk?: (() => void) | undefined }> = ({ projectId, onNavigate, onReturnToDesk }) => {
   const store = useGameStore()
   const project = store.projects.find(p => p.id === projectId)
-  const { employees, toggleProjectPause, cancelProject, advanceProjectPhase, launchProject } = store
+  const { employees, toggleProjectPause, advanceProjectPhase, launchProject } = store
 
   const [selectedEmployeeId, setSelectedEmployeeId] = React.useState<string>('')
+  const [founderPriceTier, setFounderPriceTier] = React.useState('medium')
   const [allocation, setAllocation] = React.useState<number>(100)
   const [topUpOpen, setTopUpOpen] = React.useState(false)
   const [topUpAmount, setTopUpAmount] = React.useState('')
   const [topUpReason, setTopUpReason] = React.useState('')
   const [drilldownOpen, setDrilldownOpen] = React.useState(false)
   const [cancelReasonOpen, setCancelReasonOpen] = React.useState(false)
+  const [confirmCancellation, setConfirmCancellation] = React.useState(false)
   const [descopeOpen, setDescopeOpen] = React.useState(false)
   const [delayOpen, setDelayOpen] = React.useState(false)
   const [descopeError, setDescopeError] = React.useState<string | null>(null)
@@ -60,7 +74,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
   const isExhausted = Boolean(project.budgetExhausted) && project.isPaused
   const isManualPause = project.isPaused && !isExhausted && project.pauseReason === 'manual'
   const pausedDays = project.pausedDays ?? 0
-  const nearTimeout = project.isPaused && pausedDays >= 50
+  const nearTimeout = !onReturnToDesk && project.isPaused && pausedDays >= 50
   // 取消态：超时自动取消（⛔ 红）与其它原因（✕ 灰）分色呈现；标题按 cancellationReason 分流（N-7）
   const cancelledStatusKind = project.phase === 'CANCELLED' ? resolveProjectStatus(project) : null
   const cancelledByTimeout = cancelledStatusKind === 'cancelled_timeout'
@@ -110,7 +124,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
     badge.value === undefined ? t(badge.key) : t(badge.key).replace(badge.placeholder!, String(badge.value))
 
   // 预估每日产出（按学科拆分，供预计完成时间使用）
-  const dailyByDiscipline = { design: 0, programming: 0, art: 0, qa: 0 }
+  const dailyByDiscipline = project.founderLed ? founderWorkPerDay(project) : { design: 0, programming: 0, art: 0, qa: 0 }
   for (const a of project.teamAssignments) {
     const emp = employees.find(e => e.id === a.employeeId)
     if (!emp || emp.status !== 'hired') continue
@@ -162,11 +176,11 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
 
   let blockHint: string | null = null
   if (!isTerminal) {
-    if (project.teamAssignments.length === 0) {
+    if (!project.founderLed && project.teamAssignments.length === 0) {
       if (project.phase === 'PRODUCTION' || project.phase === 'QA') {
         blockHint = '项目还没有团队，进度不会增长。请在下方「团队分配」中添加员工。'
       }
-    } else if (project.phase === 'PRODUCTION' && missingProduction.length > 0) {
+    } else if (!project.founderLed && project.phase === 'PRODUCTION' && missingProduction.length > 0) {
       const names = missingProduction
         .map(d => (d === 'design' ? '设计' : d === 'programming' ? '程序' : '美术'))
         .join('、')
@@ -174,7 +188,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
     } else if (project.phase === 'PRODUCTION' && !allProductionDisciplinesCompleteAtLeast(project, productionThreshold)) {
       blockHint = `制作阶段需要设计 / 程序 / 美术都达到 ${productionThresholdPct}% 才能进入测试。请继续推进日期（顶部 +30d 或启动时间流速）。`
     } else if (project.phase === 'QA' && !isQaComplete(project)) {
-      blockHint = `测试（QA）必须完成 100% 才能进入上市准备（当前 ${Math.round(completionRatio(project, 'qa') * 100)}%）。请分配 QA 员工并继续推进日期。`
+      blockHint = project.founderLed ? t('project.founderTesting') : `测试（QA）必须完成 100% 才能进入上市准备（当前 ${Math.round(completionRatio(project, 'qa') * 100)}%）。请分配 QA 员工并继续推进日期。`
     } else if (project.phase === 'READY_TO_LAUNCH' && store.dayIndex < project.plannedLaunchDay) {
       blockHint = `已进入上市准备，但还没到计划上市日（Day ${project.plannedLaunchDay}，当前 Day ${store.dayIndex}）。`
     }
@@ -187,6 +201,10 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
 
   // ===== P-06 研发推进增量：WP 列表 / Cap_d 瓶颈 / Cost_est ratio verdict（内核同源） =====
   const execution = store.getExecutionSummary?.(project.id) ?? null
+  const deliveryState = store.getDeliveryStatus?.(project.id).state ?? null
+  const reference = referencePriceCents(project.genreId, project.targetPlatformIds[0] ?? '', project.audienceSegmentIds[0] ?? '')
+  const founderPrices = P1_UI_TUNING.delivery.pricingTiers
+  const selectedPrice = Math.round(reference * (founderPrices.find(tier => tier.id === founderPriceTier)?.factor ?? 1))
   const DISCIPLINE_LABEL: Record<string, string> = {
     design: t('project.discipline.design'),
     code: t('project.discipline.programming'),
@@ -215,7 +233,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
       <div className="panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
           <div>
-            <button className="btn btn-secondary btn-small mb-16" onClick={() => onNavigate('projects')}>← {t('common.back')}</button>
+            <button className="btn btn-secondary btn-small mb-16" onClick={onReturnToDesk ?? (() => onNavigate('projects'))}>← {t(onReturnToDesk ? 'development.return' : 'common.back')}</button>
             <h2 style={{ marginBottom: 4 }}>{project.name}</h2>
             <p className="muted" style={{ fontSize: 12 }}>
               {genre?.displayNameZh ?? project.genreId} · {t(`phase.${project.phase}`)}
@@ -242,20 +260,36 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
                 {project.isPaused ? t('project.actions.resume') : t('project.actions.pause')}
               </button>
               {/* P-09：交付入口（仅已登记 ExecutionProject 的项目可达；内核 READY_TO_DELIVER 状态机未与 UI 生命周期接线，OPEN-P09-DELIVERY-WIRING） */}
-              {typeof store.getDeliveryStatus === 'function' && store.getDeliveryStatus(project.id).state !== null && (
+              {deliveryState !== null && (!project.founderLed || deliveryState === 'READY_TO_DELIVER') && (
                 <button className="btn btn-secondary" onClick={() => onNavigate('deliver', project.id)} data-testid="project-open-deliver">
                   {t('project.actions.deliver')}
                 </button>
               )}
               {project.phase === 'READY_TO_LAUNCH' ? (
-                // 正式上市：不带 aria-disabled（V3），破产后仍可上市，仅按 QA/计划日守卫
-                <button
-                  className="btn"
-                  onClick={() => launchProject(project.id)}
-                  disabled={!actions.launch.enabled}
-                  title={reasonTitle(actions.launch.reasonKeys)}
-                >{t('project.actions.launch')}</button>
-              ) : (
+                <>
+                  {project.founderLed && (
+                    <label>
+                      {t('project.founderPrice')}{' '}
+                      <select value={founderPriceTier} onChange={event => setFounderPriceTier(event.target.value)}>
+                        {founderPrices.map(tier => (
+                          <option key={tier.id} value={tier.id}>
+                            {t(tier.labelKey)} · {fmtMoneyPlain(Math.round(reference * tier.factor), true)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <button
+                    className="btn"
+                    onClick={() => {
+                      const result = launchProject(project.id, project.founderLed ? selectedPrice : undefined)
+                      if (project.founderLed && result.success) onNavigate('products')
+                    }}
+                    disabled={!actions.launch.enabled}
+                    title={reasonTitle(actions.launch.reasonKeys)}
+                  >{t('project.actions.launch')}</button>
+                </>
+              ) : !onReturnToDesk && (
                 <button
                   className="btn"
                   onClick={() => advanceProjectPhase(project.id)}
@@ -263,7 +297,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
                   title={reasonTitle(actions.advance.reasonKeys)}
                 >{t('project.actions.advancePhase')}</button>
               )}
-              {actions.descope.visible && (
+              {!project.developmentPlan && actions.descope.visible && (
                 <button
                   className="btn btn-secondary"
                   disabled={!actions.descope.enabled}
@@ -272,7 +306,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
                   onClick={() => { setDescopeError(null); setDescopeOpen(true) }}
                 >{t('project.actions.descope')}</button>
               )}
-              {actions.delay.visible && (
+              {!project.developmentPlan && actions.delay.visible && (
                 <button
                   className="btn btn-secondary"
                   disabled={!actions.delay.enabled}
@@ -281,7 +315,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
                   onClick={() => { setDelayError(null); setDelayOpen(true) }}
                 >{t('project.actions.delayLaunch')}</button>
               )}
-              <button className="btn btn-danger" onClick={() => cancelProject(project.id)}>{t('project.actions.cancel')}</button>
+              <button className="btn btn-danger" onClick={() => setConfirmCancellation(true)}>{t('project.abort.action')}</button>
             </div>
           )}
         </div>
@@ -293,7 +327,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
           <p style={{ color: '#c46f13', fontSize: 13, margin: 0 }}>
             ⚠ [{t('project.status.exhausted')}] {t('project.banner.exhausted')}
           </p>
-          {pausedDays > 0 && (
+          {!onReturnToDesk && pausedDays > 0 && (
             <p className="muted" style={{ fontSize: 12, margin: '6px 0 0' }}>
               {t('project.banner.pausedDays').replace('{n}', String(pausedDays))}
             </p>
@@ -401,7 +435,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
         </div>
       </div>
 
-      <div className="panel">
+      {!project.developmentPlan && <div className="panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
           <h2 style={{ margin: 0 }}>{t('project.budget.title')}</h2>
           {!isTerminal && (
@@ -535,7 +569,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
             </p>
           </div>
         )}
-      </div>
+      </div>}
 
       <div className="panel">
         <h2>{t('project.schedule.delayRisk')}</h2>
@@ -791,6 +825,7 @@ export const ProjectDetail: React.FC<Props> = ({ projectId, onNavigate }) => {
       <QaOptimizationPanel project={project} execution={execution} />
 
       {/* 追加预算弹窗（金额 + 原因），确认后走 TopUpBudgetCmd，不直接改 budget 字段 */}
+      {confirmCancellation && <CancelProjectConfirmation project={project} onClose={() => setConfirmCancellation(false)} />}
       {topUpOpen && (
         <div className="panel" style={{ borderColor: 'var(--gold)' }}>
           <h2 style={{ fontSize: 16, margin: '0 0 8px' }}>{t('project.budget.topUp.title')}</h2>

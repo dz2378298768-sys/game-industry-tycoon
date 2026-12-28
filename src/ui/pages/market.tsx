@@ -1,11 +1,13 @@
+import { MarketIssue } from './market-issue'
 import React from 'react'
-import { useGameStore, t, formatMoney } from '@ui/state/game-store'
+import { useGameStore, t, formatMoney, getI18nLocale } from '@ui/state/game-store'
 import { content } from '@infrastructure/loading/content-loader'
 import { SEED_SEGMENT_TAGS } from '@content/d04-vocabulary'
 import { AI_COMPANIES } from '@content/ai-companies'
 import { P1_UI_TUNING } from '@content/p1-ui-tuning'
 import type { MarketResearchResult } from '@application/mediators/game-world'
 import affinityRows from '@content/genre-segment-affinity.json'
+import marketRegions from '@content/market_regions.json'
 
 interface Props { onNavigate: (route: string, param?: string) => void }
 
@@ -40,9 +42,12 @@ function bandOf(max: number): Band {
  *  破产 → 调研按钮 aria-disabled + finance.bankrupt.blocked.*（G-9）。
  */
 export const Market: React.FC<Props> = ({ onNavigate }) => {
-  const { company, conductMarketResearch } = useGameStore()
+  const { company, game, conductMarketResearch } = useGameStore()
   const [result, setResult] = React.useState<MarketResearchResult | null>(null)
   const isBankrupt = company?.status === 'bankrupt'
+  const homeMarket = marketRegions.find(region => region.id === company?.startingMarketId)
+  const rivalProducts = (game?.world.products ?? []).filter(product => product.companyId !== company?.id &&
+    product.status === 'active' && (!product.launchMarketId || product.launchMarketId === homeMarket?.id))
   const researchCost = P1_UI_TUNING.market.researchCostCents
 
   const handleResearch = () => {
@@ -58,9 +63,11 @@ export const Market: React.FC<Props> = ({ onNavigate }) => {
     return picked
   }, [result])
 
+  if (company?.openingScenario && getI18nLocale()==='zh-CN') return <MarketIssue go={onNavigate}/>
   return (
     <div>
       <h2>{t('market.title')}</h2>
+      {homeMarket && <p>{t('market.currentRegion').replace('{market}', getI18nLocale() === 'zh-CN' ? homeMarket.displayNameZh : homeMarket.displayName)}</p>}
       <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>{t('market.intro')}</p>
 
       {/* ① 类别与需求趋势档 */}
@@ -158,6 +165,16 @@ export const Market: React.FC<Props> = ({ onNavigate }) => {
 
       <div className="panel" data-testid="market-competitors">
         <h3 style={{ marginTop: 0 }}>{t('market.section.competitors')}</h3>
+        {rivalProducts.length > 0 && (
+          <ul className="rival-releases">
+            {rivalProducts.map(product => (
+              <li key={product.id}>
+                <strong>{product.name}</strong> · {content.genres.find(genre => genre.id === product.genreId)?.displayNameZh ?? product.genreId}
+                {' · '}${((product.pricePerUnitCents ?? product.launchPriceCents ?? 0) / 100).toFixed(2)}
+              </li>
+            ))}
+          </ul>
+        )}
         {AI_COMPANIES.length === 0
           ? <p className="muted">{t('market.competitor.empty')}</p>
           : (

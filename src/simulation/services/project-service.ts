@@ -1,11 +1,14 @@
+import {researchQuality,researchScale} from '@content/company-research'
+import {stackQuality,stackWork} from '@content/platform-tech'
 import type { ProjectPhase, ConceptSubPhase, Discipline, CancellationReason, CompanyStatus } from '@domain/enums'
-import type { Project } from '@domain/entities/project'
+import type { DevelopmentPlan, Project } from '@domain/entities/project'
 import type { Product } from '@domain/entities/product'
 import type { RangeItem, TeamAssignment } from '@domain/value-objects'
 import type { CommandResult } from '@domain/types'
 import { ok, fail, uuid } from '@domain/types'
 import { EntityNotFoundError } from '@domain/errors'
 import { TUNING } from '@content/tuning'
+import { defaultDesignQuality, resolveReleaseDesign } from '@content/release-design'
 import {
   allProductionDisciplinesCompleteAtLeast,
   completionRatio,
@@ -20,6 +23,16 @@ import {
 
 export interface CreateProjectCmd {
   name: string
+  productName?: string
+  founderLed?: boolean
+  startImmediately?: boolean
+  developmentPlan?: DevelopmentPlan
+  inspirationId?:string
+  techId?: string
+  technicalPlan?: import('@content/platform-tech').TechnicalPlan
+  themeId?: string
+  designOptionIds?: string[]
+  predecessorProductId?: string
   companyId: string
   genreId: string
   audienceSegmentIds: string[]
@@ -126,21 +139,45 @@ export class ProjectService {
       return fail('PRJ_INVALID_BUDGET', 'budgetTotalCapCents must be positive')
     }
 
+    const design = cmd.designOptionIds === undefined ? undefined : resolveReleaseDesign(cmd.genreId, cmd.designOptionIds)
+    if (design === null) return fail('PRJ_INVALID_DESIGN', 'Invalid design options')
+    const base = defaultDesignQuality(design)
+    const bonus=researchQuality(cmd.genreId,cmd.techId)
+    base.gameplay+=bonus.gameplay
+    base.innovation+=bonus.innovation
+    const improvement=stackQuality(cmd.genreId,cmd.technicalPlan)
+    for(const key of Object.keys(improvement) as (keyof typeof improvement)[])base[key]=Math.min(100,base[key]+improvement[key])
     const qualityTargets = {
-      gameplay: cmd.qualityTargets?.gameplay ?? 60,
-      technical: cmd.qualityTargets?.technical ?? 60,
-      content: cmd.qualityTargets?.content ?? 60,
-      art: cmd.qualityTargets?.art ?? 60,
-      innovation: cmd.qualityTargets?.innovation ?? 60,
+      gameplay: cmd.qualityTargets?.gameplay ?? base.gameplay,
+      technical: cmd.qualityTargets?.technical ?? base.technical,
+      content: cmd.qualityTargets?.content ?? base.content,
+      art: cmd.qualityTargets?.art ?? base.art,
+      innovation: cmd.qualityTargets?.innovation ?? base.innovation,
     }
 
     const workTotal = defaultWorkTotalByDiscipline(cmd.budgetTotalCapCents)
+    if (cmd.developmentPlan) {
+      Object.assign(workTotal, cmd.developmentPlan.productionWork)
+    } else if (design || cmd.techId || cmd.technicalPlan) {
+      for (const discipline of ['design', 'programming', 'art'] as const) {
+        workTotal[discipline] = Math.ceil(workTotal[discipline] * (design?.workloadMultiplier??1)*researchScale(cmd.genreId,cmd.techId)*stackWork(cmd.genreId,cmd.technicalPlan))
+      }
+    }
     const workRemaining = { ...workTotal }
 
     const p: Project = {
       id: uuid(),
       companyId: cmd.companyId,
       name: cmd.name,
+      ...(cmd.productName?.trim() ? { productName: cmd.productName.trim() } : {}),
+      ...(cmd.founderLed ? { founderLed: true } : {}),
+      ...(cmd.developmentPlan ? { developmentPlan: cmd.developmentPlan } : {}),
+      ...(cmd.inspirationId?{inspirationId:cmd.inspirationId}:{}),
+      ...(cmd.techId ? {techId:cmd.techId} : {}),
+      ...(cmd.technicalPlan?{technicalPlan:cmd.technicalPlan}:{}),
+      ...(cmd.themeId ? {themeId:cmd.themeId} : {}),
+      ...(cmd.designOptionIds ? { designOptionIds: [...cmd.designOptionIds] } : {}),
+      ...(cmd.predecessorProductId ? { predecessorProductId: cmd.predecessorProductId } : {}),
       genreId: cmd.genreId,
       audienceSegmentIds: [...cmd.audienceSegmentIds],
       targetPlatformIds: [...cmd.targetPlatformIds],
@@ -173,11 +210,28 @@ export class ProjectService {
       createdAt: cmd.plannedStartDay,
       updatedAt: cmd.plannedStartDay,
     }
-    this.projects.push(p)
-    return ok(p)
+    const started = cmd.startImmediately ? this.beginProduction(p, cmd.plannedStartDay) : p
+    if (!started) return fail('PRJ_INVALID_TRANSITION', 'Cannot start development')
+    this.projects.push(started)
+    return ok(started)
   }
 
   // ============ 状态机 ============
+
+  private beginProduction(project: Project, dayIndex: number): Project | null {
+    const prepared = project.phase === 'CONCEPT' ? transitionProject(project, 'PRE_PRODUCTION', dayIndex) : project
+    if (!prepared) return null
+    const producing = transitionProject(prepared, 'PRODUCTION', dayIndex)
+    return producing ? { ...producing, actualStartDay: producing.actualStartDay ?? dayIndex } : null
+  }
+
+  startDevelopment(projectId: string, dayIndex: number): CommandResult<Project> {
+    const project = this.assertProject(projectId)
+    if (project.isPaused) return fail('PRJ_PAUSED', 'Paused project cannot start')
+    if (project.phase === 'PRODUCTION') return { success: true, result: project, idempotent: true }
+    const started = this.beginProduction(project, dayIndex)
+    return started ? ok(this.updateInPlace(started)) : fail('PRJ_WRONG_PHASE', 'Project cannot start development in this phase')
+  }
 
   private applyTransition(project: Project, to: ProjectPhase, dayIndex: number): CommandResult<Project> {
     const next = transitionProject(project, to, dayIndex)
@@ -357,11 +411,18 @@ export class ProjectService {
   launch(
     projectId: string,
     dayIndex: number,
+    launchPriceCents?: number,
+    launchPlatformId?: string,
   ): CommandResult<{ projectId: string; productId: string; product: Product }> {
-    const p = this.assertProject(projectId)
+    const original = this.assertProject(projectId)
+    // Apply a new platform only as part of a successful launch.
+    const p = launchPlatformId === undefined ? original : { ...original, targetPlatformIds: [launchPlatformId] }
     if (p.phase !== 'READY_TO_LAUNCH') return fail('PRJ_NOT_READY', 'Must be READY_TO_LAUNCH')
     if (p.isPaused) return fail('PRJ_PAUSED', 'Paused project cannot launch')
     if (!isQaComplete(p)) return fail('PRJ_QA_INCOMPLETE', 'QA must be 100% complete')
+    if (launchPriceCents !== undefined && (!Number.isSafeInteger(launchPriceCents) || launchPriceCents <= 0)) {
+      return fail('PRICE_INVALID_AMOUNT', 'Launch price must be a positive integer')
+    }
     if (dayIndex < p.plannedLaunchDay) {
       return fail('PRJ_LAUNCH_TOO_EARLY', `Cannot launch before plannedLaunchDay ${p.plannedLaunchDay}`)
     }
@@ -387,7 +448,14 @@ export class ProjectService {
 
     const defectLevel = computeDefectLevel(advanced)
     const finalQualityScore = computeFinalQualityScore(defectLevel)
-    const finalQualityProfile = snapshotQualityProfile(advanced)
+    const finalQualityProfile = {...snapshotQualityProfile(advanced)}
+    const features=advanced.developmentPlan?.extensions??[]
+    const add=(k:keyof typeof finalQualityProfile,n:number)=>{finalQualityProfile[k]=Math.min(100,finalQualityProfile[k]+n)}
+    if(features.includes(0))add('content',8)
+    if(features.includes(1))add('gameplay',6)
+    if(features.includes(2))add('art',10)
+    if(advanced.developmentPlan?.direction==='open')add('innovation',12)
+    if(advanced.developmentPlan?.direction==='guided')add('gameplay',8)
     const launched: Project = {
       ...advanced,
       actualLaunchDay: dayIndex,
@@ -402,14 +470,20 @@ export class ProjectService {
     const product: Product = {
       id: uuid(),
       sourceProjectId: launched.id,
+      ...(launched.predecessorProductId ? { predecessorProductId: launched.predecessorProductId } : {}),
+      ...(launched.developmentPlan ? { audienceModel: 1 as const } : {}),
+      ...(launched.techId ? {techId:launched.techId} : {}),
+      ...(launched.technicalPlan?{technicalPlan:launched.technicalPlan,partnerRate:launched.technicalPlan.channelRate}:{}),
+      ...(launched.themeId ? {themeId:launched.themeId} : {}),
+      ...(launched.designOptionIds ? { designOptionIds: [...launched.designOptionIds] } : {}),
       companyId: launched.companyId,
-      name: launched.name,
+      name: launched.productName ?? launched.name,
       genreId: launched.genreId,
       audienceSegmentIds: [...launched.audienceSegmentIds],
       supportedPlatformIds: [...launched.targetPlatformIds],
       launchDay: dayIndex,
-      // M1 不做真实定价
-      launchPriceCents: null,
+      launchPriceCents: launchPriceCents ?? null,
+      ...(launchPriceCents === undefined ? {} : { pricePerUnitCents: launchPriceCents }),
       qualityProfile: finalQualityProfile,
       defectLevel,
       finalQualityScore,

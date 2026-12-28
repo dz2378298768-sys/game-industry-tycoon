@@ -32,6 +32,7 @@ import {
   advanceProjectWork,
   allowedDisciplinesForPhase,
   allProductionDisciplinesCompleteAtLeast,
+  founderWorkPerDay,
   isQaComplete,
 } from '@simulation/systems/project-progress'
 import {
@@ -46,7 +47,8 @@ import {
   transitionProject,
 } from '@simulation/systems/phase-rules'
 import { growQualityEstimate } from '@simulation/systems/qa-quality'
-import { cityRentMultiplier } from '@content/queries'
+import { craftWork, developmentCostAccrued } from '@simulation/systems/development-plan'
+import { monthlyRent } from '@content/rent'
 
 export interface DailySchedulerDeps {
   finance: FinanceService
@@ -67,7 +69,6 @@ export interface DailySchedulerDeps {
   personnelTick?: (state: WorldState, dayIndex: number) => WorldState
 }
 
-const ZERO_WORK: Record<Discipline, number> = { design: 0, programming: 0, art: 0, qa: 0 }
 
 /**
  * DailyScheduler —— 唯一每日调度实现。
@@ -117,6 +118,7 @@ export class DailyScheduler {
       state = this.deps.personnelTick(state, dayIndex)
     }
     state = this.applyMonthlySettlement(state, dayIndex)
+    state = this.applyLoanPayments(state, dayIndex)
     // 预算耗尽在当日所有工资分摊/合同付款/直接支出入账后统一判定一次（DESIGN-G05 §6.1）
     state = this.applyBudgetExhaustion(state, dayIndex)
     state = this.syncCompanyCash(state)
@@ -129,6 +131,31 @@ export class DailyScheduler {
     return state
   }
 
+  private applyLoanPayments(state: WorldState, dayIndex: number): WorldState {
+    let changed = false
+    const companies = state.companies.map(company => {
+      if (!company.loan || company.status === 'dissolved') return company
+      const loan = company.loan
+      let paid = false
+      const installments = loan.installments.map((installment, index) => {
+        if (installment.paidDay !== undefined || installment.dueDay > dayIndex ||
+            this.deps.finance.getCashBalance(company.id) < installment.amountCents) return installment
+        const transaction = this.deps.finance.postTransaction({
+          idempotencyKey: `loan-installment:${loan.id}:${index}`,
+          companyId: company.id, day: dayIndex, category: 'loan_repayment',
+          amountCents: -installment.amountCents, referenceId: loan.id, description: 'Loan installment',
+        })
+        if (!transaction.success) return installment
+        paid = true
+        return { ...installment, paidDay: dayIndex }
+      })
+      if (!paid) return company
+      changed = true
+      return { ...company, loan: { ...loan, installments }, version: company.version + 1, updatedAt: dayIndex }
+    })
+    return changed ? { ...state, companies } : state
+  }
+
   // ---------- 暂停计时与超时自动取消（D-01） ----------
 
   /**
@@ -139,6 +166,7 @@ export class DailyScheduler {
   private applyPauseTimeout(state: WorldState, dayIndex: number): WorldState {
     const events: DomainEvent[] = []
     let changed = false
+    const openingCompanyIds = new Set(state.companies.filter(company => company.isPlayer && company.openingScenario).map(company => company.id))
 
     const projects = state.projects.map((project) => {
       if (!project.isPaused || isTerminalProjectPhase(project.phase)) return project
@@ -146,7 +174,8 @@ export class DailyScheduler {
       const pausedDays = project.pausedDays + 1
       changed = true
 
-      if (pausedDays >= PAUSE_TIMEOUT_DAYS) {
+      const keepsProject = project.developmentPlan || (project.founderLed && openingCompanyIds.has(project.companyId))
+      if (!keepsProject && pausedDays >= PAUSE_TIMEOUT_DAYS) {
         events.push(createPauseTimeoutCancelledEvent(uuid(), project.id, dayIndex))
         const cancelled: Project = {
           ...project,
@@ -186,25 +215,67 @@ export class DailyScheduler {
 
   private applyProjectWork(state: WorldState, dayIndex: number): WorldState {
     const events: DomainEvent[] = []
+    const activeCompanies = new Set(state.companies.filter(company => company.status === 'active').map(company => company.id))
     const employeesById = new Map<string, Employee>()
     for (const e of state.employees) {
       if (e.status === 'hired') employeesById.set(e.id, e)
     }
 
+    // Paid integration support contributes engineering time to the customer's current game.
+    const supplier = state.companies.find(c => c.isPlayer && c.status === 'active' && c.studioEstablished)
+    const supportStaff = state.employees.filter(e => e.companyId === supplier?.id && e.status === 'hired').length
+    const supported = (supplier?.engineLab?.deals ?? [])
+      .filter(d => d.integration && d.start <= dayIndex && dayIndex < d.until)
+      .slice(0, supportStaff * 3)
+    const useCraft = state.companies.some(c=>c.isPlayer&&c.stackVersion===2)
+    const supportedProjects = new Set(supported.flatMap(d => {
+      const project = state.projects.find(p => p.companyId === d.buyer && (d.snapshot?p.technicalPlan?.engine.id===d.snapshot.id:p.techId === d.focus) &&
+        p.createdAt >= d.start && !p.isPaused && p.phase === 'PRODUCTION')
+      return project ? [project.id] : []
+    }))
     const projects = state.projects.map((project) => {
       // 暂停门控复用：手动暂停与预算耗尽暂停均在此停止研发产出（DESIGN-G05 §6.2，自下日起生效）
       if (project.isPaused) return project
       if (isTerminalProjectPhase(project.phase)) return project
+      if (project.developmentPlan && !activeCompanies.has(project.companyId)) return project
 
       const allowed = allowedDisciplinesForPhase(project.phase)
       if (allowed.length === 0) return project
 
       const daily = this.collectDailyWork(project, allowed, employeesById)
-      let next = advanceProjectWork(project, daily, allowed)
+      if (supportedProjects.has(project.id) && allowed.includes('programming')) daily.programming += 1
+      let base = project
+      if (project.founderLed && !project.developmentPlan) {
+        const fullExpense = TUNING.project.founderDailyExpenseCents
+        const available = Math.max(0, project.budgetTotalCapCents - project.budgetCommittedCents - project.budgetSpentCents)
+        const expense = Math.min(fullExpense, available)
+        if (expense === 0) return project
+        const payment = this.deps.finance.postTransaction({
+          idempotencyKey: `founder-work:${project.id}:${dayIndex}`,
+          companyId: project.companyId,
+          day: dayIndex,
+          category: 'project_expense',
+          amountCents: -expense,
+          referenceId: project.id,
+          description: 'Independent development expense',
+        }, { allowNegativeBalance: true })
+        if (!payment.success) throw new Error(payment.errorMessage ?? 'Independent development expense failed')
+        const budget = recomputeRemaining({
+          totalCapCents: project.budgetTotalCapCents,
+          committedCents: project.budgetCommittedCents,
+          spentCents: project.budgetSpentCents + expense,
+          remainingCapCents: available - expense,
+        })
+        base = { ...project, budgetSpentCents: budget.spentCents, remainingCapCents: budget.remainingCapCents }
+        for (const discipline of allowed) daily[discipline] *= expense / fullExpense
+      }
+      let next = advanceProjectWork(base, daily, allowed)
 
       if (next !== project) {
         if (project.phase === 'PRODUCTION') {
-          next = { ...next, qualityEstimate: growQualityEstimate(next, { design: daily.design, programming: daily.programming, art: daily.art }) }
+          next = { ...next, qualityEstimate: growQualityEstimate(next, project.developmentPlan?.size||useCraft
+            ? craftWork({productionWork:project.workTotalByDiscipline},project.workRemainingByDiscipline,daily)
+            : daily) }
         }
         next = { ...next, version: next.version + 1, updatedAt: dayIndex }
       }
@@ -237,6 +308,28 @@ export class DailyScheduler {
         }
       }
 
+      if (project.developmentPlan && next !== project) {
+        const plan = project.developmentPlan
+        const expense = developmentCostAccrued(next, plan) - developmentCostAccrued(project, plan)
+        if (expense > 0) {
+          const payment = this.deps.finance.postTransaction({
+            idempotencyKey: `founder-work:${project.id}:${dayIndex}`,
+            companyId: project.companyId,
+            day: dayIndex,
+            category: 'project_expense',
+            amountCents: -expense,
+            referenceId: project.id,
+            description: 'Development cost earned by work completed',
+          }, { allowNegativeBalance: true })
+          if (!payment.success) throw new Error(payment.errorMessage ?? 'Development expense failed')
+          const spent = next.budgetSpentCents + expense
+          next = {
+            ...next,
+            budgetSpentCents: spent,
+            remainingCapCents: next.budgetTotalCapCents - next.budgetCommittedCents - spent,
+          }
+        }
+      }
       return next
     })
 
@@ -253,7 +346,7 @@ export class DailyScheduler {
     allowed: Discipline[],
     employeesById: Map<string, Employee>,
   ): Record<Discipline, number> {
-    const daily: Record<Discipline, number> = { ...ZERO_WORK }
+    const daily = founderWorkPerDay(project)
     for (const assignment of project.teamAssignments) {
       const emp = employeesById.get(assignment.employeeId)
       if (!emp || emp.companyId !== project.companyId) continue
@@ -367,7 +460,7 @@ export class DailyScheduler {
         const assignments: Array<{ projectId: string; allocationRatio: number }> = []
         for (const p of state.projects) {
           if (p.companyId !== company.id) continue
-          if (isTerminalProjectPhase(p.phase)) continue
+          if (isTerminalProjectPhase(p.phase) || p.developmentPlan) continue
           for (const a of p.teamAssignments) {
             if (a.employeeId !== entry.employmentId) continue
             assignments.push({ projectId: p.id, allocationRatio: a.allocationRatio })
@@ -409,11 +502,7 @@ export class DailyScheduler {
         }
       }
 
-      const rentCents = Math.round(
-        TUNING.company.baseMonthlyRentCents *
-          cityRentMultiplier(company.cityId) *
-          (company.officeLevel || 1),
-      )
+      const rentCents = monthlyRent(company)
       this.deps.finance.postTransaction(
         {
           idempotencyKey: `rent:${company.id}:${periodKey}`,
@@ -456,7 +545,7 @@ export class DailyScheduler {
 
     const projects = state.projects.map((project) => {
       // 终态项目不再产生成本，排除判定；暂停项目仍参与（§6.1）
-      if (isTerminalProjectPhase(project.phase)) return project
+      if (isTerminalProjectPhase(project.phase) || project.developmentPlan) return project
 
       const remainingCapCents =
         project.budgetTotalCapCents - project.budgetCommittedCents - project.budgetSpentCents
@@ -632,7 +721,7 @@ export class DailyScheduler {
   }
 
   /** 恢复线 = max($6,000 = 600_000 cents, 6 × 缩减后固定月支出 + 保留项目月 burn)；P0-2 v2.2 §2.2 / ADJ-18 §3。 */
-  private computeRecoveryLine(c: Company, projects: readonly Project[]): number {
+  computeRecoveryLine(c: Company, projects: readonly Project[]): number {
     const fixed = Math.max(0, c.monthlyFixedExpenseCents ?? 0)
     const retainedBurn = projects
       .filter((p) => p.companyId === c.id && p.phase !== 'CANCELLED' && p.phase !== 'LAUNCHED')

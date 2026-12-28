@@ -1,0 +1,56 @@
+.eng-role{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.eng-role button,.eng-modules button,.eng-tabs button{cursor:pointer;background:var(--paper-light);color:var(--ink);border:1px solid var(--border);padding:10px;font:inherit;font-weight:bold}
+.eng-role small,.eng-modules small{display:block;font-weight:400;margin-top:5px;font-size:13px}
+.eng-role button[aria-pressed=true],.eng .eng-modules button[aria-pressed=true],.eng-tabs button[aria-pressed=true]{background:var(--ink);color:var(--paper-light);box-shadow:inset 0 -4px #d49b4b}
+.eng{max-width:1200px;margin:auto;overflow-wrap:anywhere;line-height:1.55}
+.eng-head{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--ink);color:var(--paper-light);padding:20px;border-bottom:4px solid #c49654}
+.eng-monitor{width:158px;flex-shrink:0;color:#f7d09a;background:#0b202d;border:1px solid #70838d;padding:6px;text-align:center;font-size:12px}
+.eng-monitor svg{display:block;width:100%;margin-bottom:4px;background:repeating-linear-gradient(0deg,transparent,transparent 3px,#254452 4px)}
+.eng-title{flex:1;min-width:165px}
+@media(max-width:610px){.eng-monitor{width:98px;font-size:10px}.eng-title{min-width:130px;font-size:13px}.eng-title h2{font-size:20px!important}}
+.eng-head h2{color:var(--paper-light);font-size:28px;margin:4px 0}
+.eng-metrics,.eng-goal,.eng-tabs{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.eng-metrics span{border-left:1px solid #c4a774;padding-left:12px;font-size:13px}
+.eng-metrics b{display:block;font-size:21px;color:#ffda98}
+.eng-tabs{margin:12px 0;gap:5px}.eng-tabs button{padding:6px 12px}
+.eng-goal,.eng-status{background:#ebd8b2;padding:12px}.eng-goal span{margin-left:auto;font-weight:bold;color:var(--red)}
+.eng .panel{margin-bottom:14px}.eng-grid,.eng-modules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr));gap:10px;margin:14px 0}
+.eng-modules{grid-template-columns:repeat(4,minmax(0,1fr))}
+.eng-grid article{border:1px solid var(--border);border-top:4px solid var(--ink);background:var(--paper-light);padding:14px;min-width:0}
+.eng-grid article.signed{border-top-color:#40755f}.eng article h3{margin:4px 0 8px}.eng p{margin:8px 0 12px}.eng input{background:#fff9e6;color:var(--ink);padding:9px;border:1px solid var(--border);max-width:100%;display:block;margin:6px 0 10px}
+.eng progress{width:100%;display:block;margin-bottom:10px;accent-color:var(--red)}
+@media(max-width:700px){.eng-modules{grid-template-columns:repeat(2,minmax(0,1fr))}.eng-role button,.eng .btn{padding:8px;font-size:14px;white-space:normal}.masthead-nav:has(button:nth-child(5)) button{font-size:13px;padding-inline:2px}.eng-head{padding:12px}.eng-metrics b{font-size:16px}.eng .panel{padding:12px}}
+.opening-roles { margin: 4px 0 22px; }
+.opening-roles h2 { margin: 0 0 10px; font-size: 18px; }
+.opening-roles .eng-role { margin: 0 0 8px; gap: 10px; }
+.opening-roles .eng-role button, .opening-future-role {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  min-width: 0;
+  white-space: normal;
+}
+.opening-roles .eng-role button { padding: 14px 16px 16px; min-height: 112px; }
+.opening-roles .eng-role strong { font-size: 19px; }
+.opening-role-status { font-size: 11px; font-weight: 600; letter-spacing: .05em; margin-bottom: 9px; }
+.opening-future-roles { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.opening-future-role:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  border: 1px solid #c9bfaf;
+  background: #eae5da;
+  color: #706c65;
+  font: inherit;
+  padding: 10px 12px;
+}
+.opening-future-role strong { font-size: 14px; }
+.opening-future-role small { font-size: 12px; line-height: 1.45; margin-top: 5px; }
+@media (max-width: 540px) {
+  .opening-future-roles { grid-template-columns: 1fr; gap: 5px; }
+  .opening-future-role:disabled { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; }
+  .opening-future-role .opening-role-status { grid-column: 2; grid-row: 1 / span 2; margin: 0; align-self: center; }
+  .opening-future-role strong, .opening-future-role small { grid-column: 1; margin: 0; }
+  .opening-roles .eng-role button { padding: 10px; min-height: 105px; }
+  .opening-roles .eng-role strong { font-size: 16px; }
+}

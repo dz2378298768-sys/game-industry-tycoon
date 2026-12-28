@@ -45,9 +45,6 @@ vi.mock('@simulation/systems/qa-quality', () => ({
   defectLevelOf: () => 10,
   computeInitialDefectLevel: () => 30,
 }))
-vi.mock('@content/tuning', () => ({
-  TUNING: { project: { productionCompletionThreshold: 0.9 } },
-}))
 vi.mock('@infrastructure/loading/content-loader', () => ({ content: { genres: [] } }))
 
 import { ProjectDetail } from '@ui/pages/project-detail'

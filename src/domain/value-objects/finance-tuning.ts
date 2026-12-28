@@ -108,6 +108,8 @@ export const DEFAULT_CASH_FLOW_TYPE_MAP: CashFlowTypeMap = {
   advance: 'financing', // §3.9 P1 唯一融资流入
   severance: 'operating',
   asset_sale: 'investing',
+  loan_proceeds: 'financing',
+  loan_repayment: 'financing',
 }
 
 /** 全部默认候选值（TUNING，待校准；无终值）。 */
@@ -138,7 +140,7 @@ export const DEFAULT_FINANCE_TUNING: FinanceTuning = {
   cashFlowTypeByCategory: DEFAULT_CASH_FLOW_TYPE_MAP,
 
   idempotencyRetentionDays: 30,
-  replayMaxTransactions: 100_000,
+  replayMaxTransactions: 2_000_000,
 
   // ADJ-11：跑道公式语义变更（起点改 CashBalance + inclusionMode 三态 + 阈值重标定 4.0/2.0/60），版本随语义 bump
   formulaVersion: 'fin-formula-v0.3',

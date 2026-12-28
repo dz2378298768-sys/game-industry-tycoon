@@ -184,9 +184,9 @@ describe('销售管线公式层（T01–T13 / T33 / T39–T41）', () => {
     expect(computation.estimatedRefundUnits).toBe(63)
   })
 
-  it('T39 平台映射 14 条表驱动与三态解析', () => {
+  it('T39 平台映射表驱动与三态解析', () => {
     const entries = Object.entries(PLATFORM_CATEGORY_MAP)
-    expect(entries).toHaveLength(14)
+    expect(entries).toHaveLength(platforms.length)
     // 映射与 platforms.json 一一对应：无遗漏、无死键
     expect(new Set(entries.map(([platformId]) => platformId))).toEqual(
       new Set(platforms.map((platform) => platform.id)),
@@ -195,7 +195,7 @@ describe('销售管线公式层（T01–T13 / T33 / T39–T41）', () => {
     expect(PLATFORM_CATEGORY_MAP.home_console_g2).toBe('console')
     expect(PLATFORM_CATEGORY_MAP.digital_download).toBe('digital')
 
-    // 表驱动：逐条 14 平台在记录值缺失/非数时回落类别默认
+    // 表驱动：逐条平台在记录值缺失/非数时回落类别默认
     for (const [platformId, category] of entries) {
       const expected = {
         rate: SALES_TUNING.platformFeeRateByCategory[category],

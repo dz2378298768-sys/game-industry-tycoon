@@ -7,7 +7,7 @@ import { createContentMarketInputProvider } from '@content/market-inputs'
  */
 export function createGameWorld(
   seed = 42,
-  options: { aiCompetition?: boolean } = {},
+  options: { aiCompetition?: boolean; startDay?: number; stackVersion?:2 } = {},
 ): GameWorld {
   return new GameWorld(seed, createContentMarketInputProvider(), options)
 }

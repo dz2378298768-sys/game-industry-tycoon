@@ -1,10 +1,15 @@
+import {score} from '@ui/state/schedule'
+import {tradeUnit} from '@content/audience-economy'
 import React from 'react'
-import { useGameStore, t, formatMoney } from '@ui/state/game-store'
+import {Jacket} from './game-jacket'
+import {formatDay} from '@ui/state/game-store'
+import { useGameStore, t, formatMoney, getI18nLocale } from '@ui/state/game-store'
 import { displayPriceCents } from '@ui/components/product-metrics'
 import type { MarketingChannel } from '@domain/value-objects/marketing-response'
 import { PUBLISHERS } from '@content/publishers'
 import { TUNING } from '@content/tuning'
 import { SEED_SEGMENT_TAGS } from '@content/d04-vocabulary'
+import { DESIGN_SLOTS, getReleaseDesignLabels } from '@content/release-design'
 
 interface Props { productId: string; onNavigate: (route: string, param?: string) => void }
 
@@ -18,6 +23,7 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
     signRevenueShare, signMilestone, signContractTemplate, estimateContract, toast, dayIndex,
   } = store
   const product = products.find((p) => p.id === productId)
+  const simpleRelease = store.company?.openingScenario !== undefined
 
   const [priceYuan, setPriceYuan] = React.useState('')
   const [discountRate, setDiscountRate] = React.useState('')
@@ -53,7 +59,7 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
     return [...map.entries()]
       .sort((a, b) => b[0] - a[0])
       .map(([week, agg]) => ({ week, startDay: week * 7, endDay: week * 7 + 6, ...agg }))
-  }, [product])
+  }, [product,dayIndex])
 
   /** 退款按周聚合（仅金额；退款"原因"明细 G1 不落，S-02 显式化）。 */
   const refundsByWeek = React.useMemo(() => {
@@ -150,16 +156,60 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
     toast(r.message ?? '', r.success ? 'success' : 'error')
   }
 
+  if(simpleRelease&&store.locale==='zh-CN'){
+    const sales=product.salesByPeriod??[]
+    const units=sales.reduce((n,t)=>n+t.grossUnits,0)
+    const gross=sales.reduce((n,t)=>n+t.grossRevenueCents,0)
+    const net=sales.reduce((n,t)=>n+t.netSalesRevenueCents,0)
+    const refunded=postedRefunds.reduce((n,t)=>n+t.refundAmountCents,0)
+    const date=(d:number)=>formatDay(d).split(' ')[0]
+    const chart=Array.from({length:12},(_,j)=>{
+      const week=Math.floor(dayIndex/7)-(11-j),end=Math.min(dayIndex,week*7+6)
+      const v=salesByWeek.find(w=>w.week===week)?.units??0
+      return {end,v}
+    })
+    const peak=Math.max(1,...chart.map(t=>t.v))
+    return <section className="lo-review">
+    <header><button className="btn btn-secondary" onClick={()=>onNavigate('products')}>← 返回产品列表</button>
+    <b>作品回顾　/　{date(product.launchDay)} 发售</b>
+    <button className="btn btn-secondary" onClick={()=>onNavigate('projectDetail',product.sourceProjectId)}>发售报告</button>
+    <button className="btn" onClick={()=>onNavigate('sequel',product.id)}>立项续作</button></header>
+    <div className="lo-spread">
+    <aside><Jacket id={product.themeId} title={product.name}/><h2>{product.reviewScore==null?'等待评分':'媒体评分　'+score(product.reviewScore)}</h2>
+    <p>{retired?'已停售':'在售'}　·　累计 {units.toLocaleString()} {tradeUnit(product.supportedPlatformIds[0]??'')}成交</p>
+    <p>累计流水　{formatMoney(gross)}</p><p>销售净收入　{formatMoney(net)}</p>
+    <small>退款另计 · 已退 {formatMoney(refunded)}，待处理 {pendingRefunds.length} 笔</small>
+    {product.designOptionIds?.length?<p>{DESIGN_SLOTS.map((slot,j)=>getReleaseDesignLabels(product.genreId,getI18nLocale())?.[slot]?.[product.designOptionIds![j]?.endsWith('-advanced')?1:0]).filter(Boolean).join(' · ')}</p>:null}
+    </aside>
+    <article><h2>近 12 周成交</h2>
+    <div className="lo-graph">{chart.map(t=><div key={t.end} title={date(t.end)+'  当周截至当天 · '+t.v+' '+tradeUnit(product.supportedPlatformIds[0]??'')}>
+    <small>{t.v?t.v.toLocaleString():''}</small><i style={{height:t.v?Math.max(2,94*t.v/peak)+'px':'1px'}}/><small>{date(t.end)?.slice(5)}</small></div>)}</div>
+    <h3>周销售明细</h3>
+    <div className="lo-weeks">{!salesByWeek.length&&<p>首笔成交后将在这里记录。</p>}
+    {salesByWeek.map(w=><div key={w.startDay}><span>{date(Math.max(w.startDay,product.launchDay))} — {date(Math.min(dayIndex,w.endDay))}</span><b>{w.units.toLocaleString()} {tradeUnit(product.supportedPlatformIds[0]??'')}</b><span>流水 {formatMoney(w.gross)}</span><span>净收入 {formatMoney(w.net)}</span></div>)}</div>
+    <details><summary>退款记录（{postedRefunds.length} 笔已退）</summary>{refundsByWeek.map(w=><p key={w.week}>{date(w.startDay)} 当周　{formatMoney(w.amountCents)}</p>)}</details>
+    </article></div></section>
+  }
+
   return (
     <div>
       <button className="btn btn-secondary btn-small" onClick={() => onNavigate('products')}>{t('product.back')}</button>
       <h2>{product.name}</h2>
+      {simpleRelease && <button className="btn btn-secondary" onClick={() => onNavigate('sequel', product.id)}>{t('p12.release.startSequel')}</button>}
 
       <div className="panel">
         <h3>{t('product.overview')}</h3>
         <div>{t('product.stage')}: {t(`stage.${product.lifecycleStage}`)} · {t('product.launchDay')}: {product.launchDay === null ? '—' : product.launchDay}</div>
         <div>{t('product.launchPrice')}: {product.launchPriceCents === null ? t('product.noPrice') : formatMoney(product.launchPriceCents)} · {t('product.currentPrice')}: {price === null ? t('product.noPrice') : formatMoney(price)} · {t('product.discount')}: {product.discountRatePercent ?? 0}%</div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+        {product.designOptionIds && (
+          <ul className="release-design-profile">
+            {DESIGN_SLOTS.map((slot, index) => {
+              const labels = getReleaseDesignLabels(product.genreId, getI18nLocale())?.[slot]
+              return labels ? <li key={slot}>{t(`newProject.design.${slot}`)} · {labels[product.designOptionIds![index]?.endsWith('-advanced') ? 1 : 0]}</li> : null
+            })}
+          </ul>
+        )}
+        {!simpleRelease && <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
           <input placeholder={t('product.setPrice')} value={priceYuan} onChange={(e) => setPriceYuan(e.target.value)} disabled={retired} />
           <button className="btn btn-small" onClick={submitPrice} disabled={retired}>{t('product.setPrice')}</button>
           <input placeholder="%" value={discountRate} onChange={(e) => setDiscountRate(e.target.value)} disabled={retired || isBankrupt} />
@@ -171,7 +221,7 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
             title={isBankrupt ? t('finance.bankrupt.blocked.salesActions') : undefined}
           >{t('product.applyDiscount')}</button>
           <button className="btn btn-secondary btn-small" onClick={() => { const r = retireProduct(product.id); toast(r.message ?? '', r.success ? 'success' : 'error') }} disabled={retired}>{t('product.retire')}</button>
-        </div>
+        </div>}
       </div>
 
       {/* A-29：周聚合销量表（周序号 + 起止日；逐日明细不入 P1 UI） */}
@@ -288,7 +338,7 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
         <p className="muted" style={{ fontSize: 11 }}>{t('p10.refund.hint')}</p>
       </div>
 
-      <div className="panel">
+      {!simpleRelease && <><div className="panel">
         <h3>{t('marketing.title')} · Day {dayIndex}</h3>
         {CHANNELS.map((channel) => {
           const campaign = marketingCampaigns.find((c) => c.productId === product.id && c.channel === channel)
@@ -361,7 +411,7 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
             </tbody>
           </table>
         )}
-      </div>
+      </div></>}
     </div>
   )
 }

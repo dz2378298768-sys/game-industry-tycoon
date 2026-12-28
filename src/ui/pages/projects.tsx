@@ -1,11 +1,12 @@
 import React from 'react'
 import { useGameStore, t, formatMoney } from '@ui/state/game-store'
-import { totalCompletion, estimateDaysToFinish } from '@simulation/systems/project-progress'
+import { totalCompletion, estimateDaysToFinish, developmentStageProgress, founderWorkPerDay } from '@simulation/systems/project-progress'
 import { baseEffectiveWorkPerDay } from '@simulation/systems/work-systems'
 import type { Discipline } from '@domain/enums'
 import type { Project } from '@domain/entities/project'
 import { ProjectStatusBadge } from '@ui/components/project-status-badge'
 import { CancelReasonDialog } from '@ui/components/cancel-reason-dialog'
+import { CancelProjectConfirmation } from '@ui/components/cancel-project-confirmation'
 import { selectRiskBadges } from '@ui/components/project-actions'
 import { isCancelledStatus, projectCancelledDay, resolveProjectStatus } from '@ui/components/project-status'
 
@@ -14,9 +15,10 @@ interface Props { onNavigate: (route: string, param?: string) => void }
 type ProjectFilter = 'all' | 'paused' | 'cancelled'
 
 export const Projects: React.FC<Props> = ({ onNavigate }) => {
-  const { projects, employees, toggleProjectPause, cancelProject, advanceProjectPhase, dayIndex } = useGameStore()
+  const { projects, employees, toggleProjectPause, advanceProjectPhase, dayIndex, company } = useGameStore()
   const [filter, setFilter] = React.useState<ProjectFilter>('all')
   const [reasonTargetId, setReasonTargetId] = React.useState<string | null>(null)
+  const [cancelTargetId, setCancelTargetId] = React.useState<string | null>(null)
 
   const pausedCount = projects.filter(p => p.isPaused && p.phase !== 'CANCELLED').length
   const cancelledCount = projects.filter(p => p.phase === 'CANCELLED').length
@@ -26,6 +28,7 @@ export const Projects: React.FC<Props> = ({ onNavigate }) => {
     return true
   })
   const reasonTarget = projects.find(p => p.id === reasonTargetId) ?? null
+  const cancelTarget = projects.find(p => p.id === cancelTargetId) ?? null
 
   const filters: Array<{ key: ProjectFilter; label: string; count: number }> = [
     { key: 'all', label: t('project.filter.all'), count: projects.length },
@@ -39,7 +42,7 @@ export const Projects: React.FC<Props> = ({ onNavigate }) => {
    */
   const estimateProjectEta = (p: Project): { day: number; source: 'estimated' | 'planned' } | null => {
     if (p.phase === 'PRODUCTION' || p.phase === 'QA') {
-      const daily: Record<Discipline, number> = { design: 0, programming: 0, art: 0, qa: 0 }
+      const daily: Record<Discipline, number> = p.founderLed ? founderWorkPerDay(p) : { design: 0, programming: 0, art: 0, qa: 0 }
       for (const a of p.teamAssignments) {
         const emp = employees.find(e => e.id === a.employeeId)
         if (!emp || emp.status !== 'hired') continue
@@ -100,14 +103,15 @@ export const Projects: React.FC<Props> = ({ onNavigate }) => {
             </thead>
             <tbody>
               {filtered.map((p: Project) => {
-                const total = Math.round(totalCompletion(p) * 100)
+                const total = Math.round((p.founderLed ? developmentStageProgress(p) : totalCompletion(p)) * 100)
                 const budgetPct = p.budgetTotalCapCents > 0 ? Math.round((p.budgetSpentCents / p.budgetTotalCapCents) * 100) : 0
-                const canAdvance = !p.isPaused && p.phase !== 'LAUNCHED' && p.phase !== 'CANCELLED' && p.phase !== 'READY_TO_LAUNCH'
+                const automaticDevelopment = Boolean(p.developmentPlan || (p.founderLed && company?.openingScenario))
+                const canAdvance = !automaticDevelopment && !p.isPaused && p.phase !== 'LAUNCHED' && p.phase !== 'CANCELLED' && p.phase !== 'READY_TO_LAUNCH'
                 const canLaunch = p.phase === 'READY_TO_LAUNCH'
                 const cancelled = isCancelledStatus(resolveProjectStatus(p))
                 const paused = p.isPaused && p.phase !== 'CANCELLED'
                 const eta = estimateProjectEta(p)
-                const lateDays = eta !== null && eta.source === 'estimated' ? eta.day - p.plannedLaunchDay : null
+                const lateDays = !p.founderLed && eta !== null && eta.source === 'estimated' ? eta.day - p.plannedLaunchDay : null
                 return (
                   <React.Fragment key={p.id}>
                     <tr style={{ cursor: 'pointer' }} onClick={() => onNavigate('projectDetail', p.id)}>
@@ -118,7 +122,7 @@ export const Projects: React.FC<Props> = ({ onNavigate }) => {
                           {t(`phase.${p.phase}`)}
                           {paused && t('project.status.phasePausedSuffix')}
                         </span>
-                        <ProjectStatusBadge project={p} showPausedDays currentDay={dayIndex} />
+                        <ProjectStatusBadge project={p} showPausedDays={!automaticDevelopment} currentDay={dayIndex} />
                       </td>
                       <td style={{ whiteSpace: 'nowrap' }}>
                         {(() => {
@@ -155,8 +159,11 @@ export const Projects: React.FC<Props> = ({ onNavigate }) => {
                         <span className="muted" style={{ fontSize: 11 }}>{total}%</span>
                       </td>
                       <td>
-                        {formatMoney(p.budgetSpentCents)} / {formatMoney(p.budgetTotalCapCents)}
-                        <span className="muted" style={{ fontSize: 11, marginLeft: 6 }}>({budgetPct}%)</span>
+                        {formatMoney(p.budgetSpentCents)}
+                        {!p.developmentPlan && <>
+                          {' / '}{formatMoney(p.budgetTotalCapCents)}
+                          <span className="muted" style={{ fontSize: 11, marginLeft: 6 }}>({budgetPct}%)</span>
+                        </>}
                       </td>
                       <td className="text-right" style={{ whiteSpace: 'nowrap' }}>
                         <div className="flex-gap" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
@@ -166,7 +173,11 @@ export const Projects: React.FC<Props> = ({ onNavigate }) => {
                             </button>
                           )}
                           {canLaunch && (
-                            <button className="btn btn-small" onClick={(e) => { e.stopPropagation(); advanceProjectPhase(p.id) }}>{t('project.actions.launch')}</button>
+                            <button className="btn btn-small" onClick={(e) => {
+                              e.stopPropagation()
+                              if (automaticDevelopment) onNavigate('projectDetail', p.id)
+                              else advanceProjectPhase(p.id)
+                            }}>{t('project.actions.launch')}</button>
                           )}
                           {canAdvance && (
                             <button className="btn btn-secondary btn-small" onClick={(e) => { e.stopPropagation(); advanceProjectPhase(p.id) }}>{t('project.actions.advancePhase')}</button>
@@ -180,7 +191,7 @@ export const Projects: React.FC<Props> = ({ onNavigate }) => {
                             </button>
                           )}
                           {p.phase !== 'LAUNCHED' && p.phase !== 'CANCELLED' && (
-                            <button className="btn btn-danger btn-small" onClick={(e) => { e.stopPropagation(); cancelProject(p.id) }}>{t('project.actions.cancel')}</button>
+                            <button className="btn btn-danger btn-small" onClick={(e) => { e.stopPropagation(); setCancelTargetId(p.id) }}>{t('project.abort.action')}</button>
                           )}
                         </div>
                       </td>
@@ -200,6 +211,7 @@ export const Projects: React.FC<Props> = ({ onNavigate }) => {
           onClose={() => setReasonTargetId(null)}
         />
       )}
+      {cancelTarget && <CancelProjectConfirmation project={cancelTarget} onClose={() => setCancelTargetId(null)} />}
     </div>
   )
 }

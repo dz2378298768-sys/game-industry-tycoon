@@ -1,0 +1,17 @@
+﻿id,label,region,operator,known_by,channel,detail,refs
+trs80,TRS-80,美国,tandy,1977,投稿与邮购,有软件征稿和磁带广告。先确认内存及介质，取得发行安排后再生产。,pc deal sale
+apple_ii,Apple II,美国,apple,1977,软件发行,有面向 16K 机型的商业软件。发行商可能接洽，合同须另谈。,pc chess che
+pet,Commodore PET,美国,commodore,1977,软件发行,8K 版有售卖证据。不可默认兼容其他电脑的磁带。,pet chess
+atari_vcs,Atari VCS,美国,atari,1977,卡带受限,已有厂商与商店目录。制作、量产、销售和商标权是不同问题，不能默认自助上架。,archive cat sears
+channel_f,Channel F,美国,fairchild,1976,渠道待核,有可编程卡带。当前供应和第三方准入证据不足。,fc
+us_arc,美国视频街机,美国,,,经销与试放,多种专用机台的市场分类，不代表统一硬件。先联系设备厂或经销商。,show ast
+jp_arc,日本视频街机,日本,,,厂商合作,不同板卡与机柜各自适配。跨海发行另行谈判。,sega tai nam
+pin,美国弹珠台,美国,,,场地竞争,与视频街机共享场地和采购预算，不能安装普通电子游戏。,show
+tv_game_6,Color TV-Game 6,日本,nintendo,1977,固定内容,专机自带游戏，不能作为通用软件商店。,nin
+tv_game_15,Color TV-Game 15,日本,nintendo,1977,固定内容,单独的硬件商品，不开放任意卡带。,nin
+pc8001,PC-8001,日本,nec,1979-09,渠道待核,"当时标价 168,000 日元。不能用硬件价格推算软件用户规模。",nec
+odyssey2,Odyssey²,美国,magnavox,1978-09,实体卡带,已向经销商供货。按每盒卡带记录，多款合辑不拆成多笔收入。,od
+intellivision,Intellivision,美国,mattel,1979-12,仅地方试销,仅计加州弗雷斯诺约十二家百货店试销证据。拒绝全美铺货假设。,fresno
+microvision,Microvision,美国,milton,1979,可换卡掌机,游戏可更换，外部开发、备货和零售许可待查。,micro mh
+videopac,Videopac G7000,欧洲,philips,1978-12,渠道待核,欧洲地区硬件记录。未给各国设统一铺货时间。,tv
+acorn1,Acorn System 1,英国,acorn,1979-03,开发套件,6502 微机，键盘和显示能力有限。作为技术背景，不预设大众游戏用户。,ac

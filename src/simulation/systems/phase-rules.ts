@@ -65,13 +65,14 @@ export function injectQaWork(project: Project): Project {
     project.workTotalByDiscipline.design +
     project.workTotalByDiscipline.programming +
     project.workTotalByDiscipline.art
-  const qaTotal = Math.max(
-    TUNING.project.minQaWorkPoints,
-    Math.round(productionTotal * TUNING.project.qaWorkRatio),
-  )
+  const qaTotal = qaWorkForProduction(productionTotal)
   return {
     ...project,
     workTotalByDiscipline: { ...project.workTotalByDiscipline, qa: qaTotal },
     workRemainingByDiscipline: { ...project.workRemainingByDiscipline, qa: qaTotal },
   }
+}
+
+export function qaWorkForProduction(productionWork: number): number {
+  return Math.max(TUNING.project.minQaWorkPoints, Math.round(productionWork * TUNING.project.qaWorkRatio))
 }

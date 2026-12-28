@@ -1,0 +1,14 @@
+﻿date_ref,region,label,kind,detail,refs
+1980-01-29,英国,Sinclair 推出 ZX80,硬件发布,英国独立记录，不能假定已在美国普及。,zx
+1980-03,美国,Adventure、Space Invaders,VCS 发行,按美国 VCS 编年；不要覆盖日本街机原版日期。,archive
+1980-04,日本,Game & Watch《Ball》,专机上市,新掌上设备自带固定游戏。,ball
+1980-04,美国,BASIC Programming,VCS 编年,广告和正式供应可能有时间差。,archive
+1980-05,美国,Atari 起诉 Activision,商业纠纷,投资卡带有风险，暂不写入官司结果。,act
+1980-05-22,日本,Pac-Man 首次场测,场测,不触发全球上市、全国销量或成功判定。,pac
+1980-07,美国,3D Tic-Tac-Toe、Circus Atari、Golf、Night Driver,VCS 发行,这是月级档案，不能反推具体日。,archive
+1980-08,美国,Boxing、Checkers、Dragster、Fishing Derby,VCS 发行,区分 Checkers 与 Video Checkers，发行商待分辨。,archive
+1980-09,美国,Dodge ’Em、Maze Craze、Video Checkers,VCS 发行,不要把同类或同名卡带自动合并。,archive
+1980-12,美国,Bridge,VCS 发行,不能提前进入元旦目录。,archive
+1980,美国,SSI 推出 Computer Bismarck,新公司作品,电脑战棋进入商业渠道，月份未采纳。,ssi
+1980,美国,Adventure International 发行 Tunnels of Fahad,改编发行,档案记录了外部作者和改编，授权条款未知。,ai
+1980,美国,Mystery House,图形冒险,按年记录，具体月份待核。,ms

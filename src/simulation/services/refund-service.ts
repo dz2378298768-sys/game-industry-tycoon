@@ -1,3 +1,4 @@
+import {reversalRows} from '@content/settlement'
 import type { RefundBatch } from '@domain/entities/refund-batch'
 import type { SalesRecord } from '@domain/entities/sales-record'
 import type { Product } from '@domain/entities/product'
@@ -171,7 +172,7 @@ export class RefundService {
       events: [...world.events],
       transactions: [...world.transactions],
     }
-    const batchById = new Map(draft.refundBatches.map((b) => [b.id, b]))
+    const batchById = new Map(draft.refundBatches.filter(b=>dueIds.has(b.id)).map((b) => [b.id, b]))
     this.seedPostedUnits(world)
     const postedBatchIds: string[] = []
     const rejectedBatchIds: string[] = []
@@ -256,7 +257,7 @@ export class RefundService {
     }
 
     const key = refundBatchIdempotencyKey(batch.id)
-    const existing = this.findRefundTransaction(draft, key)
+    const existing = this.findRefundTransaction(draft, key, batch.productId)
     if (existing !== undefined) {
       this.assertExistingTransaction(existing, batch)
       this.countPosted(batch)
@@ -295,12 +296,41 @@ export class RefundService {
     return world.products.find((p) => p.id === batch.productId)?.companyId
   }
 
+  private reverseShares(world:WorldState,batch:RefundBatch,record:SalesRecord,day:number){
+    if(!record.allocations)return world
+    const changes=new Map<string,number>()
+    const pay=(companyId:string,referenceId:string,amountCents:number,tag:string,developer=false)=>{
+      if(!amountCents)return
+      const result=this.deps.finance.postTransaction({
+        companyId,referenceId,day,amountCents,category:developer?'platform_fee':'project_expense',
+        idempotencyKey:'return-share:'+batch.id+':'+tag,description:'退款 · '+tag+' · '+batch.productId
+      },{allowNegativeBalance:true})
+      if(!result.success)throw Error('退款分账失败 '+result.errorCode)
+      if(!developer)changes.set(referenceId,(changes.get(referenceId)??0)-amountCents)
+    }
+    const previous=(this.postedUnitsByRecord.get(record.id)??0)-batch.refundedUnits
+    const rows=reversalRows(record,previous,batch.refundedUnits)
+    for(const a of rows)if(a.owner)pay(a.owner,a.ref,-a.amount,a.kind+'分成退回')
+    const total=rows.reduce((n,a)=>n+a.amount,0)
+    if(total)pay(world.products.find(p=>p.id===batch.productId)!.companyId,batch.productId,total,'收回渠道费',true)
+    if(!changes.size)return world
+    return {...world,companies:world.companies.map(c=>{
+      if(!c.organization?.ventures?.some(v=>changes.has(v.id)))return c
+      return {...c,organization:{...c.organization,ventures:c.organization.ventures.map(v=>{
+        const cost=changes.get(v.id)
+        if(!cost)return v
+        return {...v,cost:v.cost+cost,...(v.community?{community:{...v.community,current:{...v.community.current,expenses:v.community.current.expenses+cost}}}:{})}
+      })}}
+    })}
+  }
+
   private markPostedMutable(
     draft: WorldState,
     batch: RefundBatch,
     record: SalesRecord,
     dayIndex: number,
   ): void {
+    draft.companies=this.reverseShares(draft,batch,record,dayIndex).companies
     batch.status = 'posted'
     record.actualRefundUnits = this.postedUnitsByRecord.get(record.id) ?? 0
     const eventId = `refund-posted:${batch.id}`
@@ -456,7 +486,7 @@ export class RefundService {
     }
 
     const key = refundBatchIdempotencyKey(batch.id)
-    const existing = this.findRefundTransaction(world, key)
+    const existing = this.findRefundTransaction(world, key, batch.productId)
 
     if (existing !== undefined) {
       this.assertExistingTransaction(existing, batch)
@@ -493,11 +523,10 @@ export class RefundService {
   }
 
   /** 第二/第三判据：幂等索引或持久化流水命中 */
-  private findRefundTransaction(world: WorldState, key: string): Transaction | undefined {
+  private findRefundTransaction(world: WorldState, key: string, productId: string): Transaction | undefined {
     // 生产 FinanceService 有全量幂等索引：undefined 即"确实不存在"，不再全表扫描证明缺席。
     if (this.deps.finance.getTransactionByKey !== undefined) {
       // P3-05：优先按公司作用域查询（批次 → 产品 → 公司），找不到公司时退回全局签名。
-      const productId = world.refundBatches.find((b) => refundBatchIdempotencyKey(b.id) === key)?.productId
       const companyId = productId === undefined
         ? undefined
         : world.products.find((p) => p.id === productId)?.companyId
@@ -537,6 +566,7 @@ export class RefundService {
     const refundBatches = world.refundBatches.map((b) =>
       b.id === batch.id ? { ...b, status: 'posted' as const } : b,
     )
+    world=this.reverseShares(world,batch,record,dayIndex)
     const products = this.withActualUnits(world, record.id)
     const eventId = `refund-posted:${batch.id}`
     if (this.eventIds === null) this.eventIds = new Set(world.events.map((e) => e.id))

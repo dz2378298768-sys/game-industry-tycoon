@@ -7,6 +7,7 @@
  *   - 生成是纯函数：同 (specs, dayIndex) 必得同一结果；重复入场按 id 幂等。
  */
 import aiCompaniesRaw from './ai-companies.json'
+import {industry} from './industry-reference'
 import { TUNING } from '@content/tuning'
 import { createNewCompany, type Company } from '@domain/entities/company'
 import type { Employee } from '@domain/entities/employee'
@@ -21,9 +22,12 @@ export interface AiCompanySpec {
   persona: CompanyPersona
   cityId: string
   entryYear: number
+  industryRef?:string
+  marketId?:string
 }
 
 export const AI_COMPANIES: readonly AiCompanySpec[] = aiCompaniesRaw as AiCompanySpec[]
+export const R03_AI_COMPANIES: readonly AiCompanySpec[] = industry.companySpecs as AiCompanySpec[]
 
 /** 1970-01-01 的 dayIndex 0；入场日固定在当年 1 月 1 日，避免月内抖动 */
 export function entryDayIndex(spec: AiCompanySpec): number {
@@ -44,6 +48,7 @@ export function createAiCompany(spec: AiCompanySpec, dayIndex: number): Company 
     name: spec.name,
     cityId: spec.cityId,
     foundingDay: dayIndex,
+    ...(spec.marketId?{startingMarketId:spec.marketId}:{}),
     cashCents: profile.startingCashCents,
     brand: profile.brand,
     monthlyFixedExpenseCents: monthlyFixed,
@@ -51,6 +56,7 @@ export function createAiCompany(spec: AiCompanySpec, dayIndex: number): Company 
   return {
     ...company,
     isPlayer: false,
+    ...(spec.industryRef?{industryRef:spec.industryRef}:{}),
     persona: spec.persona,
     managementCapacity: profile.teamSize + 2,
     growthStage:
@@ -65,10 +71,11 @@ export function createAiCompany(spec: AiCompanySpec, dayIndex: number): Company 
 export function seedDueAiCompanies(
   companies: readonly Company[],
   dayIndex: number,
+  specs: readonly AiCompanySpec[] = AI_COMPANIES,
 ): { companies: Company[]; seeded: Company[] } {
   const existing = new Set(companies.map((c) => c.id))
   const seeded: Company[] = []
-  for (const spec of AI_COMPANIES) {
+  for (const spec of specs) {
     const due = entryDayIndex(spec) <= dayIndex
     if (!due) continue
     const id = aiCompanyId(spec)
@@ -118,6 +125,6 @@ export function createAiStaff(company: Company, spec: AiCompanySpec, dayIndex: n
 }
 
 /** 按公司 id 反查内容 spec（公司 id 规则 `ai-<spec.id>`） */
-export function findAiSpec(companyId: string): AiCompanySpec | undefined {
-  return AI_COMPANIES.find((spec) => aiCompanyId(spec) === companyId)
+export function findAiSpec(companyId: string, specs:readonly AiCompanySpec[]=AI_COMPANIES): AiCompanySpec | undefined {
+  return specs.find((spec) => aiCompanyId(spec) === companyId)
 }

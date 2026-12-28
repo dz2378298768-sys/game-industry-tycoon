@@ -5,6 +5,8 @@ import { parseSave, SAVE_SCHEMA_VERSION } from './save-schema'
 import { backupKeyFor } from './save-migrations'
 
 const SAVE_KEY = 'git_save_v1'
+const EDITION_KEY='git_workshop_271'
+let writing=Promise.resolve()
 
 export type LoadGameResult =
   | { status: 'ok'; state: WorldState; migratedFrom?: number; backupWritten?: boolean }
@@ -14,8 +16,17 @@ export type LoadGameResult =
 /** 保存：写入 schemaVersion，便于后续迁移 */
 export async function saveGame(world: WorldState): Promise<void> {
   const payload: WorldState = { ...world, schemaVersion: SAVE_SCHEMA_VERSION }
-  const compressed = LZString.compressToUTF16(JSON.stringify(payload))
-  await set(SAVE_KEY, compressed)
+  const json=JSON.stringify(payload)
+  const current=world.companies.some(c=>c.isPlayer&&c.openingScenario)
+  const key=current?EDITION_KEY:SAVE_KEY
+  const write=async()=>{
+    if(current&&typeof CompressionStream!=='undefined'&&typeof Blob.prototype.stream==='function'){
+      const stream=new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))
+      await set(key,await new Response(stream).arrayBuffer())
+    }else await set(key,LZString.compressToUTF16(json))
+  }
+  writing=writing.catch(()=>{}).then(write)
+  await writing
 }
 
 /**
@@ -23,10 +34,15 @@ export async function saveGame(world: WorldState): Promise<void> {
  * 无效存档返回 invalid，调用方不得用它覆盖当前运行状态。
  */
 export async function loadGame(): Promise<LoadGameResult> {
-  const compressed = await get<string>(SAVE_KEY)
+  await writing.catch(()=>{})
+  const compressed = (await get<string|ArrayBuffer>(EDITION_KEY))??await get<string>(SAVE_KEY)
   if (!compressed) return { status: 'empty' }
 
-  const json = LZString.decompressFromUTF16(compressed)
+  let json=''
+  try{
+    json=typeof compressed==='string'?LZString.decompressFromUTF16(compressed):
+      await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+  }catch{json=''}
   if (!json) {
     return { status: 'invalid', errorCode: 'SAVE_CORRUPTED', errorMessage: '存档数据无法解压，可能已损坏。' }
   }
@@ -62,10 +78,11 @@ export async function loadGame(): Promise<LoadGameResult> {
 }
 
 export async function hasSave(): Promise<boolean> {
-  const v = await get(SAVE_KEY)
+  const v = (await get(EDITION_KEY))??await get(SAVE_KEY)
   return v !== undefined && v !== null
 }
 
 export async function clearSave(): Promise<void> {
-  await del(SAVE_KEY)
+  if(await get(EDITION_KEY)!=null)await del(EDITION_KEY)
+  else await del(SAVE_KEY)
 }

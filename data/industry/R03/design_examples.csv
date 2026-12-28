@@ -1,0 +1,7 @@
+﻿route,label,systems,contacts,tech,scenario,limit_note,refs
+游戏开发商,邮购一款文字冒险,trs80,softside exchange,tape adventure,先决定做 16K 磁带版还是更高配置的磁盘组合，比较一次刊载、买断和销售分成。,16K 方案覆盖的配置更低。若磁带销售差，分成可能比买断更少。,deal sale
+游戏开发商,从一台街机开始,us_arc,robinson atari,vector,向经销商展示样机，比较试放回款和长期铺货。先确认有硬件合作方。,现场试玩反响只影响当地谈判，不能保证批量采购。,show
+游戏开发商,尝试家用机卡带,atari_vcs,activision atari,rom,先评估卡带制备、知识产权与发行安排，具备条件后才开工。,比电脑投稿多一层量产风险。不得把平台知名度换成确定销量。,af archive
+引擎商起步,把一款程序移植到另一台电脑,apple_ii pet trs80,personal automated,ports,向软件商展示同款程序在不同内存配置下运行的版本，争取适配和验收合同。,客户有多机型产品先例。能否接单取决于演示与谈判，报价和付款节点待测。,chess che per orion
+引擎商起步,制作可复用的冒险工具,trs80,adams softside,adventure tape,以自研编辑工具、解释器演示和交付文档寻找作者。也可提交工具程序谋求买断。,已有复用方法和软件投稿渠道，但没有通用引擎固定版税市场的证据。,interp deal
+引擎商起步,为街机样机做显示适配,us_arc,robinson,vector,通过经销渠道找有专用显示需求的设备厂，先核实目标板和验收方式。,经销商能引荐的设定属于推演。若接触失败，不生成应收款。,show vec

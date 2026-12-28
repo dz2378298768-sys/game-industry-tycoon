@@ -1,3 +1,4 @@
+import {Shelf} from './studio-shelf'
 import React from 'react'
 import { useGameStore, t, formatMoney } from '@ui/state/game-store'
 import { displayPriceCents, netRevenueCents, peakAwareness, refundCount } from '@ui/components/product-metrics'
@@ -5,7 +6,10 @@ import { displayPriceCents, netRevenueCents, peakAwareness, refundCount } from '
 interface Props { onNavigate: (route: string, param?: string) => void }
 
 export const Products: React.FC<Props> = ({ onNavigate }) => {
-  const { products, refundBatches } = useGameStore()
+  const { products, refundBatches, company, locale,projects } = useGameStore()
+  if (company?.openingScenario && locale==='zh-CN') return products.length ?
+    <Shelf products={products} go={onNavigate} busy={projects.some(p=>!['CANCELLED','LAUNCHED'].includes(p.phase))}/> :
+    <div className="panel"><h2>还没有发售的作品</h2><button className="btn" onClick={()=>onNavigate('newProject')}>去做第一款游戏 →</button></div>
 
   if (products.length === 0) {
     return (

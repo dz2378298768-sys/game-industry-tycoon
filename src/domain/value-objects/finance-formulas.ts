@@ -209,6 +209,7 @@ export interface RunwayInput {
   horizonMonths: number
   /** 预测首月（YYYY-MM）；缺省时取 expectedInflowsByMonth 首月或 1970-01。 */
   startMonth?: string | undefined
+  payables?: ReadonlyArray<PayableReceivable>
 }
 
 /**
@@ -236,7 +237,7 @@ export function computeRunwayMonths(input: RunwayInput): number {
       if (c.inclusionMode === 'in_forecast') committed += inForecastBurnForMonth(c, month)
     }
     const expected = inflow.get(month) ?? 0
-    const netBurn = Math.max(0, committed - expected)
+    const netBurn = Math.max(0, committed + payableDueForMonth(input.payables ?? [], month) - expected)
     const prev = cum
     cum = prev - netBurn
     if (cum <= 0) {

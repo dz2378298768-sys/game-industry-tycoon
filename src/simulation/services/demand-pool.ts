@@ -2,15 +2,17 @@
  * DemandPool —— M3-C1 Stage 0 纯函数（DECISION-M3-C1-001 v1.3 §3/§7）。
  *
  * 单位所有权：installBase × activity × marketShare × segmentShare × purchaseIntent。
- * 价格只进 attraction.value，不进 purchaseIntent。
+ * 价格和成品质量影响购买转化与竞品吸引力；purchaseIntent 保留类型/平台匹配语义。
  * 份额守恒：同一 scope Σ allocatedUnits ≤ audienceUnits。
  */
+import { audienceProfile,remainingDemand,purchaseMix } from '@content/audience-economy'
 import { TUNING } from '@content/tuning'
 
 export interface DemandScopeInput {
   marketId: string
   platformId: string
   segmentId: string
+  consoleCatalog?:boolean
   installBaseUnits: number
   activityRate: number
   marketShare: number
@@ -20,10 +22,16 @@ export interface DemandScopeInput {
 }
 
 export interface DemandProductInput {
+  marketModel?: boolean
+  tradedByScope?:Record<string,number>
+  distinctiveness?:number
+  scenarioReach?:number
+  modelReach?: boolean
   productId: string
   companyId: string
   status: 'active' | 'retired'
   supportedPlatformIds: string[]
+  launchMarketId?: string
   audienceSegmentIds: string[]
   awarenessByScope: Record<string, number>
   quality01: number
@@ -202,6 +210,7 @@ function computeFit(product: DemandProductInput, scope: DemandScopeInput): numbe
 function productSupportsScope(product: DemandProductInput, scope: DemandScopeInput): boolean {
   return (
     product.status === 'active' &&
+    (product.launchMarketId === undefined || product.launchMarketId === scope.marketId) &&
     product.supportedPlatformIds.includes(scope.platformId) &&
     product.audienceSegmentIds.includes(scope.segmentId)
   )
@@ -307,12 +316,12 @@ export function buildDailyDemand(params: {
       continue
     }
 
+    const profile=audienceProfile(scope,params.dayIndex)
     const candidates = []
     for (const product of params.products) {
       if (!productSupportsScope(product, scope)) continue
       const purchaseIntent = computePurchaseIntent(product, scope.segmentId, scope.platformId)
-      const poolUnits = audienceUnits * purchaseIntent
-      if (poolUnits <= 0) continue
+      const value = computeValue(product.referencePriceCents, product.effectivePriceCents)
       const awareness = product.awarenessByScope[key]
       if (awareness === undefined) continue
       const awareness01 = computeAwareness01({
@@ -322,19 +331,43 @@ export function buildDailyDemand(params: {
         launchDay: product.launchDay,
         tuning,
       })
+      // Designed games sell only to players who have heard of them. Interest fades after release.
+      const age = Math.max(0, params.dayIndex-product.launchDay)
+      // A small proprietary library is visible directly to owners on the launch catalogue.
+      const reach = scope.consoleCatalog ? Math.max(.55,awareness01)*Math.pow(.5,age/75) : product.modelReach ? Math.min(1, awareness01 * 2.2 * purchaseIntent / .7) * Math.pow(0.5, age / 60) : 1
+      const premium = Math.max(0, product.effectivePriceCents / Math.max(1,product.referencePriceCents)-1)
+      const tolerance = product.marketModel
+        ? clamp((product.quality01-.55)*.35+product.brand01*.14+(profile.interest*profile.power-1)*.5+(product.distinctiveness??0)*purchaseIntent*profile.interest,0,1.6)
+        : clamp((product.quality01-.55)*.65 + product.brand01*.25,0,.4)
+      const priceConversion = Math.sqrt(value) * (product.marketModel
+        ? purchaseMix(profile.power,profile.interest,purchaseIntent,product.quality01,premium,tolerance)
+        : product.modelReach ? Math.exp(-2*Math.max(0,premium-tolerance)) : 1)
+      const qualityConversion = (0.5 + 0.5 * clamp(product.quality01, 0, 1)) / 0.95
+      const remaining=remainingDemand(profile,product.tradedByScope?.[key]??0)
+      const opportunity=product.marketModel
+        ? remaining*scope.activityRate*profile.visibility*profile.power*profile.interest*
+          (scope.consoleCatalog?.028:profile.visits?1:Math.min(.028,.005*4400/Math.max(250,product.referencePriceCents)))*
+          (product.scenarioReach??1)
+        : audienceUnits
+      const poolUnits = Math.min(product.marketModel?remaining:audienceUnits,opportunity * reach * clamp(purchaseIntent * priceConversion * qualityConversion, 0, 1))
+      if (poolUnits <= 0) continue
       const attraction = computeAttraction({
         awareness01,
         quality01: product.quality01,
-        value: computeValue(product.referencePriceCents, product.effectivePriceCents),
+        value,
         fit: computeFit(product, scope),
         brand01: product.brand01,
         availability: availability * clamp(product.clearanceAvailability ?? 1, 0, 1),
         tuning,
       })
-      candidates.push({ productId: product.productId, companyId: product.companyId, purchaseIntent, poolUnits, awareness01, attraction })
+      // Old titles and unaffordable offers no longer occupy the same shelf space as active hits.
+      const attention=product.marketModel
+        ? (.24+.76*Math.pow(.5,age/100)) * Math.min(1.25,priceConversion) * (.72+.5*purchaseIntent)
+        : 1
+      candidates.push({ productId: product.productId, companyId: product.companyId, purchaseIntent, poolUnits, awareness01, attraction:attraction*attention })
     }
 
-    const allocation = allocateScope({ audienceUnits, candidates, theta: tuning.theta })
+    const allocation = allocateScope({ audienceUnits, candidates, theta: tuning.theta }) 
     const rows: DemandRow[] = candidates
       .slice()
       .sort((a, b) => a.productId.localeCompare(b.productId))

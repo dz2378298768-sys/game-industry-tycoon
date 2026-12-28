@@ -1,0 +1,33 @@
+.masthead-subnav button.season-open{order:10;margin-left:auto;background:#183949;color:#ffedc4;border-radius:3px;padding:3px 12px;white-space:nowrap;font-weight:bold}
+.masthead-subnav button.season-open.hot{background:#a52f1c;color:white}
+dialog.season{width:min(970px,94vw);height:min(560px,89vh);padding:0;margin:auto;max-height:95vh;max-width:98vw;box-shadow:0 22px 100px #061c3280;background:#fcf3dc;color:#152f44;border:1px solid #ba9b67;font:15px/1.55 system-ui}
+dialog.season::backdrop{background:#071d31ae}
+.season header{height:86px;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 24px;background:#102e44;color:#ffecc9;border-bottom:4px solid #cea35d}
+.season header>div{max-width:32%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.season nav{display:flex;gap:4px}
+.season small{display:block;font-size:13px;opacity:.88}
+.season h2,.season h3{margin:5px 0 10px;color:inherit}
+.season header h2{margin:0;letter-spacing:.16em}
+.season button{display:inline-block;cursor:pointer;color:#16354c;background:#fff9e9;border:1px solid #be9f68;padding:7px 12px;font:inherit;width:auto}
+.season button:hover,.season button[aria-pressed=true]{color:white;background:#9f321e}
+.season button:disabled{cursor:default;opacity:.64}
+.season nav button{color:inherit;background:none;border-color:transparent;font-weight:700}
+.season nav button[aria-pressed=true]{background:#ffdb95;color:#102e44}
+.postbox,.season-scroll{height:calc(100% - 86px);box-sizing:border-box}
+.postbox{display:grid;grid-template-columns:29% 1fr}
+.postbox aside,.postbox article,.season-scroll{overflow:auto;overflow-wrap:anywhere;padding:21px 26px}
+.postbox aside{background:#ecddba;padding:14px}
+.postbox aside button{display:block;width:100%;margin:7px 0;text-align:left;font-weight:bold;white-space:normal}
+.season-choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:19px 0}
+.season-choices button{text-align:left;padding:15px;white-space:normal}
+.season-choices b{display:block;font-size:18px;margin-bottom:6px}
+.season-confirm button:first-child{background:#a32c1a;color:white}
+.season-award{background:#193e48;color:#ffedc6;padding:16px 23px;border-left:6px solid #d9aa5d;margin:8px 0 15px}
+.season-medal{float:right;width:68px;height:68px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff0ac,#daa451 70%);color:#7e391e;border:5px double #925b27;box-shadow:0 0 0 3px #e2b455;line-height:65px;text-align:center;font-size:37px;margin:6px 10px}
+.season-award h2{color:#ffcf78}
+.season-line{display:grid;grid-template-columns:180px 1fr;border-top:1px solid #d5ba8b;padding:10px 0}
+.season-line b,.season-goal span{color:#95341e}
+.season-goal{padding:12px 18px;background:#f3e2bf;margin-top:12px}
+.season-goal button{float:right}
+.season-goal progress{display:block;width:100%;margin:9px 0;accent-color:#216464}
+.season p{margin:10px 0}

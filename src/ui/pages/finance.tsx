@@ -1,30 +1,42 @@
+import {SettlementBook} from './settlement-book'
+import { CashBook } from './cash-book'
 import React, { useMemo, useState } from 'react'
 import { useGameStore, t, formatMoney, formatDay } from '@ui/state/game-store'
 import type { TransactionCategory } from '@domain/enums'
 import type { ProjectCostAllocation } from '@domain/entities/project-cost-allocation'
-import { dayIndexToGregorian, gregorianToDayIndex } from '@domain/value-objects/day-index'
+import { dayIndexToGregorian } from '@domain/value-objects/day-index'
+import { createLoanPlan } from '@domain/value-objects/game-loan'
+import { TUNING } from '@content/tuning'
+import { getLocale } from '@i18n'
 
 const CATEGORIES: TransactionCategory[] = [
   'salary', 'office_rent', 'project_expense', 'marketing', 'sales_revenue',
   'customer_refund', 'platform_fee', 'contract_payment', 'tax', 'advance', 'severance',
+  'loan_proceeds', 'loan_repayment',
 ]
 
-/** 显示纪元口径：Day 0 = 2026-01-05（ADJ-12 S1-3 / ADJ-17 §2，与 formatDay 同源）。 */
-const DISPLAY_EPOCH = gregorianToDayIndex(2026, 1, 5)
 function monthKeyOf(day: number): string {
-  const g = dayIndexToGregorian(day + DISPLAY_EPOCH)
+  const g = dayIndexToGregorian(day)
   return `${g.year}-${String(g.month).padStart(2, '0')}`
 }
 
 interface Props {
+  initialLoan?:boolean
   onNavigate?: (route: string, param?: string) => void
 }
 
-export const Finance: React.FC<Props> = ({ onNavigate }) => {
+export const Finance: React.FC<Props> = ({ onNavigate,initialLoan=false }) => {
   const store = useGameStore()
   const { transactions, company, projects, financial, dayIndex, restartNewGame } = store
   const [filter, setFilter] = useState<TransactionCategory | 'all'>('all')
+  const [financeView,setFinanceView]=useState<'summary'|'products'|'settle'|'loan'|'ledger'>(initialLoan||company?.status==='bankrupt'?'loan':'summary')
   const [expandedTxId, setExpandedTxId] = useState<string | null>(null)
+  const loanTerms = TUNING.finance.smallLoan
+  const [selectedPrincipal, setSelectedPrincipal] = useState<number>(loanTerms.principalOptionsCents[0])
+  const activeLoan = company?.loan?.installments.some(payment => payment.paidDay === undefined) ? company.loan : undefined
+  const shownLoan = activeLoan ?? createLoanPlan('quote', dayIndex, selectedPrincipal, loanTerms.feeRate, loanTerms.months)
+  const outstanding = shownLoan.installments.reduce((sum, payment) => sum + (payment.paidDay === undefined ? payment.amountCents : 0), 0)
+  const formatExact = (cents: number) => new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100)
 
   const filtered = useMemo(() => {
     if (filter === 'all') return transactions
@@ -50,7 +62,8 @@ export const Finance: React.FC<Props> = ({ onNavigate }) => {
         .reduce((s, tx) => s + Math.abs(tx.amountCents), 0)
     return {
       month: key,
-      income: sum(['sales_revenue'], 'pos'),
+      income: sum(['sales_revenue','contract_payment'], 'pos'),
+      license: rows.filter(x=>x.referenceId?.startsWith('engine-license:')).reduce((s,x)=>s+x.amountCents,0),
       expense: rows.filter((tx) => tx.amountCents < 0).reduce((s, tx) => s + Math.abs(tx.amountCents), 0),
       salary: sum(['salary', 'severance'], 'neg'),
       projectCost: sum(['project_expense'], 'neg') + sum(['marketing'], 'neg'),
@@ -90,9 +103,14 @@ export const Finance: React.FC<Props> = ({ onNavigate }) => {
   const isBankrupt = company?.status === 'bankrupt' || crisisLevel === 'bankrupt'
   const inCrisis = crisisLevel === 'watch' || crisisLevel === 'warning' || crisisLevel === 'critical'
 
+  const modern = company?.openingScenario !== undefined && getLocale()==='zh-CN'
   return (
-    <div>
-      <div className="kpi-grid">
+    <div className={modern?'finance-workspace':undefined}>
+      {modern&&<div className="finance-tabs dashboard-tabs" role="group" aria-label="财务面板">
+        {([['summary','月度收支'],['products',company?.organization&&company.organization.founder!=='game'?'业务回本':'作品回本'],['settle','销售分账'],['loan','贷款与还款'],['ledger','交易流水']] as const).map(([id,label])=><button key={id} aria-pressed={financeView===id} onClick={()=>setFinanceView(id)}>{label}</button>)}
+      </div>}
+      {modern&&financeView==='settle'&&<SettlementBook/>}
+      {modern ? (financeView==='summary'||financeView==='products'?<CashBook view={financeView}/>:null) : <div className="kpi-grid">
         <div className="kpi-card">
           <div className="label">{t('finance.cashOnHand')}</div>
           <div className="value">{formatMoney(company?.cashBalanceCents ?? 0)}</div>
@@ -118,17 +136,56 @@ export const Finance: React.FC<Props> = ({ onNavigate }) => {
           <div className="label">{t('finance.net')}</div>
           <div className={`value ${summary.net >= 0 ? 'positive' : 'negative'}`}>{summary.net >= 0 ? '+' : ''}{formatMoney(summary.net)}</div>
         </div>
-      </div>
+      </div>}
+
+      {company && (!modern || financeView==='loan') && (
+        <section className="panel" aria-labelledby="small-loan-heading">
+          <h2 id="small-loan-heading">{t('finance.loan.title')}</h2>
+          {!activeLoan && (
+            <div className="form-row">
+              <label htmlFor="loan-principal">{t('finance.loan.principal')}</label>
+              <select id="loan-principal" value={selectedPrincipal} onChange={event => setSelectedPrincipal(Number(event.target.value))}>
+                {loanTerms.principalOptionsCents.map(cents => <option key={cents} value={cents}>{formatExact(cents)}</option>)}
+              </select>
+            </div>
+          )}
+          <p>
+            {t('finance.loan.interestTotal')}: {formatExact(shownLoan.feeCents)} ·{' '}
+            {t(activeLoan ? 'finance.loan.outstanding' : 'finance.loan.totalDue')}: {formatExact(outstanding)}
+          </p>
+          <details open={activeLoan || modern ? undefined : true}>
+            <summary>{t('finance.loan.schedule')}</summary>
+            <table className="data-table">
+              <thead><tr><th>{t('finance.loan.due')}</th><th>{t('finance.loan.amount')}</th><th>{t('finance.loan.status')}</th></tr></thead>
+              <tbody>
+                {shownLoan.installments.map(payment => (
+                  <tr key={payment.dueDay}>
+                    <td>{formatDay(payment.dueDay)}</td>
+                    <td>{formatExact(payment.amountCents)}</td>
+                    <td>{t(payment.paidDay !== undefined ? 'finance.loan.paid'
+                      : payment.dueDay <= dayIndex ? 'finance.loan.overdue' : 'finance.loan.upcoming')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+          {!activeLoan && (
+            <button className="btn" disabled={company.status !== 'active' && !(company.openingScenario && company.bankruptcyPhase==='restructuring')} onClick={() => store.takeSmallLoan(selectedPrincipal)}>
+              {t('finance.loan.accept')}
+            </button>
+          )}
+        </section>
+      )}
 
       {/* 危机状态区（§1.4）：状态徽标 + 原因码逐条 + 补救窗口（CrisisState 未接线 → 剩余天数 fail-closed） */}
-      <div className="panel" data-testid="finance-crisis">
+      {(!modern || (financeView==='loan' && inCrisis && !isBankrupt)) && <div className="panel" data-testid="finance-crisis">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <h2 style={{ margin: 0 }}>{t('finance.section.crisis')}</h2>
           <span className={`badge ${crisisLevel === 'critical' || isBankrupt ? 'negative' : crisisLevel === 'warning' ? 'paused' : ''}`} data-testid="finance-crisis-level">
             {t(`finance.crisis.${crisisLevel}`)}
           </span>
         </div>
-        {reasonCodes.length > 0 && (
+        {!modern && reasonCodes.length > 0 && (
           <ul data-testid="finance-crisis-reasons" style={{ fontSize: 12, marginTop: 8 }}>
             {reasonCodes.map((code, idx) => (
               <li key={`${code}-${idx}`}>
@@ -138,17 +195,17 @@ export const Finance: React.FC<Props> = ({ onNavigate }) => {
             ))}
           </ul>
         )}
-        {crisisLevel === 'critical' && !isBankrupt && (
+        {!modern && crisisLevel === 'critical' && !isBankrupt && (
           <div style={{ fontSize: 12, marginTop: 8 }} data-testid="finance-crisis-critical">
             {t('finance.crisis.remediation')}: <span data-testid="finance-remediation-days">—</span>
             {' · '}{t('finance.crisis.gap')}: {formatMoney(company?.cashBalanceCents ?? 0)}
             <p className="muted" style={{ fontSize: 11, margin: '4px 0 0' }}>{t('finance.crisis.andCondition')}</p>
           </div>
         )}
-        <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>{t('finance.crisis.history.unavailable')}</p>
+        <p className="muted" style={{ fontSize: 11, marginTop: 8 }}>{modern?'查看下一笔到期款项和每月固定开销。贷款会增加现金，也会产生还款义务。':t('finance.crisis.history.unavailable')}</p>
 
         {/* 补救行动：availableRemedies 内核未接线（OPEN-FIN-CRISIS-WIRING），展示静态入口 + 破产禁用 */}
-        {inCrisis && !isBankrupt && onNavigate && (
+        {!modern && inCrisis && !isBankrupt && onNavigate && (
           <div className="flex-gap" style={{ flexWrap: 'wrap', marginTop: 8 }} data-testid="finance-remediation-actions">
             <button className="btn btn-secondary btn-small" onClick={() => onNavigate('projects')}>{t('finance.remediation.descope')}</button>
             <button className="btn btn-secondary btn-small" onClick={() => onNavigate('employees')}>{t('finance.remediation.cutStaff')}</button>
@@ -156,10 +213,10 @@ export const Finance: React.FC<Props> = ({ onNavigate }) => {
             <p className="muted" style={{ fontSize: 11 }}>{t('finance.remediation.hint')}</p>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* GAME OVER（ADJ-12 S11-3）：破产 → 重开新档（清档回 P-01） */}
-      {isBankrupt && (
+      {isBankrupt && !company?.openingScenario && (
         <div className="panel" style={{ borderColor: '#b3423a' }} data-testid="finance-gameover">
           <h2 style={{ color: '#b3423a', margin: 0 }}>{t('finance.gameover.title')}</h2>
           <p className="muted" style={{ fontSize: 12 }}>{t('finance.gameover.hint')}</p>
@@ -170,7 +227,7 @@ export const Finance: React.FC<Props> = ({ onNavigate }) => {
       )}
 
       {/* 月度结算区（FIN §3.9 12 类三分映射，settlementDay 语义） */}
-      <div className="panel" data-testid="finance-monthly">
+      {!modern && <><div className="panel" data-testid="finance-monthly">
         <h2 style={{ marginTop: 0 }}>{t('finance.section.monthly')} · {monthly.month}</h2>
         <table className="data-table">
           <tbody>
@@ -178,6 +235,7 @@ export const Finance: React.FC<Props> = ({ onNavigate }) => {
             <tr><td>{t('finance.monthly.expense')}</td><td className="negative">-{formatMoney(monthly.expense)}</td></tr>
             <tr><td>{t('finance.monthly.salary')}</td><td>-{formatMoney(monthly.salary)}</td></tr>
             <tr><td>{t('finance.monthly.projectCost')}</td><td>-{formatMoney(monthly.projectCost)}</td></tr>
+            {!!monthly.license&&<tr><td>引擎授权收支净额</td><td>{formatMoney(monthly.license)}</td></tr>}
             <tr><td>{t('finance.monthly.productRevenue')}</td><td className="positive">+{formatMoney(monthly.productRevenue)}</td></tr>
             <tr><td>{t('finance.monthly.refund')}</td><td>-{formatMoney(monthly.refund)}</td></tr>
           </tbody>
@@ -211,9 +269,9 @@ export const Finance: React.FC<Props> = ({ onNavigate }) => {
             </tbody>
           </table>
         )}
-      </div>
+      </div></>}
 
-      <div className="panel">
+      {(!modern||financeView==='ledger')&&<div className="panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 12 }}>
           <h2>{t('finance.transactions')}</h2>
           <select value={filter} onChange={e => setFilter(e.target.value as TransactionCategory | 'all')}>
@@ -298,7 +356,7 @@ export const Finance: React.FC<Props> = ({ onNavigate }) => {
             </tbody>
           </table>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

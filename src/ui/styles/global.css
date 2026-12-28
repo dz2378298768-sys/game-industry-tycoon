@@ -331,15 +331,16 @@ table.data-table tr:hover td {
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 100vh;
+  min-height: 100dvh;
+  padding: 1.25rem;
   background: var(--navy-deep);
 }
 
 .welcome-card {
   background: var(--navy);
   border: 2px solid var(--gold);
-  padding: 40px;
-  max-width: 500px;
+  padding: clamp(1rem, 5vw, 2.5rem);
+  max-width: 660px;
   width: 100%;
 }
 
@@ -392,3 +393,31 @@ table.data-table tr:hover td {
   color: var(--gold);
   border-color: rgba(201, 168, 101, 0.55);
 }
+.opening-scenarios {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  border: 0;
+  padding: 0;
+  margin: 0 0 1rem;
+  gap: .5rem;
+}
+.opening-scenarios legend { margin-bottom: .5rem; font-weight: 650; }
+.opening-scenario {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: .65rem;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+  text-align: left;
+}
+.opening-scenario.selected { border-color: #c9a865; background: rgba(201,168,101,.12); }
+.opening-scenario strong, .opening-scenario small { display: block; }
+.opening-scenario small { margin-top: .3rem; line-height: 1.4; }
+.opening-goals { list-style: none; padding: 0; }
+.opening-goals li { padding-block: .2rem; }
+.opening-goals li::before { content: '○'; margin-right: .5rem; }
+.opening-goals li[data-done="true"]::before { content: '✓'; color: #70c698; }
+.rival-releases { line-height: 1.8; }
+.release-design-profile { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .5rem; padding: 0; list-style: none; }

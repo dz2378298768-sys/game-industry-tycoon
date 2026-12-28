@@ -6,15 +6,33 @@ import type { QualityProfile } from '@domain/value-objects'
 import type { SalesRecord } from './sales-record'
 
 export interface Product {
+  industryRef?: string
   id: string
+  sceneVersion?:number
+  launchSamples?:Record<string,Record<string,number>>
+  comparisonDesign?:string[]
   sourceProjectId: string
+  predecessorProductId?: string
+  launchMarketId?: string
+  publisher?:import('@content/industry-network').Deal
+  storefront?:import('@content/industry-network').Deal
+  partnerRate?:number
+  designOptionIds?: string[]
+  techId?: string
+  technicalPlan?: import('@content/platform-tech').TechnicalPlan
+  themeId?: string
+  reception?: {fit:number;wave:number;buzz:number;fatigue:number;crowd:number;loyalty:number;repeat:number;points:number}
+  tradedByScope?:Record<string,number>
+  audienceModel?: 1
+  openingForecast?: { low:number; high:number; competitors:number; referenceCents:number }
   companyId: string
   name: string
   genreId: string
   audienceSegmentIds: string[]
   supportedPlatformIds: string[]
+  firstSellingDay?: number
   launchDay: number              // 真实上市日（actualLaunchDay）
-  /** 上市价；null 表示未定价（上市时一律为 null，M2-D 由玩家首次定价写入） */
+  /** 上市价；null 表示旧发售流程尚未定价。 */
   launchPriceCents: number | null
   /** M2-D：当前挂牌价（成交价 = 挂牌价 ×(1-折扣率/100)，四舍五入）；缺省取 launchPriceCents */
   pricePerUnitCents?: number
@@ -27,6 +45,10 @@ export interface Product {
   defectLevel: number      // 0-100
   /** 最终总质量 = 100 - defectLevel（0-100） */
   finalQualityScore: number
+  press?:import('@content/product-critics').PressArchive
+  audienceImpact?:number
+  originalStudio?:string
+  inspirationId?:string
   reviewScore: number | null
   brandImpact: number
   lifecycleStage: ProductLifecycleStage

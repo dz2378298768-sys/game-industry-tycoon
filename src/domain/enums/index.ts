@@ -40,6 +40,8 @@ export type TransactionCategory =
   | 'advance'
   | 'severance'
   | 'asset_sale'
+  | 'loan_proceeds'
+  | 'loan_repayment'
 
 // ===== 退款来源 =====
 export type RefundSource = 'auto_window' | 'player_request'

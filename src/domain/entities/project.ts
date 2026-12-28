@@ -12,10 +12,30 @@ import type {
   QualityProfile,
 } from '@domain/value-objects'
 
+export interface DevelopmentPlan {
+  extensions?:number[]
+  size?:string
+  direction?:'open'|'guided'
+  productionWork: Record<'design' | 'programming' | 'art', number>
+  productionCostCents: number
+  testingCostCents: number
+  estimatedDays: number
+}
+
 export interface Project {
   id: string
   companyId: string
   name: string
+  productName?: string
+  founderLed?: boolean
+  developmentPlan?: DevelopmentPlan
+  inspirationId?:string
+  organizationUnitId?:string
+  techId?: string
+  technicalPlan?: import('@content/platform-tech').TechnicalPlan
+  themeId?: string
+  designOptionIds?: string[]
+  predecessorProductId?: string
   genreId: string
   audienceSegmentIds: string[]
   targetPlatformIds: string[]

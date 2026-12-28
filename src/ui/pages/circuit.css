@@ -1,0 +1,40 @@
+.masthead-subnav button.circuit-open{order:9;margin-left:auto;color:#10594f;border:1px solid #538073;background:#e2f1e4;padding:2px 9px;border-radius:5px;white-space:nowrap}
+.masthead-subnav:has(.circuit-open) button.season-open{margin-left:0}
+.circuit{width:min(880px,94vw);margin:auto;border:0;border-radius:14px;background:#fff9ea;color:#18324b;max-height:88vh;box-shadow:0 16px 64px #08132766;font-size:15px}
+.circuit::backdrop{background:#0a1930bb}
+.circuit header,.circuit-line,.circuit-card>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.circuit header{padding:14px 20px;background:#162c44;color:#ffe4a4}
+.circuit header h2{margin-right:auto}
+.circuit button,.circuit select{cursor:pointer;border:1px solid #b9ad98;border-radius:6px;background:#fffaf0;color:#20384f;font:inherit;font-weight:bold;padding:7px 12px}
+.circuit button:enabled:hover{outline:2px solid #e7774d}
+.circuit button[aria-pressed=true]{background:#ffd07b;color:#12263d;border-color:#f9bb68}
+.circuit-line{background:#eee4ce;padding:10px 20px}
+.circuit main,.circuit-pair{display:grid;grid-template-columns:240px minmax(0,1fr)}
+.circuit aside,.circuit section{max-height:60vh;overflow:auto;padding:20px;overflow-wrap:anywhere}
+.circuit aside{padding:10px;background:#eadfc9}
+.circuit aside button{width:100%;text-align:left;margin-bottom:6px}
+.circuit small{display:block;font-weight:500;font-size:13px}
+.circuit p{line-height:1.65;margin:14px 0}
+.circuit-card{padding:14px 16px;border-radius:8px;background:#f0e9d7;margin-bottom:10px;border-left:4px solid #298476;line-height:1.9}
+.circuit-card b{color:#086659}
+.circuit h2{font-size:22px}
+.circuit progress{width:100%;accent-color:#168672}
+.circuit button.go{background:#af3624;color:white;border:none;padding:10px 22px}
+.circuit button:disabled{opacity:.55;cursor:default}
+.circuit-pair{grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
+.circuit-pair label{min-width:0;color:#ffedc6;background:#183c50;padding:16px;border-radius:10px}
+.circuit-pair label+label{background:#763934}
+.circuit-pair select{width:100%;margin:8px 0}
+.circuit strong{font-size:26px}
+@media(max-width:1450px){.app-shell .masthead-subnav{column-gap:9px}.app-shell .masthead-subnav .business-switch{max-width:235px}}
+
+.rival-profile{background:linear-gradient(110deg,#15324b,#215859);color:#fff6dd;border-radius:10px;padding:14px;line-height:1.8}
+.rival-profile span{float:right;color:#ffcf79}
+.rival-profile b{font-size:18px}
+.rival-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rival-options>div{background:#ede5d1;padding:10px;border-radius:10px}
+.rival-options button{background:#156259;color:white;border:0;width:100%;margin-bottom:8px}
+.rival-options div+div button{background:#9d3c27}
+.rival-board small{line-height:1.55}
+.rival-board summary{cursor:pointer;color:#14645b}
+.rival-board h3{margin:12px 0}

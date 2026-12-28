@@ -64,12 +64,13 @@ describe('C1 content tables', () => {
     }
   })
 
-  it('C06 装机在峰值年等于 peakUnits，结束后 12 个月归零', () => {
-    const peakDay = gregorianToDayIndex(2015, 1, 1)
-    expect(platformInstallBaseUnits('digital_download', peakDay)).toBeGreaterThan(0)
-    const after = gregorianToDayIndex(2028, 1, 1)
-    expect(platformInstallBaseUnits('digital_download', after)).toBe(0)
-    expect(platformAvailability('digital_download', after)).toBe(0)
+  it('C06 老平台退市，史料末年后仍可通过数字渠道发售', () => {
+    const after = gregorianToDayIndex(2030, 1, 1)
+    expect(platformInstallBaseUnits('arcade_pre_1975', after)).toBe(0)
+    expect(platformAvailability('arcade_pre_1975', after)).toBe(0)
+    expect(platformInstallBaseUnits('digital_download', after)).toBeGreaterThan(0)
+    expect(platformAvailability('digital_download', after)).toBe(1)
+    expect(buildDemandScopesForDay({ dayIndex: after, platformIds: ['digital_download'] }).length).toBeGreaterThan(0)
   })
 
   it('C07 年度份额线性插值，边界 clamp', () => {

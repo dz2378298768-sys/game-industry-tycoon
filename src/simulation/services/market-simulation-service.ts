@@ -1,3 +1,8 @@
+import {inheritedTrust,backing} from '@content/following'
+import {capitalReach} from '@content/capital'
+import {rivalReach} from '@content/rivalry'
+import {circuitReach} from '@content/circuit'
+import {stackDistributionReach} from '@content/platform-tech'
 /**
  * MarketSimulationService —— M2-B 每日销售管线（DESIGN-M2-001-B v1.2 §10.3/§10.6）。
  *
@@ -10,20 +15,30 @@
  *
  * 不负责：定价、营销执行、退款兑现、生命周期推进、UI。
  */
+import {seasonReach} from '@content/season'
+import {houseReach} from '@content/house'
+import {brandReach} from '@content/imprint'
+import {momentum,coverage} from '@content/chronicle'
+import {spotlight} from '@content/legacy'
+import {reachFromInnovation} from '@content/innovation'
+import { audienceProfile } from '@content/audience-economy'
 import { TUNING } from '@content/tuning'
+import { audienceFit,reception } from '@content/theme-market'
 import genres from '@content/genres.json'
 import {
   buildDemandScopesForDay,
-  genreSegmentAffinity,
+
   referencePriceCents,
 } from '@content/c1-content'
 import {
   buildDailyDemand,
   computeAudienceUnits,
   computeLaunchAwarenessFloor,
+  scopeKeyOf,
 } from './demand-pool'
 import type { DemandProductInput, DemandScopeInput, DemandTuning } from './demand-pool'
 import { awarenessByScopeOf, rollupAwarenessByMarket } from './product-awareness'
+import { seedInitialAwareness } from '@content/market-inputs'
 import {
   getConsumerSegment,
   getPlatform,
@@ -68,6 +83,7 @@ import type {
   SalesWarning,
 } from './sales-types'
 import { NULL_MARKET_INPUT_PROVIDER } from './sales-types'
+import { studioWork } from '@content/studio-work'
 import type { WorldState } from './world-state'
 
 /** 重整清仓价：按 clearanceDiscountRatePercent 打折；正常产品原样。 */
@@ -274,10 +290,17 @@ export class MarketSimulationService {
 
     const platformIds = [...new Set(launched.flatMap((product) => product.supportedPlatformIds))]
     const scopes = buildDemandScopesForDay({ dayIndex, platformIds })
-    if (scopes.length === 0) return world
+    if (scopes.length === 0&&!launched.some(p=>p.technicalPlan?.consoleOwner)) return world
 
-    const brandById = new Map(world.companies.map((company) => [company.id, company.brand]))
+    const brandById = new Map(world.companies.map((company) => [company.id, company.brand+((company.trust??50)-50)*.25]))
     const productById = new Map(launched.map((product) => [product.id, product]))
+    const modern=world.companies.some(c=>c.isPlayer&&c.openingScenario)
+    const seller=world.companies.find(c=>c.isPlayer&&c.openingScenario&&c.studioEstablished)
+    const team=seller&&studioWork(seller,world.employees,launched,dayIndex)
+    const innovator=world.companies.find(c=>c.isPlayer)
+    const stores=ventures(innovator).filter(v=>v.kind==='platform'&&!v.closed&&v.ready<=dayIndex)
+    const storeFor=(p:Product)=>stores.find(v=>v.id===(availableDeal(p.storefront,dayIndex)?.venture??p.technicalPlan?.store))
+    const coupons=new Map(stores.map(v=>[v.id,v.community?.campaignBudget??0]))
     const demandProducts: DemandProductInput[] = []
 
     for (const product of launched) {
@@ -293,68 +316,85 @@ export class MarketSimulationService {
         })
         continue
       }
-      const segmentIds = product.audienceSegmentIds.filter((id) => isSegmentAvailable(id, dayIndex))
-      if (segmentIds.length === 0) continue
-      const availablePlatforms = product.supportedPlatformIds.filter((id) => isPlatformAvailable(id, dayIndex))
-      if (availablePlatforms.length === 0) continue
-
-      const affinity: Record<string, number> = {}
-      let affinitySum = 0
-      for (const segmentId of segmentIds) {
-        const value = genreSegmentAffinity(product.genreId, segmentId)
-        affinity[segmentId] = value
-        affinitySum += value
+      const input = this.demandProduct(product, dayIndex, priceCents, brandById.get(product.companyId) ?? 10)
+      if (input) {
+        if(modern) this.applyMarket(input,product,launched)
+        if(world.companies.some(c=>c.isPlayer&&c.stackVersion===2))input.scenarioReach=product.technicalPlan?.consoleOwner?1:stackDistributionReach(dayIndex,product.supportedPlatformIds[0])
+        const pub=availableDeal(product.publisher,dayIndex),shop=storeFor(product)
+        const links=product.technicalPlan?.networkLabel?ventures(world.companies.find(c=>c.id===product.companyId)).filter(v=>!v.closed&&(v.id===product.technicalPlan?.store||v.id===product.technicalPlan?.machine)):[]
+        if(pub||shop||links.length)input.scenarioReach=(input.scenarioReach??1)*(1+(pub?.boost??0)+Math.min(.35,Math.max(0,...links.filter(v=>v.kind==='hardware').map(v=>v.users))/2000))
+        if(shop)input.scenarioReach=(input.scenarioReach??1)*traffic(shop,product,dayIndex).reach
+        if(team?.boost&&team.recent.includes(product))input.scenarioReach=(input.scenarioReach??1)*(1+team.boost/team.recent.length)
+        if(innovator?.innovations?.length)input.scenarioReach=(input.scenarioReach??1)*reachFromInnovation(innovator,product,dayIndex,shop?.id,pub?.venture)
+        if(innovator?.legacy?.letters.length)input.scenarioReach=(input.scenarioReach??1)*spotlight(innovator,'game',product.id,dayIndex)*spotlight(innovator,'platform',shop?.id,dayIndex)*spotlight(innovator,'publishing',pub?.venture,dayIndex)
+        if(innovator?.capital?.length)input.scenarioReach=(input.scenarioReach??1)*capitalReach(innovator,product,dayIndex)
+        if(innovator?.rivalry)input.scenarioReach=(input.scenarioReach??1)*rivalReach(innovator,product,dayIndex)
+        if(innovator?.circuit?.length)input.scenarioReach=(input.scenarioReach??1)*circuitReach(innovator,product,dayIndex)
+        if(innovator?.season)input.scenarioReach=(input.scenarioReach??1)*seasonReach(innovator,product,dayIndex,shop?.id,pub?.venture)
+        if(innovator?.house)input.scenarioReach=(input.scenarioReach??1)*houseReach(innovator,product,dayIndex,world,shop?.id,pub?.venture)
+        if(innovator?.imprints)input.scenarioReach=(input.scenarioReach??1)*brandReach(innovator,product,dayIndex,shop?.id,pub?.venture)
+        if(innovator?.following){
+          const lift=[product.companyId===innovator.id?backing(innovator,'game',product.id,dayIndex):1,backing(innovator,'platform',shop?.id??'',dayIndex),backing(innovator,'publishing',pub?.venture??'',dayIndex)].find(x=>x!==1)
+          if(lift)input.scenarioReach=(input.scenarioReach??1)*lift
+        }
+        const history=innovator?.legacy?.chronicle
+        if(innovator&&history?.issues.length){
+          const effect=coverage(innovator,product,dayIndex,shop?.id,pub?.venture)
+          input.scenarioReach=(input.scenarioReach??1)*momentum(history.issues[0],product.genreId)*effect
+        }
+        demandProducts.push(input)
       }
-      const platformFit: Record<string, number> = {}
-      for (const platformId of availablePlatforms) platformFit[platformId] = 1
-      const reference = referencePriceCents(
-        product.genreId,
-        availablePlatforms[0]!,
-        segmentIds[0]!,
-      )
-      const genreMatch = segmentIds.length > 0 ? affinitySum / segmentIds.length : 0
-
-      demandProducts.push({
-        productId: product.id,
-        companyId: product.companyId,
-        status: 'active',
-        supportedPlatformIds: availablePlatforms,
-        audienceSegmentIds: segmentIds,
-        awarenessByScope: awarenessByScopeOf(product),
-        quality01: Math.max(0, Math.min(1, product.finalQualityScore / 100)),
-        brand01: Math.max(0, Math.min(1, (brandById.get(product.companyId) ?? 10) / 100)),
-        referencePriceCents: reference,
-        effectivePriceCents: priceCents,
-        genreAffinityBySegment: affinity,
-        platformFitByPlatform: platformFit,
-        launchAwarenessFloor: computeLaunchAwarenessFloor({
-          storeVisibility: 1,
-          genreMatch,
-          finalQualityScore: product.finalQualityScore,
-        }),
-        launchDay: product.launchDay,
-        clearanceAvailability: product.clearanceDiscountRatePercent ? 0.7 : 1,
-      })
     }
 
     if (demandProducts.length === 0) return world
+    const machines=consoles(world.companies.find(c=>c.isPlayer))
+    const consoleId=(p:DemandProductInput)=>productById.get(p.productId)?.technicalPlan?.consoleOwner?productById.get(p.productId)?.technicalPlan?.deviceId:undefined
+    const shared=machines.length?scopes.map(scope=>{
+      const allocated=machines.filter(v=>v.region===scope.marketId&&asDevice(v,dayIndex).bucket===scope.platformId).reduce((s,v)=>s+v.users,0)
+      return allocated?{...scope,installBaseUnits:Math.max(0,scope.installBaseUnits-allocated/Math.max(.0001,scope.marketShare))}:scope
+    }):scopes
     const demand = buildDailyDemand({
       dayIndex,
-      scopes,
-      products: demandProducts,
+      scopes:shared,
+      products: machines.length?demandProducts.filter(p=>!consoleId(p)):demandProducts,
       ...(this.deps.demandTuning ? { tuning: this.deps.demandTuning } : {}),
     })
 
+    // Each console competes inside its installed base. A successor can also run older software.
+    for(const v of machines){
+      const titles=demandProducts.filter(p=>consoleId(p)===v.id)
+      if(!titles.length)continue
+      const installed=audience(machines,v.id)
+      const local=scopes.filter(s=>s.marketId===v.region&&titles.some(p=>p.supportedPlatformIds.includes(s.platformId))).map(s=>({...s,installBaseUnits:installed,marketShare:1,segmentShare:1,consoleCatalog:true}))
+      for(const title of titles)for(const platformId of title.supportedPlatformIds)for(const segmentId of title.audienceSegmentIds){
+        if(!local.some(s=>s.platformId===platformId&&s.segmentId===segmentId))local.push({marketId:v.region,platformId,segmentId,installBaseUnits:installed,marketShare:1,segmentShare:1,activityRate:.45,consoleCatalog:true})
+      }
+      const sales=buildDailyDemand({dayIndex,scopes:local,products:titles,...(this.deps.demandTuning?{tuning:this.deps.demandTuning}:{})})
+      demand.scopes.push(...sales.scopes)
+    }
     interface AggregateRow {
       productId: string
       marketId: string
       platformId: string
       units: number
     }
+    const traded = new Map<string,Record<string,number>>()
     const aggregates = new Map<string, AggregateRow>()
     for (const scope of demand.scopes) {
       for (const row of scope.rows) {
         if (row.allocatedUnits <= 0) continue
+        const system=productById.get(row.productId)?.technicalPlan
+        if(system?.consoleOwner){
+          const counts=traded.get(row.productId)??demandProducts.find(d=>d.productId===row.productId)?.tradedByScope??{}
+          const remaining=audience(machines,system.deviceId)-Object.values(counts).reduce((n,t)=>n+t,0)
+          if(remaining<=0)continue
+          row.allocatedUnits=Math.min(row.allocatedUnits,remaining)
+        }
+        if(modern){
+          const counts=traded.get(row.productId)??{...demandProducts.find(d=>d.productId===row.productId)?.tradedByScope}
+          counts[scope.scopeKey]=(counts[scope.scopeKey]??0)+row.allocatedUnits
+          traded.set(row.productId,counts)
+        }
         const key = `${row.productId}:${scope.marketId}:${scope.platformId}`
         const existing = aggregates.get(key)
         if (existing) existing.units += row.allocatedUnits
@@ -382,7 +422,14 @@ export class MarketSimulationService {
 
       const grossRevenueCents = aggregate.units * priceCents
       const fee = resolvePlatformFeeRate(aggregate.platformId, platform.platformFee, this.tuning)
-      const platformFeeCents = computePlatformFee(grossRevenueCents, fee.rate)
+      const store=storeFor(product)
+      const channel=store?sliceOrders(store,product,dayIndex,aggregate.units,priceCents,coupons.get(store.id)??0):undefined
+      if(channel)coupons.set(channel.id,(coupons.get(channel.id)??0)-channel.rebate)
+      // Only orders outside the independent store pay the default distribution fee.
+      const publicGross=(aggregate.units-(channel?.units??0))*priceCents
+      const otherRate=(product.partnerRate??0)+(availableDeal(product.publisher,dayIndex)?.rate??0)
+      const allocations=modern?allocate(product,dayIndex,aggregate.units,priceCents,fee.rate,channel):undefined
+      const platformFeeCents=allocations?allocations.reduce((sum,a)=>sum+a.amount,0):(channel?.fee??0)+Math.round(publicGross*(product.technicalPlan?.store||product.technicalPlan?.consoleOwner?0:fee.rate)+grossRevenueCents*otherRate)
       const refundRate = computeRefundRate(product.defectLevel, this.tuning)
       const record: SalesRecord = {
         id: recordId,
@@ -390,7 +437,7 @@ export class MarketSimulationService {
         dayIndex,
         marketId: aggregate.marketId,
         platformId: aggregate.platformId,
-        grossUnits: aggregate.units,
+        ...(allocations?.length?{allocations}:{}),...(channel?{channel}:{}),grossUnits: aggregate.units,
         unitPriceAtSaleCents: priceCents,
         grossRevenueCents,
         platformFeeCents,
@@ -420,6 +467,7 @@ export class MarketSimulationService {
       if (!records || records.length === 0) return product
       const productScopes = scopes.filter(
         (scope) =>
+          (product.launchMarketId === undefined || product.launchMarketId === scope.marketId) &&
           product.supportedPlatformIds.includes(scope.platformId) &&
           product.audienceSegmentIds.includes(scope.segmentId),
       )
@@ -437,7 +485,11 @@ export class MarketSimulationService {
       return {
         ...product,
         salesByPeriod: [...product.salesByPeriod, ...records],
+        ...(modern?{tradedByScope:traded.get(product.id)!}:{}),
         awarenessByScope: awarenessScope,
+        ...(modern&&product.sceneVersion===2&&[1,7].includes(dayIndex-product.launchDay)?{
+          launchSamples:{...product.launchSamples,[dayIndex-product.launchDay]:{...traded.get(product.id)}}
+        }:{}),
         awarenessByMarket: awareness,
         version: product.version + 1,
         updatedAt: dayIndex,
@@ -449,6 +501,129 @@ export class MarketSimulationService {
       products: nextProducts,
       refundBatches: [...world.refundBatches, ...batches],
     }
+  }
+
+  private applyMarket(input:DemandProductInput,p:Product,catalog:Product[]){
+    input.marketModel=true
+    input.modelReach=true
+    input.distinctiveness=novelty(p.genreId,p.designOptionIds,p.techId,catalog,p.id,p.launchMarketId)
+    if(p.tradedByScope){ input.tradedByScope=p.tradedByScope; return }
+    // Old saves contain market totals only. Distribute past sales once, with no invented reviews.
+    const counts:Record<string,number>={}
+    for(const r of p.salesByPeriod){
+      const n=p.audienceSegmentIds.length
+      p.audienceSegmentIds.forEach((id,i)=>{
+        const key=[r.marketId,r.platformId,id].join(':')
+        counts[key]=(counts[key]??0)+Math.floor(r.grossUnits/n)+(i<r.grossUnits%n?1:0)
+      })
+    }
+    input.tradedByScope=counts
+  }
+
+  private demandProduct(product: Product, dayIndex: number, priceCents: number, brand: number): DemandProductInput | null {
+    const segments = product.audienceSegmentIds.filter(id => isSegmentAvailable(id, dayIndex))
+    const platforms = product.supportedPlatformIds.filter(id => isPlatformAvailable(id, dayIndex))
+    if (segments.length === 0 || platforms.length === 0) return null
+    const affinity = Object.fromEntries(segments.map(id => [id, audienceFit(product.genreId, id, product.audienceModel ? product.designOptionIds : undefined,product.reception,product.techId,product.sceneVersion?product.themeId:undefined)]))
+    const genreMatch = Object.values(affinity).reduce((sum, value) => sum + value, 0) / segments.length
+    return {
+      modelReach: product.audienceModel===1, productId: product.id, companyId: product.companyId, status: 'active',
+      ...(product.launchMarketId ? { launchMarketId: product.launchMarketId } : {}),
+      supportedPlatformIds: platforms, audienceSegmentIds: segments,
+      awarenessByScope: awarenessByScopeOf(product),
+      quality01: Math.max(0, Math.min(1, product.finalQualityScore / 100)),
+      brand01: Math.max(0, Math.min(1, brand / 100)),
+      referencePriceCents: referencePriceCents(product.genreId, platforms[0]!, segments[0]!),
+      effectivePriceCents: priceCents, genreAffinityBySegment: affinity,
+      launchAwarenessFloor: computeLaunchAwarenessFloor({ storeVisibility: 1, genreMatch, finalQualityScore: product.finalQualityScore }),
+      launchDay: product.launchDay,
+      clearanceAvailability: product.clearanceDiscountRatePercent ? 0.7 : 1,
+    }
+  }
+
+  estimateOpeningSales(world: WorldState, params: {
+    companyId: string; marketId: string; partnerRate?:number;network?:import('@content/platform-tech').TechnicalPlan;selfHosted?:boolean;distributionBoost?:number;genreId: string; platformId: string; segmentIds: string[]
+    releaseDay?: number; projectedQuality?: number; techId?:string; themeId?:string; predecessorProductId?:string; designOptionIds?: string[]; priceCents?: number
+  }) {
+    const dayIndex = params.releaseDay ?? world.currentDayIndex
+    const scopes = buildDemandScopesForDay({
+      dayIndex, platformIds: [params.platformId], marketIds: [params.marketId], segmentIds: params.segmentIds,
+    })
+    const system=params.network?.consoleOwner?params.network.deviceId:undefined
+    if(system)for(const segmentId of params.segmentIds){
+      if(!scopes.some(s=>s.segmentId===segmentId))scopes.push({marketId:params.marketId,platformId:params.platformId,segmentId,installBaseUnits:0,activityRate:.45,marketShare:1,segmentShare:1,consoleCatalog:true})
+    }
+    if (scopes.length === 0) return null
+    if(system)for(const scope of scopes){
+      scope.installBaseUnits=audience(consoles(world.companies.find(c=>c.isPlayer)),system)
+      scope.marketShare=1
+      scope.segmentShare=1;scope.consoleCatalog=true
+    }
+    const company = world.companies.find(candidate => candidate.id === params.companyId)
+    if (!company) return null
+    const team=studioWork(company,world.employees,world.products,dayIndex)
+    const count=team.recent.length+(team.recent.some(p=>p.launchDay===dayIndex)?0:1)
+    const reach=system?1:company.stackVersion===2?stackDistributionReach(dayIndex,params.platformId):1
+    const demo=reach*(company.openingScenario?1+team.boost/Math.max(1,count):1)
+    const reference = referencePriceCents(params.genreId, params.platformId, scopes[0]!.segmentId)
+    const brandById = new Map(world.companies.map(candidate => [candidate.id, candidate.brand]))
+    const catalog = world.products.flatMap(product => {
+      if((product.technicalPlan?.consoleOwner?product.technicalPlan.deviceId:undefined)!==system)return []
+      if (product.status !== 'active' || product.lifecycleStage === 'retired' || product.launchDay > dayIndex) return []
+      const price = salePriceCents(product)
+      if (price === null) return []
+      const input = this.demandProduct(product, dayIndex, price, brandById.get(product.companyId) ?? 10)
+      if(input && company.openingScenario)this.applyMarket(input,product,world.products)
+      if(input&&company.stackVersion===2)input.scenarioReach=product.technicalPlan?.consoleOwner?1:stackDistributionReach(dayIndex,product.supportedPlatformIds[0])
+      return input ? [input] : []
+    })
+    const scopeIds = scopes.map(scopeKeyOf)
+    const competitors = catalog.filter(product => product.companyId !== company.id &&
+      product.supportedPlatformIds.includes(params.platformId) &&
+      (!product.launchMarketId || product.launchMarketId === params.marketId) &&
+      scopeIds.some(id => product.awarenessByScope[id] !== undefined)).length
+    const response=params.themeId ? reception(world.products,params.marketId,dayIndex,params.genreId,params.themeId,params.designOptionIds??[],params.predecessorProductId,params.techId) : undefined
+    if(response&&company.following&&params.predecessorProductId){
+      const prior=world.products.find(p=>p.companyId===company.id&&p.id===params.predecessorProductId)
+      if(prior){
+        const carry=inheritedTrust(company,world.products,prior,params.marketId,params.platformId,[...params.segmentIds],dayIndex)
+        response.points+=(carry??response.loyalty)-response.loyalty
+        response.loyalty=carry??response.loyalty
+
+      }
+    }
+    const affinity = Object.fromEntries(params.segmentIds.map(id => [id, audienceFit(params.genreId, id, params.designOptionIds,response,params.techId,params.themeId)]))
+    const genreMatch = Object.values(affinity).reduce((sum, value) => sum + value, 0) / params.segmentIds.length
+    const solve = (quality: number, scenarioReach=1) => {
+      const prior=params.predecessorProductId ? world.products.find(p=>p.id===params.predecessorProductId && p.companyId===company.id) : undefined
+      const inherited=(prior?.awarenessByMarket[params.marketId]??0)*TUNING.project.sequelAwarenessShare
+      const releaseBrand=company.openingScenario?company.brand:Math.min(100,company.brand+Math.round(quality/10))
+      const awareness = Math.min(1,(seedInitialAwareness(releaseBrand, dayIndex, params.marketId)[params.marketId] ?? 0)+inherited)
+      const draft: DemandProductInput = {
+        marketModel:!!company.openingScenario,scenarioReach:scenarioReach*demo*(1+(params.distributionBoost??0)),distinctiveness:novelty(params.genreId,params.designOptionIds,params.techId,world.products,'',params.marketId),
+        modelReach: Boolean(params.designOptionIds), productId: 'release-preview', companyId: company.id, status: 'active', launchMarketId: params.marketId,
+        supportedPlatformIds: [params.platformId], audienceSegmentIds: params.segmentIds,
+        awarenessByScope: Object.fromEntries(scopeIds.map(id => [id, awareness])),
+        quality01: quality / 100, brand01: releaseBrand / 100,
+        referencePriceCents: reference, effectivePriceCents: params.priceCents ?? reference, genreAffinityBySegment: affinity,
+        launchAwarenessFloor: computeLaunchAwarenessFloor({ storeVisibility: 1, genreMatch, finalQualityScore: quality }),
+        launchDay: dayIndex,
+      }
+      return buildDailyDemand({
+        dayIndex, scopes, products: [...catalog, draft],
+        ...(this.deps.demandTuning ? { tuning: this.deps.demandTuning } : {}),
+      }).scopes.reduce((sum, scope) => sum + (scope.rows.find(row => row.productId === draft.productId)?.allocatedUnits ?? 0), 0)
+    }
+    const quality = params.projectedQuality
+    const numbers = quality === undefined ? [solve(55), solve(85)] : [solve(Math.max(0, quality - 4)), solve(Math.min(100, quality + 4))]
+    if(company.openingScenario){
+      const lo=solve(Math.max(0,(quality??70)-8),.78),hi=solve(Math.min(100,(quality??70)+6),1.22)
+      const step=Math.pow(10,Math.max(0,Math.floor(Math.log10(Math.max(1,hi)))-1))
+      numbers.splice(0,numbers.length,Math.floor(lo/step)*step,Math.ceil(hi/step)*step)
+    }
+    const fee = resolvePlatformFeeRate(params.platformId, getPlatform(params.platformId)?.platformFee, this.tuning)
+    const netUnit = Math.round((params.priceCents ?? reference) * (1-(params.selfHosted?0:fee.rate)-(params.partnerRate??0))*10000)/10000
+    return { response, netUnit, audience:Math.round(scopes.reduce((s,x)=>s+audienceProfile(x,dayIndex).active,0)), low: Math.min(...numbers), high: Math.max(...numbers), priceCents: reference, competitors }
   }
 
   private computeProductDay(product: Product, dayIndex: number): CreatedRecord[] {
@@ -471,7 +646,9 @@ export class MarketSimulationService {
       return []
     }
 
-    const markets = Object.keys(product.awarenessByMarket).sort()
+    const markets = Object.keys(product.awarenessByMarket)
+      .filter(id => product.launchMarketId === undefined || product.launchMarketId === id)
+      .sort()
     if (markets.length === 0) return []
 
     const segments = product.audienceSegmentIds.filter((id) => isSegmentAvailable(id, dayIndex))
@@ -777,6 +954,16 @@ export class MarketSimulationService {
             description: `Sales revenue ${record.id}`,
           })
         }
+        const system=product.technicalPlan
+        if(system?.consoleOwner&&system.consoleOwner!==product.companyId){
+          const royalty=Math.floor(record.grossRevenueCents*system.channelRate)
+          if(royalty>0)commands.push({companyId:system.consoleOwner,day:record.dayIndex,category:'contract_payment',amountCents:royalty,referenceId:system.deviceId,idempotencyKey:'console:'+record.id,description:system.deviceLabel+' · 《'+product.name+'》授权分成'})
+        }
+        for(const deal of [availableDeal(product.publisher,record.dayIndex),availableDeal(product.storefront,record.dayIndex)]){
+          if(!deal||deal.owner===product.companyId)continue
+          const amountCents=deal===product.storefront?(record.channel?.fee??0):Math.floor(record.grossRevenueCents*deal.rate)
+          if(amountCents>0)commands.push({companyId:deal.owner,day:record.dayIndex,category:'contract_payment',amountCents,referenceId:deal.venture,idempotencyKey:'split:'+deal.venture+':'+record.id,description:'《'+product.name+'》'+(deal===product.publisher?'发行':'平台')+'分成'})
+        }
         if (record.platformFeeCents > 0) {
           commands.push({
             idempotencyKey: `platform-fee:${record.productId}:${record.marketId}:${record.platformId}:${record.dayIndex}`,
@@ -793,3 +980,16 @@ export class MarketSimulationService {
     return commands
   }
 }
+
+function novelty(genre:string,options:readonly string[]|undefined,tech:string|undefined,all:Product[],self:string,region?:string){
+ const distinctive=!!tech || options?.[3]==='innovation-advanced'
+ if(!distinctive)return 0
+ const peers=all.filter(p=>p.id!==self&&p.status==='active' && p.genreId===genre && (!region||!p.launchMarketId||p.launchMarketId===region) &&
+  (tech?p.techId===tech:p.designOptionIds?.[3]==='innovation-advanced'))
+ return (tech&&tech!==genre?.94:.48)/(1+peers.length)
+}
+
+import {allocate} from '@content/settlement'
+import {consoles,audience,asDevice} from '@content/console-design'
+import {traffic,sliceOrders} from '@content/platform-ecosystem'
+import {availableDeal,ventures} from '@content/industry-network'

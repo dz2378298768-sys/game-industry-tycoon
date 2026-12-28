@@ -1,0 +1,26 @@
+
+.agenda .hot-genre{background:#fae4b6;border-left:5px solid #b33727;padding:8px 13px;margin:0 0 10px}
+.agenda .premiere{padding:16px 20px;max-height:68vh;overflow:auto;min-height:325px}
+.event-cover{padding:12px 18px;background:repeating-linear-gradient(130deg,#fff1 0 3px,transparent 3px 16px),linear-gradient(105deg,#18344d,#1d6962);border:3px double #cbae75;color:#fff6d2;border-radius:9px;margin-bottom:12px}
+.event-cover h2{font:900 24px/1.25 SimSun,serif;margin:4px 0;color:#ffdb93}
+.event-cover p,.premiere p{margin:7px 0}
+.event-offers{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.agenda .event-offers button{text-align:left;padding:14px;border-top:4px solid #b04b2b}
+.agenda .event-offers button+button{border-color:#29685b}
+.agenda .event-offers small,.agenda .premiere small{display:block;font-weight:normal;font-size:14px;margin-top:4px}
+.agenda .premiere button{margin:2px 4px 2px 0}
+.agenda .premiere .prem-main,.agenda .premiere button[aria-pressed=true]{background:#1b544c;color:white}
+.prem-step{display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;padding:4px;border-bottom:1px solid #decdab}
+.prem-step b{color:#953d25}
+.premiere select{padding:6px;border-radius:6px;font:inherit;background:#fffdf2;max-width:80%}
+.season-log{padding:10px 0;border-top:1px solid #c9b690}
+.agenda header{gap:7px}
+.agenda header button{padding:6px 9px}
+.agenda .event-ping{color:#8f3019;background:#ffdc99;margin:3px 0}
+
+@media(max-height:800px){
+ .agenda .premiere{padding:10px 18px;max-height:calc(94vh - 118px)}
+ .premiere .event-cover{padding:7px 14px;margin-bottom:6px}
+ .premiere .prem-step{padding:2px 4px}
+ .agenda .premiere button{padding:5px 10px}
+}

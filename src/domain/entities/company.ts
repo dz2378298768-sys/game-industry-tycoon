@@ -1,4 +1,6 @@
 import type { BankruptcyPhase, GrowthStage, CompanyStatus, CompanyPersona } from '@domain/enums'
+import type { GameLoan } from '@domain/value-objects/game-loan'
+import type { OpeningScenario } from '@content/opening-scenarios'
 
 export interface CompanyAssetSale {
   assetId: string
@@ -8,12 +10,44 @@ export interface CompanyAssetSale {
 }
 
 export interface Company {
+  industryVersion?: 'R03'
+  office?:import('@content/office').Office
+  centers?:import('@content/capital').Centers
+  capital?:import('@content/capital').Capital[]
+  rivalry?:import('@content/rivalry').Rivalry
+  circuit?:import('@content/circuit').Circuit[]
+  following?:import('@content/following').Following
+  season?:import('@content/season').Season
+  house?:import('@content/house').House
+  imprints?:import('@content/imprint').LineBook
+  legacy?:import('@content/legacy').Legacy
+  innovations?:import('@content/innovation').Innovation[]
+  stackVersion?: 2
+  technicalKnowledge?:string[]
+  industryRef?: string
+  engineLab?: import('@content/engine-business').EngineLab
+  distribution?:Record<string,number>
   id: string
   name: string
   foundingDay: number              // dayIndex
   cityId: string
+  startingMarketId?: string
+  loan?: GameLoan
+  openingScenario?: OpeningScenario
+  tutorialCompletedDay?: number
+  archivedDay?: number
+  organization?: import('@content/organization').Organization
+  lastReviewId?:string
+  notebook?:import('@content/storyboard').Notebook
+  nextConcept?:{source:string;options:string[]}
+  learnedFromReview?:boolean
+  followedTrend?:{product:string;day:number}
+  studioEstablished?: boolean
   industryStartYear: number
+  trust?:number
   brand: number                    // 0-100
+  technologies?: string[]
+  research?: { id:string; started:number; finish:number }
   technologyCapacity: number       // 0-100
   managementCapacity: number       // 0-100
   /**
@@ -64,6 +98,7 @@ export function createNewCompany(params: {
   id: string
   name: string
   cityId: string
+  startingMarketId?: string
   foundingDay: number
   cashCents?: number
   brand?: number
@@ -76,6 +111,7 @@ export function createNewCompany(params: {
     name: params.name,
     foundingDay: params.foundingDay,
     cityId: params.cityId,
+    ...(params.startingMarketId ? { startingMarketId: params.startingMarketId } : {}),
     // 行业起始年占位：使用 1970（DayIndex=0 对应年）
     industryStartYear: 1970,
     brand: params.brand ?? 10,

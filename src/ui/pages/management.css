@@ -1,0 +1,53 @@
+.masthead-subnav .manage-open{order:8;margin-left:auto;border-radius:5px;border:1px solid #a0682c;color:#75381c;background:#fff0cd;padding:2px 8px;white-space:nowrap}
+.masthead-subnav:has(.manage-open) .circuit-open{margin-left:0}
+dialog.manage{width:min(900px,95vw);max-height:94vh;margin:auto;border:none;border-radius:14px;background:#fff8e7;color:#142c44;box-shadow:0 16px 64px #081d3188;font:15px/1.5 "Microsoft YaHei",sans-serif}
+.manage::backdrop{background:#101e33bf}
+.manage header,.manage-growth{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 18px}
+.manage header{background:#172c44;color:#ffdf9f}
+.manage header strong{font-size:21px}
+.manage header span,.manage-growth div{margin-right:auto}
+.manage button,.manage input{border:1px solid #b9ac91;background:#fffaee;font:inherit;color:#132f46;border-radius:6px;padding:6px 12px}
+.manage button{cursor:pointer;font-weight:700}
+.manage button:disabled{opacity:.5;cursor:default}
+.manage button:enabled:hover{outline:2px solid #d28145}
+.manage-growth{background:#eee1c4;gap:6px}
+.manage-growth span{display:inline-block;padding:5px 10px;border-radius:5px;font-weight:700;font-size:14px}
+.manage-growth span[aria-current=true],.manage button[aria-pressed=true]{background:#184254;color:#ffefc9}
+.manage main{display:grid;grid-template-columns:208px 1fr}
+.manage section,.manage aside{padding:16px;max-height:55vh;overflow:auto;overflow-wrap:anywhere}
+.manage aside{background:#f2e9d5}
+.manage aside button{width:100%;text-align:left;margin:6px 0}
+.manage small{display:block;font-size:13px;font-weight:400}
+.manage-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+.manage-pair button{text-align:left;padding:10px 14px}
+.manage input{display:block;width:100%;background:white}
+.manage-preview{border-left:4px solid #087361;padding:10px;background:#def0df;margin:10px 0}
+.manage section p{margin:10px 0}
+.manage button.manage-start{background:#af3220;color:white;margin-right:10px}
+.manage footer{padding:10px 18px;background:#1c384b;color:#ffedbb}
+.manage-entry{padding:8px;border-bottom:1px solid #cdbd99}
+.manage-entry small{color:#15655a}
+@media(max-width:1450px){.app-shell .masthead-subnav{column-gap:7px}.app-shell .masthead-subnav .business-switch{max-width:175px}.app-shell .masthead-subnav .sales-link{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+.manage .manage-options{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:13px;margin-top:7px}
+.manage .manage-options input{width:auto;display:inline;vertical-align:middle}
+.manage .manage-options label:has(:disabled){color:#776e61}
+@media(max-height:760px){.manage main section{max-height:61vh;padding:10px 14px}.manage .manage-pair button{padding:6px 10px}.manage .manage-preview,.manage section p{margin:6px 0}}
+
+dialog.manage{width:min(1030px,96vw)}
+.manage .portfolio{padding:12px 18px;max-height:60vh;overflow:auto}
+.portfolio-top,.manage button.portfolio-row{display:grid;align-items:center;gap:12px}
+.portfolio-top{grid-template-columns:auto auto 1fr;margin-bottom:8px}
+.portfolio-top span:last-child{text-align:right}
+.manage button.portfolio-row{grid-template-columns:1fr 1.12fr 1.65fr 1.9fr 14px;width:100%;text-align:left;border:1px solid #dacbad;border-left:5px solid #257a70;margin-bottom:6px;padding:9px 12px;background:#fffcf3}
+.manage .portfolio-row[data-alert=true]{border-left-color:#bd3b21;background:#ffecda}
+.manage .portfolio-row[data-alert=true] span:nth-child(4){color:#952c16}
+.portfolio-row span{min-width:0}
+.portfolio-row small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.manage .portfolio-row span:last-child{font-size:22px}
+@media(max-height:760px){.manage button.portfolio-row{padding:5px 10px}.manage main aside{padding:8px 14px;max-height:61vh}.manage aside button{margin:3px 0}.manage .manage-options{font-size:12px}}
+
+.vacancy-strip{display:flex;flex-wrap:wrap;align-items:center;gap:5px;background:#fae2c4;color:#922815;padding:6px 10px;border-left:4px solid #a1321e}
+.vacancy-strip .btn{padding:3px 8px;font-size:13px}
+.manage .portfolio-top{font-size:14px}
+.app-shell .top-bar .studio-brand:has(.pulse-notice) h1{visibility:hidden}
+.app-shell .top-bar .studio-brand:has(.pulse-notice) .pulse-trigger:hover .pulse-notice{display:block}

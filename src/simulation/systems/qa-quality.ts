@@ -26,7 +26,9 @@ import {
  */
 
 /** 三项生产学科的平均剩余完成度（0-1） */
-export function averageRemainingProductionRatio(project: Project): number {
+type ProductionQuality = Pick<Project, 'qualityEstimate' | 'workTotalByDiscipline' | 'workRemainingByDiscipline'>
+
+export function averageRemainingProductionRatio(project: ProductionQuality): number {
   const total = PRODUCTION_DISCIPLINES.reduce(
     (sum, d) => sum + (1 - completionRatio(project, d)),
     0,
@@ -35,11 +37,11 @@ export function averageRemainingProductionRatio(project: Project): number {
 }
 
 /** 提前进入 QA 的额外缺陷惩罚（缺陷点） */
-export function computeEarlyEntryPenalty(project: Project): number {
+export function computeEarlyEntryPenalty(project: ProductionQuality): number {
   return averageRemainingProductionRatio(project) * TUNING.qa.earlyEntryPenaltyFactor
 }
 
-export function computeInitialDefectLevel(project: Project): number {
+export function computeInitialDefectLevel(project: ProductionQuality): number {
   const productionQuality = averageQuality(project.qualityEstimate)
   return clamp(
     Math.round(100 - productionQuality + computeEarlyEntryPenalty(project)),
@@ -82,7 +84,7 @@ export function snapshotQualityProfile(project: Project): QualityProfile {
 
 /** 质量估算的每日增长（制作阶段调用） */
 export function growQualityEstimate(
-  project: Project,
+  project: Pick<Project, 'qualityEstimate'>,
   daily: { design: number; programming: number; art: number },
 ): QualityProfile {
   const q = project.qualityEstimate

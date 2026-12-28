@@ -27,13 +27,14 @@ describe('P-05 hire 页（候选池 + 确认卡 + 影响预览）', () => {
     return gw
   }
 
-  it('候选池卡片列表：非空池（懒引导补足）、按学科分组、月薪双写 $X = X cents', () => {
+  it('候选池卡片列表：非空池（懒引导补足）、按学科分组、月薪按美元显示', () => {
     boot()
     render(<Hire onNavigate={vi.fn()} />)
     const cards = screen.getAllByTestId('candidate-card')
     expect(cards.length).toBeGreaterThan(0)
     const text = document.body.textContent ?? ''
-    expect(text).toMatch(/\$[\d,]+ = \d+ cents/)
+    expect(text).toMatch(/期望月薪: \$[\d,]+/)
+    expect(text).not.toContain("cents")
   })
 
   it('确认卡明示中介费（一次性）与月薪承诺；影响预览展示可用现金/跑道 前→后', () => {
@@ -67,7 +68,7 @@ describe('P-05 hire 页（候选池 + 确认卡 + 影响预览）', () => {
     const before = useGameStore.getState().financial
     fireEvent.click(screen.getAllByTestId('candidate-card')[0]!)
     fireEvent.click(screen.getByTestId('recruit-confirm'))
-    expect(screen.getByTestId('recruit-confirm').textContent).toContain('确认不可逆？')
+    expect(screen.getByTestId('recruit-confirm').textContent).toContain('支付中介费并入职')
     fireEvent.click(screen.getByTestId('recruit-confirm'))
     await2()
     function await2() { /* 同步流：refresh 在 recruitFromCandidate 内完成 */ }
@@ -133,11 +134,11 @@ describe('P-05 employees 页（KPI / 口径说明 / 成长降级态 / 缺口对�
     return gw
   }
 
-  it('页首 KPI：月薪承诺合计 > 0（承诺注册表派生）；已兑现工资（账本流水派生）', () => {
+  it('页首 KPI：在职员工月薪 > 0（承诺注册表派生）；已兑现工资（账本流水派生）', () => {
     bootWithHire()
     const { container } = render(<Employees />)
     const kpi = container.querySelector('[data-testid="employees-kpi"]')!
-    expect(kpi.textContent).toContain('月薪承诺合计')
+    expect(kpi.textContent).toContain('在职员工月薪')
     expect(kpi.textContent).toContain('$')
     expect(useGameStore.getState().monthlySalaryCommitmentCents()).toBeGreaterThan(0)
   })
@@ -146,16 +147,16 @@ describe('P-05 employees 页（KPI / 口径说明 / 成长降级态 / 缺口对�
     bootWithHire()
     const { container } = render(<Employees />)
     const text = container.textContent ?? ''
-    expect(text).toContain('当月在职 ≥1 天即计整月')
+    expect(text).toContain('入职当月支付整月工资')
     expect(text).not.toContain('离职当月不计薪')
     expect(text).not.toContain('离职当月不计算工资')
   })
 
-  it('成长档徽标（当前档）+ 事件行 fail-closed 降级"成长记录待接线"，不伪造（OPEN-PROJ-5）', () => {
+  it('成长档徽标（当前档）+ 事件行 fail-closed 降级"暂无成长记录"，不伪造（OPEN-PROJ-5）', () => {
     bootWithHire()
     const { container } = render(<Employees />)
     expect(container.querySelector('[data-testid="growth-badge"]')).not.toBeNull()
-    expect(container.textContent).toContain('成长记录待接线')
+    expect(container.textContent).toContain('暂无成长记录')
     expect(container.textContent).not.toContain('经验值 +')
   })
 

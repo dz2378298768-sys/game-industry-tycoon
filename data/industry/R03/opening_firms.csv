@@ -1,0 +1,31 @@
+﻿id,label,region,role,detail,refs
+atari,Atari,美国,街机与主机,经营机台和 VCS 卡带两条业务，家用移植与街机原版分开核算。,atari ast
+activision,Activision,美国,独立开发,前 Atari 开发者于 1979 年创业。成立只说明竞争者已出现，不能给它分配未证实的在售卡带。,af
+apple,Apple,美国,电脑厂商,Apple II 有独立软件商提供的商业游戏。,pc chess
+tandy,Radio Shack,美国,电脑与零售,TRS-80 产品线，软件作者曾与门店接触。门店意向不代表全国铺货。,pc ai
+commodore,Commodore,美国市场,电脑厂商,PET 的配置与 Apple II 有别，存在专门的软件版本。,pet chess
+personal,Personal Software,美国,软件发行,取得 Microchess 产品并面向多个机型销售，有外部作品合作先例。,per chess
+adams,Scott 与 Alexis Adams,美国,游戏创作者,文字冒险作品与解释器复用的实例。以创作者记录，不推定公司注册时间。,ai interp
+exchange,TRS-80 Software Exchange,美国,软件邮购,在 SoftSide 刊登程序销售广告。,sale
+softside,SoftSide,美国,出版与软件征稿,曾接受软件投稿，有一次刊载权、买断和预录磁带版税等选项。,deal
+ssi,Strategic Simulations,美国,新创开发商,1979 年成立，关注电脑战棋。未预置首作收入。,ssi
+robinson,C.A. Robinson,美国,机台经销,南加州经销渠道，报道提及现场展示。没有给玩家的现成订单。,show
+stern,Stern,美国市场,弹珠台厂商,在娱乐厅争夺占地和运营商采购支出。,show
+bally,Bally,美国市场,弹珠台厂商,经销商反馈表明传统设备仍有需求。,show
+midway,Midway,美国市场,街机发行,将日本街机作品引入美国的合作案例。,ast
+fairchild,Fairchild,美国,主机厂商,有可更换卡带的家用机，渠道现状待核。,fc
+namco,Namco,日本,街机厂商,已推出原创街机，后续产品只按当时公布程度记录。,nam
+taito,Taito,日本,街机与授权,有日本原作和美国发行伙伴。,tai ast
+sega,SEGA,日本,街机厂商,已有迷宫、赛车等不同类型的机台。,sega
+nintendo,Nintendo,日本,家用专机与街机,已有固定游戏的家用设备，开始进入视频街机业务。,nin
+konami,Konami,日本,设备出口,1979 年 1 月开始向美国出口产品，具体游戏采购量待核。,kon
+nec,NEC,日本,电脑厂商,1979 年 9 月推出 PC-8001。软件渠道待核。,nec
+mattel,Mattel,美国,地方试销,在加州弗雷斯诺试销 Intellivision，不能据此给出全美装机规模。,fresno
+magnavox,Magnavox,美国,主机厂商,Odyssey² 有独立的卡带目录和经销渠道。,od
+philips,Philips,欧洲,主机厂商,欧洲 Videopac 另建地区条目，不能照搬美国首发日期和目录。,tv
+milton,Milton Bradley,美国,掌机厂商,Microvision 可换游戏，不能与固定内容专机共用发行规则。,micro mh
+acorn,Acorn,英国,微机厂商,套件和成品面向早期用户，不能假设有成熟的家用游戏渠道。,ac
+capcom,I.R.M.,日本,企业前身,以当时名称记录。无开局游戏发行证据，不生成在售作品。,irm
+enix,Eidansha 系谱,日本,企业前身,按企业前身保留，未证明当下经营游戏业务。,eid
+automated,Automated Simulations,美国,电脑游戏发行,星际策略游戏 Starfleet Orion 可通过经销商或邮购获得，多种机型分别供货。,orion orion2
+hayden,Hayden,美国,程序出版,Sargon 可购买程序清单书或录制好的磁带。两种商品的用户动手成本不同。,chess

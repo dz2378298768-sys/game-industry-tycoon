@@ -1,3 +1,21 @@
+import {trendChoice} from '@content/industry-history'
+import {sceneWork,question} from '@content/storyboard'
+import {publishReview,wordOfMouth} from '@content/product-critics'
+import {STACK_VERSION,capability,deviceTargets,targetDevice,defaultDevice,versionSnapshot,baseSnapshot,engineChoices,technicalPlan,stackWork,requestedCapabilities,presentationChoices,type Presentation,type TechnicalPlan,type EngineSnapshot} from '@content/platform-tech'
+import {effect,audit,operations} from '@content/capital'
+import {runOffice} from '@content/office'
+import {resolveRivals,willingness,strategicPitch,recordPitch} from '@content/rivalry'
+import {partner,enter,settleCircuit} from '@content/circuit'
+import {backing,watchSupply,scarcity,watchAudience,settleBacking,opportunity,book} from '@content/following'
+import {hotHardware,trend,eventEffect,recordLaunch,settleSeason,recordUnits} from '@content/season'
+import {stamp,assess,followContract,toolkitEffect,machineEffect,sold as recordAudience} from '@content/house'
+import {bindNew,mature,hardwareBrand,engineBrand} from '@content/imprint'
+import {settleHistory,pitch,migration} from '@content/chronicle'
+import {settleLegacy,spotlight,valid,measure,lastDay,effects,newLegacy,themes} from '@content/legacy'
+import {signature,verifyPrototypes,assets,directions,projectHistory,done as invention} from '@content/innovation'
+import {newLab, engineering, engineTools, buyerProfile, marketTool, marketRate, term, labTotals, engineStrategy, engineStrategies, engineResearchStaff, type EngineStrategy} from '@content/engine-business'
+import {gameplayName,advancedFor,discovery,discoveries,studyQuote,researchScale,hasTheme} from '@content/company-research'
+import {themes as gameThemes,themeOf} from '@content/theme-market'
 import { createEmptyWorld, type WorldState } from '@simulation/services/world-state'
 import { GameCalendar } from '@simulation/services/game-calendar'
 import { FinanceService } from '@simulation/services/finance-service'
@@ -8,7 +26,11 @@ import { RandomService } from '@simulation/services/random-service'
 import { MarketSimulationService } from '@simulation/services/market-simulation-service'
 import { NULL_MARKET_INPUT_PROVIDER } from '@simulation/services/sales-types'
 import type { MarketInputProvider } from '@simulation/services/sales-types'
-import { seedInitialAwareness } from '@content/market-inputs'
+import { MARKET_PROFILE, isMarketOpen, seedInitialAwareness } from '@content/market-inputs'
+import { createLoanPlan, loanPayables } from '@domain/value-objects/game-loan'
+import type { GameLoan } from '@domain/value-objects/game-loan'
+import { OPENING_DAY, RESCUE_STARTING_CASH_CENTS, TUTORIAL_CASH_RESERVE_CENTS } from '@content/opening-scenarios'
+import type { OpeningScenario } from '@content/opening-scenarios'
 import { awarenessByScopeOf } from '@simulation/services/product-awareness'
 import { dayIndexToGregorian } from '@domain/value-objects/day-index'
 import { computeAvailableCash, computeRunwayMonths, annotateCommitmentsForRunway, computeCashForecast } from '@domain/value-objects/finance-formulas'
@@ -38,7 +60,11 @@ import {
   createCompanyAssetSoldEvent,
   createProductLifecycleChangedEvent,
 } from '@domain/events'
-import { AI_COMPANIES, createAiStaff, findAiSpec, seedDueAiCompanies } from '@content/ai-companies'
+import { studioWork, integrationValue } from '@content/studio-work'
+import { monthlyRent } from '@content/rent'
+import {activeDepartments,activeProjectPeople,busyTaskPeople,businessUnit,canOperate,departmentCost,departmentEligible,departmentPeople,departmentSpec,newOrganization,ownGames,projectInProgress,runningTasks,staffForBusiness,taskBonus,type Business} from '@content/organization'
+import { industry, INDUSTRY_VERSION } from '@content/industry-reference'
+import { createAiCompany, AI_COMPANIES, R03_AI_COMPANIES, createAiStaff, findAiSpec, seedDueAiCompanies } from '@content/ai-companies'
 import { P1_UI_TUNING } from '@content/p1-ui-tuning'
 import genreSegmentAffinity from '@content/genre-segment-affinity.json'
 import genresContent from '@content/genres.json'
@@ -66,18 +92,21 @@ import { uuid } from '@domain/types'
 import { createNewCompany } from '@domain/entities/company'
 import { TUNING } from '@content/tuning'
 import {
-  cityRentMultiplier,
   citySalaryMultiplier,
   isPlatformAvailable,
   isSegmentAvailable,
   yearOfDay,
 } from '@content/queries'
 import { completionRatio, isQaComplete } from '@simulation/systems/project-progress'
+import { developmentBaselineCents, quoteDevelopment } from '@simulation/systems/development-plan'
+import { scopeFor,prototypeChoice,productionExperience } from '@content/production-scope'
+import { referencePriceCents, platformAvailability,platformMarketShare,platformInstallBaseUnits } from '@content/c1-content'
+import { resolveReleaseDesign } from '@content/release-design'
 import { isTerminalProjectPhase } from '@simulation/systems/phase-rules'
 import { defectLevelOf } from '@simulation/systems/qa-quality'
 import type { Company } from '@domain/entities/company'
 import type { Employee } from '@domain/entities/employee'
-import type { Project } from '@domain/entities/project'
+import type { DevelopmentPlan, Project } from '@domain/entities/project'
 import type { Product } from '@domain/entities/product'
 import type { DomainEvent } from '@domain/events'
 import type { EmployeeRole, Discipline, ProjectRole } from '@domain/enums'
@@ -214,6 +243,13 @@ export interface DeliveryGateEvaluationInput {
   source?: string
 }
 
+import {blueprint,quoteConsole,eraParts,consoles,considerConsole,consoleDemand,family,asDevice} from '@content/console-design'
+import {saleStart,weekEnd,openingUnits} from '@content/industry-history'
+import {DESIGN_SLOTS as studioSlots,RELEASE_DESIGNS as studioDesigns} from '@content/release-design'
+import {launchWindow,offer,scouting,journal,standing,rightsFee,regionalDevice,checkDemo,focus,channelCosts,channelNames} from '@content/publishing'
+import {festivalPool,enrollment,openCommunity,platformDecision,tickPlatform,announce} from '@content/platform-ecosystem'
+import {qualificationsCount} from '@content/industry-network'
+import {type Order,type Venture,availableDeal,commission,dealBoost,completedTeam,delivered,deviceOf,investment,isSector,launchDays,live,supply,unitCost,ventures} from '@content/industry-network'
 export class GameWorld {
   public world: WorldState
   public calendar: GameCalendar
@@ -247,16 +283,21 @@ export class GameWorld {
    * `emp-<seed>-<seq>` 还原序号，避免续跑后 ID 碰撞。事件/会话/展示 ID 仍用 uuid()。
    */
   private employmentSeq = 0
+  private startStackVersion?:2
 
   constructor(
     seed = 42,
     salesInputs: MarketInputProvider = NULL_MARKET_INPUT_PROVIDER,
-    options: { aiCompetition?: boolean } = {},
+    options: { aiCompetition?: boolean; startDay?: number; stackVersion?:2 } = {},
   ) {
     this.aiCompetitionEnabled = options.aiCompetition === true
+    if(options.stackVersion)this.startStackVersion=options.stackVersion
     this.world = createEmptyWorld(seed)
-    this.calendar = new GameCalendar(0)
+    const startDay=options.startDay??0
+    this.world.currentDayIndex=startDay
+    this.calendar = new GameCalendar(startDay)
     this.rng = new RandomService(seed)
+    this.rng.setCurrentDayIndex(startDay)
     // A-1：账本唯一——FinanceService 只是它的委托层，二者共享同一实例。
     this.finance = new FinanceService(new UnifiedLedger())
     this.salesInputs = salesInputs
@@ -456,10 +497,32 @@ export class GameWorld {
       anyProjectInProduction = true
       for (const a of p.teamAssignments) activeEmploymentIds.add(a.employeeId)
     }
+    if(playerCompany?.openingScenario){
+      for(const id of busyTaskPeople(playerCompany))activeEmploymentIds.add(id)
+      const team=studioWork(playerCompany,state.employees,state.products,dayIndex)
+      // Ongoing mandates, device support and storefront operations count as work.
+      const operating=ventures(playerCompany).filter(v=>v.closed===undefined)
+      for(const dept of activeDepartments(playerCompany)){
+        const business=departmentSpec(dept.type)?.business
+        if(!business||business==='shared')continue
+        const working=business==='game'?!!playerCompany.research||state.projects.some(p=>p.companyId===playerCompany.id&&!p.isPaused&&!isTerminalProjectPhase(p.phase))
+          :business==='engine'?playerCompany.engineLab?.deals.some(d=>d.until>dayIndex)
+          :operating.some(v=>v.kind===business&&(business!=='hardware'||dayIndex<v.ready||v.stock>0||dayIndex-v.lastDay<30))
+        if(working)for(const id of departmentPeople(dept))activeEmploymentIds.add(id)
+      }
+      const building=playerCompany.engineLab?.build
+      for(const [index,e] of team.engineStaff.entries()){
+        if((building && dayIndex<=building.finish)||!playerCompany.organization&&team.recent.length||index*3<team.installed)
+          activeEmploymentIds.add(e.id)
+      }
+      if(playerCompany.organization&&team.recent.length)for(const e of team.creative)activeEmploymentIds.add(e.id)
+    }
     this.personnel.dailyTick({
       day: dayIndex,
       activeEmploymentIds,
       anyProjectInProduction,
+      ...(playerCompany?.openingScenario?{playerOffice:{id:playerCompany.id,working:state.projects.some(p=>
+        p.companyId===playerCompany.id&&!p.isPaused&&!isTerminalProjectPhase(p.phase))}}:{}),
       marketSalaryOf: (companyId) => {
         const c = state.companies.find((x) => x.id === companyId)
         return this.marketSalaryForCity(c?.cityId)
@@ -490,12 +553,16 @@ export class GameWorld {
 
   // ----- Company -----
 
-  createCompany(params: { name: string; cityId: string }): Company {
+  createCompany(params: { name: string; cityId: string; startingMarketId?: string; openingScenario?: OpeningScenario; engineFounder?:boolean; founder?:Business; organizationRules?:boolean }): Company {
     const dayIndex = this.dayIndex
+    if (params.startingMarketId !== undefined && !isMarketOpen(params.startingMarketId, dayIndex)) {
+      throw new RangeError('Opening market is unavailable')
+    }
     const company = createNewCompany({
       id: uuid(),
       name: params.name,
       cityId: params.cityId,
+      ...(params.startingMarketId ? { startingMarketId: params.startingMarketId } : {}),
       foundingDay: dayIndex,
       cashCents: 0,
       brand: TUNING.company.startingBrand,
@@ -503,6 +570,11 @@ export class GameWorld {
       managementCapacity: TUNING.company.managementCapacity,
       monthlyFixedExpenseCents: 0,
     })
+    if (params.openingScenario) {
+      company.openingScenario = params.openingScenario
+      company.studioEstablished = params.openingScenario === 'rescue'
+      if(params.organizationRules)company.organization=newOrganization(params.founder??(params.engineFounder?'engine':'game'),company.studioEstablished)
+    }
     this.world.companies.push(company)
 
     // 初始余额 0；启动资金只能由这一笔 advance 交易入账（幂等）
@@ -512,15 +584,1044 @@ export class GameWorld {
       companyId: company.id,
       day: dayIndex,
       category: 'advance',
-      amountCents: TUNING.company.startingCashCents,
+      amountCents: params.openingScenario === 'rescue' ? RESCUE_STARTING_CASH_CENTS : TUNING.company.startingCashCents,
       description: '公司启动资金',
     })
     this.syncCash(company)
+    if(params.openingScenario&&(params.engineFounder||params.founder==='engine'))company.engineLab=newLab(company.name,true)
+    if(params.openingScenario && dayIndex>=OPENING_DAY){
+      company.industryVersion=INDUSTRY_VERSION
+      if(this.startStackVersion)company.stackVersion=this.startStackVersion
+      this.seedAiCompanies(dayIndex)
+      this.seed1980OpeningCatalog(company.startingMarketId??'north_america',params.openingScenario==='competition')
+      if(company.stackVersion===STACK_VERSION)this.seedEarlyToolVendors()
+    }else if (params.openingScenario === 'competition') this.seedOpeningCompetitor()
+    else if(company.engineLab)this.seedAiCompanies(this.dayIndex)
     return company
+  }
+
+  readReport(id:string){
+    const c=this.getPlayerCompany()
+    if(c && this.world.products.some(g=>g.id===id && g.companyId===c.id&&this.dayIndex>g.launchDay))c.lastReviewId=id
+  }
+
+  saveConcept(id:string,options:string[]){
+    const c=this.getPlayerCompany()
+    const g=this.world.products.find(p=>p.id===id&&p.companyId===c?.id)
+    if(!c||!g||c.lastReviewId!==id||!resolveReleaseDesign(g.genreId,options)||options.join()===g.designOptionIds?.join())return false
+    c.nextConcept={source:id,options:[...options]}
+    c.learnedFromReview=true
+    return true
+  }
+
+  getOpeningTutorialProgress() {
+    const company = this.getRawPlayerCompany()
+    if (!company?.openingScenario || company.openingScenario === 'free') return null
+    const hasProject = this.world.projects.some(project => project.companyId === company.id && project.phase !== 'CANCELLED')
+    const released = this.world.products.some(product => product.companyId === company.id)
+    const madeSale = this.world.products.some(product => product.companyId === company.id && product.salesByPeriod.length > 0)
+    const hasReserve = (this.getFinancialOverview()?.availableCashCents ?? 0) >= TUTORIAL_CASH_RESERVE_CENTS
+    const settled=this.world.products.some(g=>g.companyId===company.id&&this.dayIndex>g.launchDay)
+    const k=company.organization?.founder
+    if(isSector(k)){
+      const rows=ventures(company).filter(v=>v.kind===k),sold=rows.some(v=>v.income>0)
+      return {scenario:company.openingScenario,hasProject:!!rows.length,released:rows.some(v=>v.mandate?v.mandate.launched!==undefined:v.ready<=this.dayIndex),madeSale:sold,hasReserve,ready:sold&&(company.openingScenario==='rescue'?hasReserve:qualificationsCount(company,k)>=(company.openingScenario==='competition'?2:1)),completed:company.tutorialCompletedDay!==undefined}
+    }
+    if(company.engineLab?.founder){
+      const lab=company.engineLab
+      const ready=!!lab.deals.length&&(company.openingScenario==='competition'?
+        new Set(lab.deals.map(d=>d.buyer)).size>=2:company.openingScenario==='rescue'?hasReserve:labTotals(lab).net>0&&(
+          lab.deals.every(d=>!d.snapshot)||projectHistory(this.world).some(p=>p.companyId!==company.id&&p.phase!=='CANCELLED'&&p.technicalPlan?.engine.origin==='license'&&p.technicalPlan.engine.seller===company.id)))
+      return {scenario:company.openingScenario,hasProject:!!lab.build||!!lab.releases.length,released:!!lab.releases.length,
+        madeSale:!!lab.deals.length,hasReserve,ready,completed:company.tutorialCompletedDay!==undefined}
+    }
+    const ready = settled && Boolean(company.lastReviewId) && (company.openingScenario === 'competition' ||
+      (hasReserve && (company.openingScenario==='rescue' || !!company.learnedFromReview)))
+    return { scenario: company.openingScenario, hasProject, released, madeSale, hasReserve, ready, completed: company.tutorialCompletedDay !== undefined }
+  }
+
+  completeOpeningTutorial(): boolean {
+    const company = this.getPlayerCompany()
+    const progress = this.getOpeningTutorialProgress()
+    if (!company || !progress?.ready) return false
+    if (company.tutorialCompletedDay === undefined) company.tutorialCompletedDay = this.dayIndex
+    return true
+  }
+
+  canEstablishStudio(): boolean {
+    const company = this.getPlayerCompany()
+    if (!company || company.studioEstablished !== false) return false
+    if(ventures(company).some(v=>v.income>v.cost))return true
+    if(company.engineLab&&labTotals(company.engineLab).net>0)return true
+    const transactions = this.finance.getTransactionsByCompany(company.id)
+    return this.world.products.some(product => {
+      if (product.companyId !== company.id || product.salesByPeriod.length === 0) return false
+      const project = this.world.projects.find(candidate => candidate.id === product.sourceProjectId)
+      if (!project) return false
+      const revenue = product.salesByPeriod.reduce((sum, row) => sum + row.netSalesRevenueCents, 0)
+      const refunds = transactions.filter(tx => tx.referenceId === product.id && (tx.category==='customer_refund'||(tx.category==='platform_fee'&&tx.amountCents>0)))
+        .reduce((sum, tx) => sum + tx.amountCents, 0)
+      return revenue + refunds > project.budgetSpentCents
+    })
+  }
+
+  establishStudio(): boolean {
+    const company = this.getPlayerCompany()
+    if (!company || !this.canEstablishStudio()) return false
+    company.studioEstablished = true
+    if(company.organization){company.organization.stage=1;company.growthStage='small_studio'}
+    return true
+  }
+
+  distributionPartners(){
+    return this.world.companies.filter(c=>!c.isPlayer&&c.status==='active').slice(0,3)
+  }
+  industryOrder(o:Order){
+    const c=this.getPlayerCompany(),day=this.dayIndex,k=o.kind
+    const fail=(message:string)=>({success:false,message})
+    if(this.getRawPlayerCompany()?.status==='bankrupt')return fail('公司正在重组，暂不能追加投入。请到财务页查看还款与周转贷款。')
+    if(!c?.organization||c.status!=='active'||c.archivedDay!==undefined||!isSector(k)||!canOperate(c,k))return fail('该业务尚未开放。')
+    const all=ventures(c),unit=businessUnit(c,k)
+    const devices=deviceTargets(day,c.startingMarketId,c)
+    const target=devices.find(d=>d.id===o.target)
+    const game=this.world.products.find(p=>p.id===o.target&&p.companyId!==c.id&&p.status==='active')
+    const tier=o.tier??0
+    if(![0,1,2].includes(tier))return fail('请选择有效档位。')
+    const row=all.find(x=>x.id===o.id&&x.kind===k&&!x.closed)
+    const investing=k==='publishing'&&o.action==='invest'
+    const start=o.action==='start'||investing
+    if(!start&&(!row||!row.mandate&&!live(row,day)))return fail('尚未投入运营。')
+    const v:Venture=row??{id:uuid(),name:o.name?.trim().slice(0,28)||'',kind:k,devices:[],start:day,ready:day+launchDays(k,tier),cost:0,income:0,stock:0,units:0,users:0,price:0,tier,games:[],region:c.startingMarketId??'north_america',last:'',lastDay:day,...(unit?{unitId:unit.id}:{})}
+    const e=k==='platform'&&!start?v.community??(v.community=openCommunity(v,day)):undefined
+    const policy=e&&platformDecision(o,e,day)
+    let recipient:Company|undefined
+    const price=o.price??0
+    const validPrice=Number.isInteger(price)&&(k==='hardware'?price>=3000&&price<=100000:price>=5&&price<=25)
+    let cost=0,message='',apply=()=>{}
+    if(start){
+      if(row||!investing&&all.some(x=>x.kind===k&&!x.closed&&!x.mandate&&x.ready>day))return fail('请先完成当前筹备。')
+      if(all.filter(x=>x.kind===k&&!x.closed).length>=2+(c.organization.stage*2))return fail('经营容量已满。可结束旧项目或晋升企业。')
+      if(k==='hardware'&&o.design){
+        const parsed=blueprint.safeParse(o.design),bucket=family(day)
+        if(!parsed.success||!bucket||!v.name||!validPrice||all.some(x=>x.kind===k&&x.name===v.name))return fail('请检查主机名称、售价和架构。')
+        const b=parsed.data,prior=consoles(c).find(x=>x.id===b.previous)
+        if(!eraParts(day).media[b.media]||b.previous&&!prior||b.backward&&!prior)return fail('介质或上代机型不可用。')
+        const q=quoteConsole(day,b)
+        v.devices=[v.id];v.price=price;v.ready=day+q.days
+        v.console={...b,bucket,generation:1+(prior?.console?.generation??0),performance:q.performance,cost:q.cost,support:0,automatic:false,fees:0,copies:0,feedback:[]}
+        cost=q.investment
+        message='独立架构研发中。验证完成后生产首批主机即可上市。'
+      }else if(investing){
+        const p=scouting(all,this.world.projects,this.world.companies).find(x=>x.id===o.target)
+        if(!p)return fail('该项目已签约、停止开发或已经上市。')
+        const terms=offer(all,p,tier,day)
+        const rate=o.price??terms.limit
+        if(!Number.isInteger(rate)||rate<10||rate>terms.limit)return fail('工作室希望保留更多收入，当前最高接受 '+terms.limit+'%。')
+        recipient=this.world.companies.find(x=>x.id===p.companyId)!
+        const machine=consoles(c).find(x=>x.id===p.technicalPlan?.deviceId)
+        const source=all.find(x=>x.id===o.origin&&x.mandate?.rights&&x.mandate.studio===p.companyId&&x.mandate.genre===p.genreId)
+        if(o.origin&&(!source||!source.games[0]||p.predecessorProductId))return fail('续作需要同一工作室、同一类型的原创项目与已购买的系列权利。')
+        v.name=source?source.name+' · 续篇 '+(2+all.filter(t=>t.mandate?.origin===source.games[0]).length):p.name
+        v.region=machine?.region??c.startingMarketId??'north_america'
+        v.devices=[regionalDevice(p)];v.price=rate
+        v.ready=Math.max(day+1,p.plannedLaunchDay)
+        cost=terms.advance
+        v.mandate={project:p.id,studio:p.companyId,genre:p.genreId,advance:cost,slot:v.ready,channel:0,demo:0,campaign:false,concession:rate<=terms.limit-3,rights:false,partnerUntil:0,
+          origin:source?.games[0],opening:0,rivals:0,buzz:0,gross:0,events:['已付研发预付款。项目取消时投资无法收回。']}
+        apply=()=>{if(source){p.name=v.name;p.productName=v.name;p.predecessorProductId=source.games[0]!}}
+        message='已投资《'+v.name+'》。可调整首发计划，开发完成后自动发行。'
+      }else if(k==='publishing'){
+        if(!game||game.publisher&&game.publisher.until>=day||game.publisher?.owner===c.id)return fail('请选择尚未代理的在售游戏。')
+        v.name=game.name;v.region=game.launchMarketId??v.region;v.devices=[deviceOf(game)];v.games=[game.id];v.price=Math.round(commission(tier)*100)
+        apply=()=>{game.publisher={owner:c.id,name:c.name,venture:v.id,rate:commission(tier),from:v.ready,boost:dealBoost(tier),until:v.ready+179}}
+        message='签下《'+game.name+'》，推广准备中，合同至上线后 180 天。'
+      }else{
+        if(!target||k==='hardware'&&target.maker||!v.name||!validPrice)return fail('请检查产品名称、兼容设备与价格。')
+        if(all.some(x=>x.kind===k&&x.name===v.name))return fail('请为新一代产品起一个新名称。')
+        v.devices=[target.id];v.price=price
+        message=k==='platform'?'平台筹建中。上线后邀请作品入驻。':'样机研发中。通过验证后可投产。'
+      }
+      if(k==='platform')v.community=openCommunity(v,v.ready)
+      if(!investing)cost=Math.round((cost||investment(k,tier))*taskBonus(c,k,day))
+      if(k==='publishing'&&!investing)v.agencyThreshold=cost*4
+    }else if(v.mandate&&o.action!=='promote'){
+      const m=v.mandate
+      const p=this.world.projects.find(x=>x.id===m.project)
+      const studio=this.world.companies.find(x=>x.id===m.studio&&x.status==='active')
+      if(!p||!studio)return fail('工作室已退出或项目不存在。')
+      if(m.launched!==undefined){
+        if(o.action==='rights'&&!m.rights){
+          cost=rightsFee(v);recipient=studio
+          apply=()=>{m.rights=true};message='已获得系列续作权，可在原工作室的同类型新项目上使用。'
+        }else if(o.action==='partnership'&&standing(all,studio.id,day).trust>=1&&!standing(all,studio.id,day).partner){
+          cost=65000;recipient=studio
+          apply=()=>{m.partnerUntil=day+730};message='签订两年合作，后续预付降低 20%，可谈分成提高 3 个百分点。'
+        }else return fail('该项合作当前不可用。')
+      }else if(o.action==='schedule'){
+        const market=o.region??v.region,slot=o.slot??m.slot,channel=o.channel??m.channel
+        const fixed=consoles(c).find(x=>x.id===p.technicalPlan?.deviceId)
+        if(!MARKET_PROFILE[market]||!isMarketOpen(market,day)||fixed&&fixed.region!==market)return fail('该地区暂不可发行。')
+        const window=launchWindow(v.start,p.plannedLaunchDay,day,m)
+        if(!Number.isInteger(slot)||slot<window.first||slot>window.last)return fail('档期已不可用，请重新查看首发计划。')
+        if(!Number.isInteger(channel)||channel<m.channel||channel>2)return fail('已支付的渠道不能降档。')
+        if(market!==v.region&&(m.demo||m.campaign||m.channel))return fail('已在当地开展推广或铺货，不能更换地区。')
+        cost=channelCosts[channel]!-channelCosts[m.channel]!
+        apply=()=>{
+          if(m.slot<=day){m.missedSlot=m.slot;journal(m,'错过首发后重新排期，发行权期限保持不变。')}
+          v.region=market;v.ready=m.slot=slot;m.channel=channel
+        }
+        message='首发计划已更新，采用'+channelNames[channel]+'。未按期完成将顺延。'
+      }else if(o.action==='demo'&&!m.demo){
+        const result=checkDemo(p,this.world.products,v.region)
+        cost=18000;apply=()=>{m.demo=result}
+        message=(['CONCEPT','PRE_PRODUCTION'].includes(p.phase)?'早期概念试玩，仅供参考。':'按当前版本试玩。')+(result===2?'玩家反响热烈，专业渠道更有效。':'反响一般，可扩大铺货或避开同类新作。')
+      }else if(o.action==='press'&&!m.campaign){
+        cost=42000;apply=()=>{m.campaign=true;m.pressDay=day};message='已启动预热，宣传满 30 天可获得完整宣传效果。'
+      }else return fail('合约尚在履行，请等待发售。')
+    }else if(v.mandate&&v.mandate.launched===undefined){
+      return fail('尚未发售，请使用发售前预热。')
+    }else if(e&&policy){
+      if(o.action==='festival'&&!this.world.products.some(p=>p.status==='active'&&(p.technicalPlan?.store===v.id||availableDeal(p.storefront,day)?.venture===v.id)))return fail('请先签下至少一款在售作品。')
+      cost=policy.cost;message=policy.message;apply=policy.apply
+    }else if(v.console&&o.action==='rate'&&Number.isInteger(price)&&price>=0&&price<=30){
+      apply=()=>{v.console!.rate=price};message='新项目按新抽成签约，旧作和在研项目沿用原条款。'
+    }else if(v.console&&o.action==='support'&&v.console.support<3){
+      cost=(v.console.support+1)*85000;apply=()=>{v.console!.support++};message='开发套件已升级，接入成本下降。'
+    }else if(v.console&&o.action==='automatic'&&v.console.released!==undefined){
+      apply=()=>{v.console!.automatic=!v.console!.automatic};message=v.console.automatic?'已暂停补货。':'库存低于 50 台时每周自动补充 100 台。'
+    }else if(o.action==='close'){
+      if(e&&e.campaignUntil>=day)return fail('促销尚未结束，需先完成补贴结算。')
+      if(v.console&&this.world.projects.some(p=>p.technicalPlan?.deviceId===v.id&&projectInProgress(p)))return fail('有开发商正在制作本机游戏，暂不能停产。')
+      if(k==='publishing'&&day<=v.ready+179&&this.world.products.find(p=>p.id===v.games[0])?.status==='active')return fail('履约期间不能撤销。')
+      if(e&&e.campaignBudget>0)return fail('尚有游戏节补贴待结算，请在活动结束后再关闭平台。')
+      if(k==='platform'&&this.world.products.some(p=>p.status==='active'&&p.technicalPlan?.store===v.id))return fail('仍有自家作品在平台销售。')
+      if(k==='platform'&&this.world.projects.some(p=>p.technicalPlan?.store===v.id&&projectInProgress(p)))return fail('有在研游戏依赖此平台。')
+      if(k==='platform'&&this.world.products.some(p=>p.storefront?.venture===v.id&&p.storefront.until>=day&&p.status==='active'))return fail('仍有平台合约在履行。')
+      apply=()=>{v.closed=day};message='结束经营，剩余存货已核销。'
+    }else if(o.action==='produce'&&k==='hardware'){
+      const n=o.batch??0
+      if(![10,50,100,200].includes(n)||v.stock+n>500||!v.console&&!devices.some(d=>v.devices.includes(d.id)))return fail('检查库存上限或设备是否已退市。')
+      cost=n*(v.console?.cost??unitCost(v.tier));apply=()=>{v.stock+=n;if(v.console)v.console.released??=day};message=(v.console&&v.console.released===undefined?'主机上市 · ':'')+'完成生产 '+n+' 台，下周结算销售。'
+    }else if(o.action==='price'&&k!=='publishing'&&validPrice){
+      apply=()=>{v.price=price};message=k==='hardware'?'新售价已生效。':'新费率仅用于后续入驻。'
+    }else if(o.action==='port'&&k==='platform'&&target&&!v.devices.includes(target.id)){
+      cost=55000;apply=()=>{v.devices.push(target.id)};message='新增兼容 '+target.label
+    }else if((o.action==='invite'||o.action==='exclusive')&&e){
+      if(!game)return fail('作品已停售或不存在。')
+      const offer=enrollment(v,game,day)
+      const exclusive=o.action==='exclusive'
+      if(!offer.eligible)return fail('作品不兼容或已有平台合约。')
+      if(v.price>offer.limit)return fail('对方能接受的最高抽成为 '+offer.limit+'%，请降低报价或提升社区吸引力。')
+      const inbound=e.applications.includes(game.id)
+      if(exclusive){
+        recipient=this.world.companies.find(x=>x.id===game.companyId&&x.status==='active')
+        if(!recipient)return fail('原开发商已停止经营。')
+        if((o.price??0)<offer.bid)return fail('对方要求保底 $'+(offer.bid/100).toFixed(2)+'，未签约。')
+      }
+      cost=exclusive?offer.bid:inbound?0:10000
+      apply=()=>{
+        if(!v.games.includes(game.id))v.games.push(game.id)
+        e.applications=e.applications.filter(id=>id!==game.id)
+        game.storefront={owner:c.id,name:v.name,venture:v.id,rate:v.price/100,from:day,boost:0,until:day+180,...(exclusive?{exclusiveUntil:day+90}:{})}
+      }
+      message='《'+game.name+'》签约 180 天，明日起生效。'+(exclusive?'前 90 天独占，保底款已付给开发商。':'')
+    }else if(o.action==='promote'&&k==='publishing'){
+      const d=this.world.products.find(p=>p.id===v.games[0]&&p.status==='active')?.publisher
+      if(!d||d.venture!==v.id||d.until<=day||d.boost>=1)return fail('推广已满或合同结束。')
+      cost=24000;apply=()=>{d.boost+=.2;v.officePromotion=true};message='追加宣传，市场触达提升。'
+    }else return fail('无效的经营指令。')
+    if(cost){
+      if((this.getFinancialOverview()?.availableCashCents??0)<cost)return fail('可用现金不足。')
+      const owner=c.organization.units.find(x=>x.id===v.unitId&&x.closed===undefined)??unit
+      if(owner&&owner.spent+cost>owner.budget)return fail('请先在企业管理页为业务单位分配经费。')
+      const key='venture:'+uuid()
+      const out={idempotencyKey:key,referenceId:v.id,companyId:c.id,day,category:'project_expense' as const,amountCents:-cost,description:v.name+' · '+message}
+      const tx=recipient?this.finance.bulkPostTransactions([out,{...out,companyId:recipient.id,idempotencyKey:key+':studio',category:'contract_payment',amountCents:cost}]):this.finance.postTransaction(out)
+      if(!tx.success)return fail('扣款失败。')
+      if(recipient)this.syncCash(recipient)
+      // Only consumed rebates are expenses. Unused funds stay reserved until settlement.
+      if(e)e.current.expenses+=cost-(o.action==='festival'?festivalPool:0)
+      if(owner)owner.spent+=cost
+      v.cost+=cost;this.syncCash(c)
+    }
+    apply()
+    if(v.mandate&&!start)journal(v.mandate,message)
+    if(e)announce(e,message)
+    if(start){
+      c.organization.ventures=[...all,v]
+      stamp(c,k,v.id,v.name,day)
+    }
+    if(start||o.action==='produce'&&v.console?.released===day)bindNew(this.world,c,k,day,v.id)
+    v.last=message;v.lastDay=day;c.version++
+    return {success:true,message}
+  }
+
+  private settleNetwork(){
+    const c=this.getRawPlayerCompany(),day=this.dayIndex
+    if(!c?.organization||c.archivedDay!==undefined)return
+    const all=ventures(c)
+    if(!all.length)return
+    const products=this.world.products
+    const operating=all.filter(v=>live(v,day)&&(!v.mandate||v.mandate.launched!==undefined))
+    const machines=consoles(c)
+    for(const v of machines){
+      const x=v.console!
+      for(const p of products){
+        if(p.technicalPlan?.deviceId!==v.id)continue
+        if(!v.games.includes(p.id))v.games.push(p.id)
+        for(let i=p.salesByPeriod.length-1;i>=0;i--){
+        const r=p.salesByPeriod[i]!
+        if(r.dayIndex!==day)break
+        x.copies+=r.grossUnits
+        const fee=p.companyId===c.id?0:Math.floor(r.grossRevenueCents*p.technicalPlan.channelRate)
+        x.fees+=fee;v.income+=fee
+        }
+      }
+      if(day%7===0&&!v.closed&&x.automatic&&v.stock<50){
+        const result=this.industryOrder({kind:'hardware',id:v.id,action:'produce',batch:100})
+        if(!result.success){x.automatic=false;v.last='补货停止 · '+result.message;v.lastDay=day}
+      }
+    }
+    if(!operating.length){if(machines.length)this.syncCash(c);return}
+    const devices=deviceTargets(day,c.startingMarketId,c)
+    const installed=(bucket:string,region:string)=>Math.floor(platformInstallBaseUnits(bucket,day)*platformMarketShare(bucket,region,day))
+    for(const v of operating){
+      if(!v.mandate&&day===v.ready){v.lastDay=day;v.last=v.kind==='hardware'?'样机通过验证，可以投产。':v.kind==='platform'?'平台上线，等待作品入驻。':'宣传上线，开始结算分成。'}
+      if(v.kind==='hardware')continue
+      if(v.kind==='platform'){
+        tickPlatform(v,day,products,c.id,(amount,reason)=>{
+          const tx=this.finance.postTransaction({idempotencyKey:'platform:'+v.id+':'+day+':'+reason,companyId:c.id,day,referenceId:v.id,category:amount>0?'contract_payment':'project_expense',amountCents:amount,description:v.name+' · '+reason},{allowNegativeBalance:true})
+          if(!tx.success)throw new Error('平台月结失败')
+        },signature(invention(c,'platform',v.id,day),day),(p,n)=>{recordAudience(c,v,n,p,day,this.world);recordUnits(c,'platform',day,n)})
+        continue
+      }
+      let cash=0,units=0,active=0
+      for(const id of v.games){
+        const g=products.find(p=>p.id===id)
+        if(!g||availableDeal(g.publisher,day)?.venture!==v.id)continue
+        if(g.status==='active')active++
+        for(let i=g.salesByPeriod.length-1;i>=0;i--){
+          const r=g.salesByPeriod[i]!
+          if(r.dayIndex!==day)break
+          cash+=Math.floor(r.grossRevenueCents*g.publisher!.rate);units+=r.grossUnits
+          recordAudience(c,v,r.grossUnits,g,day,this.world);recordUnits(c,'publishing',day,r.grossUnits)
+          if(v.mandate){v.mandate.gross+=r.grossRevenueCents;if(day>=saleStart(g)&&day<=weekEnd(g))v.mandate.opening+=r.grossUnits}
+        }
+      }
+      v.units+=units;v.income+=cash
+      if(cash||units){v.lastDay=day;v.last='今日成交 '+units+' 笔，分成 $'+(cash/100).toFixed(2)}
+      if(v.agencyThreshold&&v.income>=v.agencyThreshold&&active&&day<v.ready+179){
+        const deal=products.find(p=>p.id===v.games[0])?.publisher
+        if(deal?.venture===v.id&&v.price===Math.round(commission(v.tier)*100)){
+          v.price/=2
+          deal.rate=v.price/100
+          v.last+=' 达到签约回款线，次日起按 '+v.price+'% 分成。'
+        }
+      }
+      if(v.kind==='publishing'&&(!active||day>=v.ready+179)){v.closed=day;v.lastDay=day;v.last=active?'合约到期':'合作作品已停售'}
+    }
+    if(day%7===0){
+      const stocked=operating.filter(x=>x.kind==='hardware'&&x.stock>0)
+      for(const v of stocked){
+        const compatible=products.filter(p=>p.status==='active'&&v.devices.includes(deviceOf(p)))
+        const competition=stocked.filter(x=>x.devices[0]===v.devices[0]).length
+        const support=operating.some(x=>x.kind==='platform'&&x.devices.includes(v.devices[0]!)&&x.users>0)
+        const device=devices.find(d=>v.devices.includes(d.id))
+        const base=device?installed(device.bucket,v.region):0
+        const saturated=operating.filter(x=>x.kind==='hardware'&&x.devices.some(id=>devices.some(d=>d.id===id&&d.bucket===device?.bucket))).reduce((n,x)=>n+x.users,0)
+        const demand=device?Math.min(1.6,.85+Math.sqrt(base/1000000))*(5+v.tier*3+Math.min(12,compatible.length*2)+(support?3:0))*Math.max(0,2.3-v.price/unitCost(v.tier))*Math.max(.1,1-(day-v.ready)/800)/Math.max(1,competition):0
+        const brandFactor=backing(c,'hardware',v.id,day)*effect(c,'hardware',day,v.price>1.6*(v.console?.cost??unitCost(v.tier)))*hotHardware(c,this.world,v.id,day)*eventEffect(c,'hardware',day,v.price>1.6*(v.console?.cost??unitCost(v.tier)))*machineEffect(c,v)*hardwareBrand(c,v.id,day,v.price,v.console?.cost??unitCost(v.tier))
+        const own=v.console?consoleDemand(v,day,machines,products,
+          this.world.projects.filter(p=>projectInProgress(p)&&p.technicalPlan?.deviceId===v.id&&p.plannedLaunchDay>=day).length,invention(c,'hardware',v.id,day),spotlight(c,'hardware',v.id,day),brandFactor):undefined
+        const sold=own?.sold??Math.min(v.stock,Math.max(0,base-saturated),Math.floor(demand*brandFactor))
+        v.lastDay=day;v.last=sold?'本周售出 '+sold+' 台，兼容在售作品 '+(own?.library??compatible.length)+' 款。':'本周零成交，请检查售价、机龄或设备退市情况。'
+        if(own&&!own.library)v.last+=own.pipeline?' '+own.pipeline+' 款按期在研，期待只能短期带动销量。':' 尚无按期在研作品，尝鲜需求正在消退。'
+        if(own)v.last+=' 同区活跃竞品设备 '+own.rivals+' 种。'+(own.orders>sold?' 缺货错过 '+(own.orders-sold)+' 台。':'')
+        if(!sold)continue
+        const amount=sold*v.price
+        if(!this.finance.postTransaction({idempotencyKey:'machine:'+v.id+':'+day,companyId:c.id,day,referenceId:v.id,category:'sales_revenue',amountCents:amount,description:v.name+' · 售出 '+sold+' 台'}).success)throw new Error('硬件结算失败')
+        recordAudience(c,v,sold);recordUnits(c,'hardware',day,sold)
+        v.units+=sold;v.users+=sold;v.stock-=sold;v.income+=amount
+      }
+    }
+    this.syncCash(c)
+  }
+
+
+  organizationProgress() {
+    const c=this.getRawPlayerCompany()
+    if(!c?.organization)return null
+    const org=c.organization, day=this.dayIndex
+    const staff=this.world.employees.filter(e=>e.companyId===c.id&&e.status==='hired')
+    const transactions=this.finance.getTransactionsByCompany(c.id)
+    const games=ownGames(c,this.world.products,this.world.projects)
+    const sold=games.filter(g=>g.salesByPeriod.some(r=>r.grossUnits>0))
+    const adjusted=new Map<string,number>()
+    for(const t of transactions)if(t.referenceId&&(t.category==='customer_refund'||(t.category==='platform_fee'&&t.amountCents>0))){
+      adjusted.set(t.referenceId,(adjusted.get(t.referenceId)??0)+t.amountCents)
+    }
+    const profitable=sold.filter(g=>{
+      const cost=this.world.projects.find(p=>p.id===g.sourceProjectId)?.budgetSpentCents??Infinity
+      const net=g.salesByPeriod.reduce((n,r)=>n+r.netSalesRevenueCents,0)+(adjusted.get(g.id)??0)
+      return net>cost
+    })
+    const adopted=projectHistory(this.world).filter(p=>p.companyId!==c.id&&p.phase!=='CANCELLED'&&p.technicalPlan?.engine.seller===c.id&&p.technicalPlan.engine.origin==='license')
+    const launched=adopted.filter(p=>p.phase==='LAUNCHED')
+    const actualClients=new Set(adopted.map(p=>p.companyId)).size
+    const renewed=(c.engineLab?.deals??[]).some(d=>adopted.some(p=>p.companyId===d.buyer&&p.createdAt<d.start))
+    const monthly=monthlyRent(c)+staff.reduce((n,e)=>n+e.salaryMonthlyCents,0)
+    const reserve=(months:number,extra=0)=>{
+      const debt=c.loan?.installments.filter(i=>i.paidDay===undefined&&i.dueDay<=day+months*31).reduce((n,i)=>n+i.amountCents,0)??0
+      const commitments=this.finance.getLedger().getCommitments(c.id)
+      const cash=this.finance.getCashBalance(c.id)
+      const available=this.getFinancialOverview()?.availableCashCents??0
+      return available>=extra&&cash>=months*monthly+debt+extra&&available+Math.min(monthly,Math.max(0,cash-available))>=monthly*months+extra
+    }
+    const cashYear=transactions.filter(t=>t.day>day-365&&!['advance','loan_proceeds','loan_repayment','asset_sale'].includes(t.category)).reduce((n,t)=>n+t.amountCents,0)
+    const tasks=org.tasks.filter(t=>t.finished!==undefined&&!t.cancelled&&t.leader!=='founder')
+    const distinctUnits=activeDepartments(c).filter(d=>d.leader!=='founder'&&departmentSpec(d.type)?.business!=='shared'&&org.tasks.some(t=>t.department===d.id&&t.finished!==undefined&&!t.cancelled))
+    const gameReady=sold.length>=2&&profitable.length>=1
+    const engineReady=adopted.length>=2&&launched.length>=1
+    const matureGame=profitable.length>=3||profitable.some(g=>profitable.some(p=>p.id===g.predecessorProductId))
+    const matureEngine=launched.length>=3&&(renewed||actualClients>=2)
+    const checks=org.stage===0?[{label:'本业首次实际回本',ok:this.canEstablishStudio()}]:
+       org.stage===1?[{label:'本业累计交付',ok:org.businesses.some(b=>isSector(b)?qualificationsCount(c,b)>=2:b==='game'?gameReady:engineReady)},{label:'至少一名对应专业人员',ok:staff.some(e=>org.businesses.some(b=>isSector(b)?(departmentSpec(b+'_ops')!.roles as readonly string[]).includes(e.role):b==='game'?['designer','artist','producer','qa','programmer'].includes(e.role):['programmer','qa','producer'].includes(e.role)))},{label:'至少三个月周转资金',ok:reserve(3,departmentCost*3)}]:
+       org.stage===2?[{label:'本业成熟业绩',ok:org.businesses.some(b=>isSector(b)?qualificationsCount(c,b)>=4:b==='game'?matureGame:matureEngine)},{label:'过去一年净经营现金为正',ok:day-c.foundingDay>=365&&cashYear>0},{label:'至少六个月周转资金',ok:reserve(6)},{label:'员工负责人完成两项任务',ok:tasks.length>=2}]:
+       org.stage===3?[{label:'两个负责人独立交付的业务团队',ok:distinctUnits.length>=2},{label:'集团六个月周转资金',ok:reserve(6,120000)}]:[]
+    const internalEngine=activeDepartments(c).some(d=>d.type==='engine_research')
+    const internalGame=activeDepartments(c).some(d=>d.type==='game_production')
+    const engineValidated=games.some(g=>g.technicalPlan?.engine.origin==='own'&&g.technicalPlan.engine.seller===c.id&&g.technicalPlan.engine.capabilities.length>0)
+    const prototype=this.world.projects.find(p=>p.companyId===c.id&&p.phase==='READY_TO_LAUNCH')
+    return {org,staff,sold:sold.length,profitable:profitable.length,adopted:adopted.length,launched:launched.length,monthly,cashYear,checks,ready:checks.length>0&&checks.every(k=>k.ok),internalEngine,internalGame,engineValidated,prototype,distinctUnits}
+  }
+
+  advanceOrganization(unitDepartments?:string[]):boolean {
+    const c=this.getPlayerCompany(),progress=this.organizationProgress()
+    if(!c?.organization||c.archivedDay!==undefined||!progress?.ready||c.organization.stage===1)return false
+    if(c.organization.stage===0)return this.establishStudio()
+    const selected=unitDepartments?[...new Set(unitDepartments)]:progress.distinctUnits.slice(0,2).map(d=>d.id)
+    if(c.organization.stage===3&&(selected.length<2||selected.some(id=>!progress.distinctUnits.some(d=>d.id===id))))return false
+    c.organization.stage++
+    c.growthStage=c.organization.stage===3?'mid_publisher':'mature'
+    if(c.organization.stage===4){
+      for(const d of progress.distinctUnits.filter(d=>selected.includes(d.id))){
+        c.organization.units.push({id:uuid(),department:d.id,name:departmentSpec(d.type)!.name,budget:0,spent:0})
+      }
+    }
+    c.version++
+    return true
+  }
+
+  configureDepartment(type:string,leader:string,member:string,id?:string):CommandOutcome {
+    const c=this.getPlayerCompany(),p=this.organizationProgress()
+    const fail=(message:string)=>({success:false,message})
+    if(!c?.organization||!p||c.archivedDay!==undefined)return fail('当前公司无法调整部门。')
+    const org=c.organization,spec=departmentSpec(type)
+    const opening=org.stage===1
+    if(!spec||!departmentEligible(c,type,opening?2:org.stage)||opening&&!p.ready)return fail('尚未达到部门开放条件。')
+    const existing=id?activeDepartments(c).find(d=>d.id===id&&d.type===type):undefined
+    if(id&&!existing)return fail('部门不存在。')
+    if(!id&&activeDepartments(c).some(d=>d.type===type))return fail('该部门已经成立。')
+    const used=new Set(activeDepartments(c).filter(d=>d.id!==id).flatMap(departmentPeople))
+    const active=activeProjectPeople(this.world.projects,c.id)
+    const reserved=busyTaskPeople(c)
+    if(c.engineLab?.build||runningTasks(c).some(t=>t.department===id||t.partner===id))return fail('请先完成正在进行的研发或部门任务。')
+    const memberRow=p.staff.find(e=>e.id===member)
+    const leaderRow=p.staff.find(e=>e.id===leader)
+    if(!memberRow||leader===member||(!leaderRow&&leader!=='founder')||[member,leader].some(k=>used.has(k)||active.has(k)||reserved.has(k)))return fail('请选择两名未被占用的人员，负责人可由创始人担任。')
+    if(leader==='founder'&&activeDepartments(c).some(d=>d.id!==id&&d.leader==='founder'))return fail('创始人已负责另一部门。')
+    if(![memberRow,leaderRow].some(e=>e&&(spec.roles as readonly EmployeeRole[]).includes(e.role)))return fail('团队至少需要一名对应专业人员。')
+    if(!existing&&(this.getFinancialOverview()?.availableCashCents??0)<3*(p.monthly+departmentCost))return fail('需要预留三个月部门运行现金。')
+    if(existing){existing.leader=leader;existing.members=[member]}
+    else{
+      org.departments.push({id:uuid(),type,leader,members:[member],created:this.dayIndex})
+      if(opening){org.stage=2;c.growthStage='growing_dev'}
+    }
+    c.version++
+    return {success:true,message:spec.name+' 已配置。'}
+  }
+
+  closeDepartment(id:string):boolean {
+    const c=this.getPlayerCompany(),d=c&&activeDepartments(c).find(d=>d.id===id)
+    if(!c?.organization||!d||c.archivedDay!==undefined||c.engineLab?.build||runningTasks(c).some(t=>t.department===id||t.partner===id))return false
+    if(departmentPeople(d).some(k=>activeProjectPeople(this.world.projects,c.id).has(k)))return false
+    d.closed=this.dayIndex
+    for(const unit of c.organization.units.filter(u=>u.department===id))unit.closed=this.dayIndex
+    c.version++
+    return true
+  }
+
+  startDepartmentTask(id:string,partnerId?:string):CommandOutcome {
+    const c=this.getPlayerCompany()
+    const d=c&&activeDepartments(c).find(x=>x.id===id)
+    const partner=partnerId&&c?activeDepartments(c).find(x=>x.id===partnerId&&x.id!==id):undefined
+    const spec=d&&departmentSpec(d.type)
+    if(!c?.organization||!d||!spec||c.archivedDay!==undefined||partnerId&&!partner)return {success:false,message:'请选择有效部门。'}
+    const people=[...new Set([...departmentPeople(d),...(partner?departmentPeople(partner):[])])]
+    const active=activeProjectPeople(this.world.projects,c.id),busy=busyTaskPeople(c)
+    const researchPeople=c.engineLab?.build?new Set(staffForBusiness(c,this.world.employees,'engine').map(e=>e.id)):new Set<string>()
+    if(people.some(k=>!this.world.employees.some(e=>e.companyId===c.id&&e.status==='hired'&&e.id===k)||active.has(k)||busy.has(k)||researchPeople.has(k)))return {success:false,message:'人员正在执行项目、研发或其他任务，请调整排期。'}
+    const cost=spec.days*2000+(partner?20000:0)
+    const unit=c.organization.units.find(u=>u.department===id&&u.closed===undefined)
+    if(unit&&unit.spent+cost>unit.budget)return {success:false,message:'请先为业务单位分配经费。'}
+    if((this.getFinancialOverview()?.availableCashCents??0)<cost)return {success:false,message:'可用现金不足。'}
+    const taskId=uuid()
+    const payment=this.finance.postTransaction({idempotencyKey:'department:'+taskId,referenceId:taskId,companyId:c.id,day:this.dayIndex,category:'project_expense',amountCents:-cost,description:spec.name+' · '+spec.task})
+    if(!payment.success)return {success:false,message:'任务扣费失败。'}
+    this.syncCash(c)
+    if(unit)unit.spent+=cost
+    c.organization.tasks.push({id:taskId,department:id,...(partner?{partner:partner.id}:{}),people,leader:d.leader,started:this.dayIndex,remaining:spec.days,cost})
+    return {success:true,message:'任务已开始，预计 '+spec.days+' 天完成。'}
+  }
+
+  private advanceDepartmentTasks():void {
+    const c=this.getRawPlayerCompany()
+    if(!c?.organization||c.status!=='active')return
+    for(const task of runningTasks(c)){
+      if(task.people.some(id=>!this.world.employees.some(e=>e.id===id&&e.status==='hired'))){task.cancelled=true;task.result='人员离职，任务终止。';continue}
+      if(--task.remaining>0)continue
+      const p=this.organizationProgress(),d=c.organization.departments.find(x=>x.id===task.department),spec=departmentSpec(d?.type??'')
+      task.finished=this.dayIndex
+      const games=ownGames(c,this.world.products,this.world.projects)
+      const latest=games.at(-1)
+      const devices=deviceTargets(this.dayIndex,c.startingMarketId)
+      const prospects=spec?.business==='engine'?this.engineProspects():[]
+      const nextClient=prospects.filter(x=>!x.live&&x.focus&&x.cap>0).sort((a,b)=>b.cap-a.cap)[0]
+      const latestProject=this.world.projects.filter(q=>q.companyId===c.id).at(-1)
+      if(spec&&isSector(spec.business))task.result='已完成'+spec.task+'，半年内新项目筹备费降低 2%，累计至多 8%。当前盈利项目 '+delivered(c,spec.business).length+' 个。'
+      else switch(spec?.id){
+        case 'game_production':task.result=latest?'制作复盘《'+latest.name+'》，当前同类项目可复用既有流程。近半年方案降低下一作基础工作量。':'已完成首个内部制作方案，下一作可使用。';break
+        case 'art':task.result=latest?'整理《'+latest.name+'》的画面实现与设备表现，近期可减少相同流程的重复工作。':'已整理基础视觉制作规范。';break
+        case 'market':task.result='目前可发行设备 '+devices.length+' 种，活跃同类产品 '+this.world.products.filter(g=>g.status==='active'&&g.genreId===(latest?.genreId??'action')).length+' 款。候选设备 '+devices.slice(0,4).map(x=>x.label).join('、')+'。';break
+        case 'series':task.result=latest?'《'+latest.name+'》累计成交 '+latest.salesByPeriod.reduce((n,r)=>n+r.grossUnits,0)+'，购买者评分 '+(wordOfMouth(latest)??'待积累')+'，可进入续作或移植规划。':'尚无已上市作品可复盘。';break
+        case 'engine_research':task.result='整理自有技术 '+(c.technicalKnowledge?.length??0)+' 项，已发布 '+(c.engineLab?.releases.length??0)+' 次，近期技术方案降低研发成本。';break
+        case 'platform':task.result='已发布兼容设备 '+new Set(c.engineLab?.releases.map(r=>r.deviceId)).size+' 种；当期开放 '+devices.length+' 种。可优先评估 '+devices.slice(-3).map(x=>x.label).join('、')+'。';break
+        case 'support':task.result='已实际采用 '+p?.adopted+' 项、上市 '+p?.launched+' 款。当前有 '+prospects.filter(x=>x.live&&!x.applied).length+' 家待接入，需追踪其立项。';break
+        case 'licensing':task.result=nextClient?'当前报价机会 '+nextClient.name+' · '+(nextClient.device?.label??'设备待定')+'；可按需求提供 '+nextClient.fit.map(id=>capability(id)?.tech??id).join('、')+'。':'暂时没有可成交的兼容客户，检查研发方向。';break
+        case 'quality':task.result=latestProject?'复核《'+latestProject.name+'》 · '+latestProject.phase+'，缺陷估计 '+(latestProject.finalDefectLevel??latestProject.initialDefectLevel??'待实际测试')+'。':'目前还没有进入验证的项目。';break
+        case 'operations':task.result='可用员工 '+p?.staff.length+' 名，当前游戏项目 '+this.world.projects.filter(q=>q.companyId===c.id&&projectInProgress(q)).length+' 项，正在执行部门任务 '+runningTasks(c).length+' 个。';break
+        case 'talent':{
+          const disciplines={designer:'design',programmer:'code',artist:'art',qa:'qa'} as const
+          let trained=0,levels=0
+          this.withPersonnel(()=>{
+            for(const id of task.people){
+              const role=p?.staff.find(e=>e.id===id)?.role
+              const discipline=disciplines[role as keyof typeof disciplines]
+              if(!discipline)continue
+              const outcome=this.personnel.recordWorkPackageCompletion(id,discipline,this.dayIndex)
+              if(outcome.ok){trained++;if(outcome.value?.leveledUp)levels++}
+            }
+          })
+          task.result='完成 '+trained+' 名专业员工的训练，技能升级 '+levels+' 人。'
+          break
+        }
+        case 'game_division':task.result='制作业务回顾：成交 '+p?.sold+' 款、回本 '+p?.profitable+' 款。';break
+        case 'engine_division':task.result='技术业务回顾：实际采用 '+p?.adopted+' 项、上市 '+p?.launched+' 款。';break
+        case 'investment':task.result='业务单位剩余任务经费 $'+Math.round(c.organization.units.reduce((n,u)=>n+u.budget-u.spent,0)/100)+'。可依据现金储备重新分配。';break
+        case 'shared':task.result='集团已有 '+(c.technicalKnowledge?.length??0)+' 项自有知识，'+activeDepartments(c).length+' 个活跃部门。可组织联合任务复用成果。';break
+        default:task.result='月固定支出 $'+Math.round((p?.monthly??0)/100)+'，近一年净经营流水 $'+Math.round((p?.cashYear??0)/100)+'。'
+      }
+    }
+  }
+
+  assignUnitCapital(id:string,budget:number):boolean{
+    const c=this.getPlayerCompany(),unit=c?.organization?.units.find(u=>u.id===id)
+    if(!c?.organization||!unit||unit.closed!==undefined||c.archivedDay!==undefined||!Number.isSafeInteger(budget)||budget<unit.spent)return false
+    const other=c.organization.units.filter(u=>u.id!==id&&u.closed===undefined).reduce((n,u)=>n+u.budget-u.spent,0)
+    if(budget-unit.spent+other>(this.getFinancialOverview()?.availableCashCents??0))return false
+    unit.budget=budget
+    return true
+  }
+
+  selectBusinessUnit(id:string):boolean{
+    const c=this.getPlayerCompany(),unit=c?.organization?.units.find(u=>u.id===id&&u.closed===undefined)
+    const spec=departmentSpec(c?.organization?.departments.find(d=>d.id===unit?.department)?.type??'')
+    if(!c?.organization||!unit||!spec||spec.business==='shared'||c.archivedDay!==undefined)return false
+    c.organization.activeUnits={...c.organization.activeUnits,[spec.business]:id}
+    return true
+  }
+
+  createBusinessUnit(departmentId:string):boolean{
+    const c=this.getPlayerCompany(),p=this.organizationProgress()
+    const d=p?.distinctUnits.find(x=>x.id===departmentId)
+    if(!c?.organization||!p||!d||c.organization.stage!==4||c.archivedDay!==undefined||c.organization.units.some(u=>u.department===departmentId&&u.closed===undefined))return false
+    if((this.getFinancialOverview()?.availableCashCents??0)<6*(p.monthly+10000))return false
+    c.organization.units.push({id:uuid(),department:d.id,name:departmentSpec(d.type)!.name,budget:0,spent:0})
+    return true
+  }
+
+  unlockBusiness(business:Business):boolean {
+    const c=this.getPlayerCompany(),p=this.organizationProgress()
+    if(!c?.organization||!p||c.status!=='active'||c.archivedDay!==undefined||canOperate(c,business)||c.organization.stage<2)return false
+    if(isSector(business)?!completedTeam(c,business):business==='engine'?!(p.internalEngine&&p.engineValidated):!(p.internalGame&&p.prototype))return false
+    c.organization.businesses.push(business)
+    c.version++
+    return true
+  }
+
+  /** Initialize a fictional catalog from reviewed R03 works, with modeled prices.
+   *  A regional edition retains its stable evidence reference; past sales stay empty. */
+  private seed1980OpeningCatalog(market:string,competition:boolean):void {
+    for(const entry of industry.openingGames){
+      if(entry.competitionOnly&&!competition)continue
+      const rival=this.world.companies.find(c=>c.id===entry.companyId)
+      if(!rival||platformAvailability(entry.platform,this.dayIndex)<=0)continue
+      const launchDay=entry.segment==='pc_gamers'?this.dayIndex:this.dayIndex-30
+      const source=industry.opening.works.find(w=>w.ref===entry.ref)
+      const deviceRef=industry.devices.find(d=>d.localId===source?.system)?.ref
+      const device=deviceRef?targetDevice(deviceRef+(source?.format.includes('矢量')?':vector':''),this.dayIndex,entry.region):undefined
+      const stack=rival.stackVersion===STACK_VERSION&&device?technicalPlan(rival,device,baseSnapshot(rival,device)):undefined
+      const created=this.withProjects(()=>this.projects.create({
+        name:entry.name,companyId:rival.id,genreId:entry.genre,targetPlatformIds:[entry.platform],
+        ...(stack?{technicalPlan:stack}:{}),
+        audienceSegmentIds:[entry.segment],budgetTotalCapCents:900_000,plannedStartDay:launchDay,plannedLaunchDay:launchDay
+      })).result
+      if(!created)throw new Error('Failed to initialize opening catalog: '+entry.name)
+      created.phase='READY_TO_LAUNCH'
+      const result=this.withProjects(()=>this.projects.launch(created.id,launchDay,entry.priceCents)).result
+      if(!result)throw new Error('Failed to initialize opening release: '+entry.name)
+      const product=result.product
+      product.industryRef=entry.ref
+      product.launchMarketId=entry.competitionOnly?market:entry.region
+      publishReview(product,this.world.products)
+      product.awarenessByMarket=seedInitialAwareness(rival.brand,this.dayIndex,product.launchMarketId)
+      product.awarenessByScope=awarenessByScopeOf(product)
+      this.world.products.push(product)
+    }
+  }
+
+  private seedEarlyToolVendors():void {
+    const examples=[
+      {ref:'co_atari',target:'atari_vcs',cap:'sprite_animation'},
+      {ref:'r03_firms_adams',target:'trs80',cap:'script_runtime'},
+      {ref:'r03_firms_automated',target:'trs80',cap:'portability'},
+      {ref:'co_taito',target:'jp_arc',cap:'collision_physics'},
+      {ref:'co_sega',target:'jp_arc',cap:'input_mapping'}
+    ]
+    for(const example of examples){
+      const supplier=this.world.companies.find(c=>c.industryRef===example.ref)
+      const ref=industry.devices.find(d=>d.localId===example.target)?.ref
+      if(!supplier||!ref||!targetDevice(ref,this.dayIndex,supplier.startingMarketId))continue
+      const lab=newLab(supplier.name)
+      lab.name=supplier.name+' 开发工具'
+      lab.releases.push({module:example.cap,deviceId:ref,started:this.dayIndex,finish:this.dayIndex,published:this.dayIndex,cost:0})
+      supplier.engineLab=lab
+      supplier.technicalKnowledge=[example.cap]
+    }
+  }
+
+  private seedOpeningCompetitor(): void {
+    this.seedAiCompanies(this.dayIndex)
+    const rival = this.world.companies.find(company => company.id === 'ai-lunar_lark')
+    if (!rival) return
+    // 场景初始时已公开销售的作品。后续沿用正常销售和 AI 决策。
+    const project = this.withProjects(() => this.projects.create({
+      name: '街机先锋', companyId: rival.id, genreId: 'action',
+      targetPlatformIds: ['arcade_pre_1975'], audienceSegmentIds: ['arcade_enthusiasts'],
+      budgetTotalCapCents: 900_000, plannedStartDay: this.dayIndex, plannedLaunchDay: this.dayIndex,
+    })).result
+    if (!project) throw new Error('Failed to set up the opening competitor')
+    project.phase = 'READY_TO_LAUNCH'
+    const setup = this.withProjects(() => this.projects.launch(project.id, this.dayIndex, 28))
+    if (!setup.result) throw new Error('Failed to release the opening competitor')
+    const product = setup.result.product
+    product.launchMarketId=this.getRawPlayerCompany()?.startingMarketId??'north_america'
+    publishReview(product,this.world.products)
+    product.awarenessByMarket = seedInitialAwareness(rival.brand, this.dayIndex,product.launchMarketId)
+    product.awarenessByScope = awarenessByScopeOf(product)
+    this.world.products.push(product)
   }
 
   getPlayerCompany(): Company | undefined {
     return this.world.companies.find((c) => c.isPlayer && c.status === 'active')
+  }
+
+  buildDistribution(market:string){
+    const c=this.getPlayerCompany()
+    if(!c?.studioEstablished||!c.openingScenario||!isMarketOpen(market,this.dayIndex)||c.startingMarketId===market||c.distribution?.[market]!==undefined)return false
+    if((this.getFinancialOverview()?.availableCashCents??0)<450000)return false
+    const ref='channel:'+market
+    const payment=this.finance.postTransaction({idempotencyKey:ref,referenceId:ref,companyId:c.id,day:this.dayIndex,
+      category:'marketing',amountCents:-450000,description:'自建发行渠道'})
+    if(!payment.success)return false
+    this.syncCash(c)
+    c.distribution={...c.distribution,[market]:this.dayIndex+30}
+    return true
+  }
+
+  estimateOpeningSales(genreId: string, platformId: string, segmentIds: string[], estimate?: { marketId?:string;releaseDay: number; projectedQuality: number; techId?:string; themeId?: string; predecessorProductId?:string; designOptionIds?: string[]; priceCents?: number;deviceId?:string;publisherId?:string;network?:TechnicalPlan }) {
+    const company = this.getPlayerCompany()
+    if (!company?.startingMarketId || !platformId || segmentIds.length === 0) return null
+    const market=estimate?.marketId??company.startingMarketId
+    const partner=market!==company.startingMarketId&&(company.distribution?.[market]??Infinity)>this.dayIndex
+    if(partner&&!company.studioEstablished)return null
+    const rank=estimate?.publisherId?this.distributionPartners().findIndex(p=>p.id===estimate.publisherId):-1
+    const links=ventures(company).filter(v=>!v.closed&&(v.id===estimate?.network?.store||v.id===estimate?.network?.machine))
+    const channel=estimate?.network?.channelRate??(estimate?.deviceId?targetDevice(estimate.deviceId,this.dayIndex,market)?.channelRate??0:0)
+    return this.sales.estimateOpeningSales(this.world, {
+      selfHosted:!!estimate?.network?.store||!!estimate?.network?.consoleOwner,
+      distributionBoost:(rank>=0?dealBoost(rank):0)+Math.min(.35,Math.max(0,...links.map(v=>v.users))/2000),
+      partnerRate:(rank>=0?commission(rank):partner?.15:0)+channel,
+      companyId: company.id, marketId: company.startingMarketId, genreId, platformId, segmentIds, ...estimate,
+    })
+  }
+
+  pinLegacy(kind:Business,award:boolean){
+    const c=this.getRawPlayerCompany()
+    if(!c?.organization?.businesses.includes(kind)||c.archivedDay!==undefined||c.status!=='active')return false
+    const log=c.legacy??(c.legacy=newLegacy(this.dayIndex))
+    log.pin=kind+(award?'_award':'')
+    return true
+  }
+
+  readLegacy(){
+    const c=this.getRawPlayerCompany()
+    if(c?.legacy&&c.archivedDay===undefined)c.legacy.seen=this.dayIndex
+  }
+
+  joinCircuit(k:import('@content/organization').Business,id:string,mine?:string,other?:string){
+    const c=this.getRawPlayerCompany()
+    return !!c&&enter(this.world,c,k,this.dayIndex,id,mine,other)
+  }
+  answerLetter(index:number,reply:'local'|'tour'|'pass'){
+    const c=this.getRawPlayerCompany(),day=this.dayIndex
+    const x=c?.legacy?.letters[index]
+    if(!x||!c?.organization||c.status!=='active'||c.archivedDay!==undefined||x.reply||day>lastDay(x)||!['local','tour','pass'].includes(reply))
+      return '来信已经失效或处理完毕。'
+    if(reply!=='pass'&&(!valid(this.world,c,x)||!canOperate(c,x.kind)))return '合作对象已退出，无法再参加。'
+    if(reply==='tour'){
+      const cost=effects[x.kind][2]*100
+      if((this.getFinancialOverview()?.availableCashCents??0)<cost)return '可用资金不足，仍可免费参与。'
+      const v=ventures(c).find(v=>v.id===x.target)
+      const unit=c.organization.units.find(u=>u.id===v?.unitId&&u.closed===undefined)??businessUnit(c,x.kind)
+      if(unit&&unit.spent+cost>unit.budget)return '业务单位经费不足。'
+      const key='letter:'+c.id+':'+x.day+':'+x.kind
+      const tx=this.finance.postTransaction({idempotencyKey:key,companyId:c.id,day,category:'project_expense',referenceId:v?.id??key,
+         amountCents:-cost,description:'行业来信 · '+themes[x.kind][x.variant]+' · '+x.title})
+      if(!tx.success)return '款项未支付，来信仍可处理。'
+      if(unit)unit.spent+=cost
+      if(v){v.cost+=cost;if(v.community)v.community.current.expenses+=cost}
+      this.syncCash(c)
+    }
+    x.base=measure(this.world,c,x)
+    x.reply=reply;x.answered=day
+    c.version++;c.updatedAt=day
+    return ''
+  }
+
+  startInnovation(business:Business,target:string,path:0|1,label:string,choice?:0|1){
+    const c=this.getRawPlayerCompany(),start=this.dayIndex
+    const fail=(message:string)=>({success:false,message})
+    if(!c||c.status!=='active'||c.archivedDay!==undefined||!c.organization||!canOperate(c,business))return fail('当前无法开展这项业务。')
+    const asset=assets(this.world,c,business,start).find(a=>a.id===target)
+    if(!asset||(path!==0&&path!==1)||(choice!==undefined&&choice!==0&&choice!==1))return fail('产品已失效，请重新选择。')
+    const history=c.innovations??[]
+    if(history.some(x=>x.business===business&&x.target===target))return fail('这款产品已有改进方案。')
+    if(history.some(x=>x.ready>start))return fail('请先完成手中的创新项目。')
+    const [theme,,price,days]=directions[business][path]
+    const cost=price*100,ready=start+days,name=label.trim().slice(0,24)||theme
+    const v=ventures(c).find(v=>v.id===target)
+    if(v?.kind==='publishing'&&v.games.length){
+      const end=this.world.products.find(p=>p.publisher?.venture===target)?.publisher?.until
+      if(!end||end<ready)return fail('合约将在改进完成前到期。')
+    }
+    const unit=c.organization.units.find(x=>x.id===v?.unitId&&x.closed===undefined)??businessUnit(c,business)
+    if(unit&&unit.spent+cost>unit.budget)return fail('业务单位剩余经费不足。')
+    if((this.getFinancialOverview()?.availableCashCents??0)<cost)return fail('可用现金不足。')
+    const id='innovation:'+c.id+':'+business+':'+target
+    const tx=this.finance.postTransaction({idempotencyKey:id,companyId:c.id,day:start,category:'project_expense',
+      referenceId:v?.id??id,amountCents:-cost,description:'创新工坊 · '+asset.title+' · '+name})
+    if(!tx.success)return fail('未能支付改进费。')
+    if(unit)unit.spent+=cost
+    if(v){v.cost+=cost;if(v.community)v.community.current.expenses+=cost}
+    if(business==='engine'&&c.engineLab)c.engineLab.improvementCost=(c.engineLab.improvementCost??0)+cost
+    c.innovations=[...history,{business,target,title:asset.title,name,start,ready,cost,path,...(choice===undefined?{}:{prototype:{choice,progress:0}})}]
+    c.version++;c.updatedAt=start
+    this.syncCash(c)
+    return {success:true,message:name+' 已启动。'}
+  }
+
+  engineProspects() {
+    const player=this.getRawPlayerCompany()
+    if(!player?.openingScenario)return []
+    const lab=player.engineLab??newLab(player.name)
+    const team=studioWork(player,this.world.employees,this.world.products,this.dayIndex)
+    return this.world.companies.filter(c=>!c.isPlayer&&c.status==='active').map(c=>{
+      const project=this.world.projects.find(p=>p.companyId===c.id&&!['CANCELLED','LAUNCHED'].includes(p.phase))
+      const last=this.world.products.filter(g=>g.companyId===c.id).at(-1)
+      const legacy=buyerProfile(c,lab,this.dayIndex,project?.genreId??last?.genreId)
+      const modern=player.stackVersion===STACK_VERSION
+      const device=modern?(targetDevice(project?.technicalPlan?.deviceId??last?.technicalPlan?.deviceId??'',this.dayIndex,c.startingMarketId,this.getRawPlayerCompany())??defaultDevice(last?.supportedPlatformIds[0]??(c.industryRef==='co_activision'?'home_console_g2':c.persona==='indie'?'pc_pre_ibm':'arcade_classic'),this.dayIndex,c.startingMarketId)):undefined
+      const release=device?versionSnapshot(player,device.id):undefined
+      const needs=device?requestedCapabilities(project?.genreId??last?.genreId??(c.persona==='indie'?'adventure':'action'),device):legacy.needs
+      const fit=device?needs.filter(id=>release?.capabilities.includes(id)):legacy.fit
+      const focus=fit[0]
+      const level=focus?release?.levels[focus]??legacy.level:0
+      const marketReleases=modern?[...new Set(c.engineLab?.releases.flatMap(r=>r.deviceId&&targetDevice(r.deviceId,this.dayIndex,c.startingMarketId,this.getRawPlayerCompany())?[r.deviceId]:[])??[])].flatMap(id=>{const v=versionSnapshot(c,id);return v?[v]:[]}):[]
+      const marketRelease=marketReleases[0]
+      const capBase=modern&&device?(focus?Math.round((c.persona==='indie'?130000:190000)+fit.length*95000+Math.min(6,level)*50000):0):legacy.cap
+      const profile=modern?{...legacy,needs,fit,focus,level,cap:capBase,target:needs[0]??'input_mapping'}:legacy
+
+      const view=this.buildAiView(c)
+      const spare=Math.max(0,view.cashCents-(view.monthlyPayrollCents??0)-(view.accountsPayableCents??0)-(view.existingProjectMonthlyBurnCents??0))
+      const applied=profile.previous&&this.world.projects.find(p=>p.companyId===c.id&&p.createdAt>=profile.previous!.start&&p.createdAt<profile.previous!.until&&p.phase!=='CANCELLED'&&(profile.previous!.snapshot
+        ?p.technicalPlan?.engine.origin==='license'&&p.technicalPlan.engine.seller===player.id&&p.technicalPlan.engine.id===profile.previous!.snapshot.id
+        :p.techId===profile.previous!.focus))
+      const own=device?versionSnapshot(c,device.id):undefined
+      const alternative=needs.filter(id=>own?.capabilities.includes(id)).length
+      const competing=device?this.world.companies.filter(r=>r.id!==player.id&&r.id!==c.id&&r.status==='active').map(r=>({name:r.name,version:versionSnapshot(r,device.id)})).filter(r=>r.version?.capabilities.some(id=>needs.includes(id))).sort((a,b)=>b.version!.capabilities.filter(id=>needs.includes(id)).length-a.version!.capabilities.filter(id=>needs.includes(id)).length)[0]:undefined
+      const relationship=applied?1.12:profile.previous&&profile.previous.until<=this.dayIndex?.95:1
+      const competitiveFit=competing?.version?.capabilities.filter(id=>needs.includes(id)).length??0
+      const productStrategy=lab.releases.filter(r=>r.deviceId===device?.id).at(-1)?.strategy
+      const upgrade=device&&focus?invention(player,'engine',device.id+'|'+focus,this.dayIndex):undefined
+      const productValue=(engineStrategies.find(s=>s.id===productStrategy)?.value??1)*(upgrade?(upgrade.path?.9:1.18):1)
+      const wave=trend(player,this.dayIndex)
+      const buzz=wave&&wave.market===c.startingMarketId&&wave.genre===(project?.genreId??last?.genreId)?1.09:1
+      const value=modern?profile.cap*backing(player,'engine',device?.id??'',this.dayIndex)*buzz*effect(player,'engine',this.dayIndex,c.persona!=='indie')*(1+willingness(player,c.id,this.dayIndex))*eventEffect(player,'engine',this.dayIndex,c.persona!=='indie')*toolkitEffect(player,c.persona==='indie',level,fit.length)*engineBrand(player,device?.id,this.dayIndex,c.persona==='indie')*productValue*(1+.12*partner(player,c.id,'engine',this.dayIndex))*spotlight(player,'engine',device?.id,this.dayIndex)*relationship*(alternative>=fit.length&&alternative>0?.76:1)*(competitiveFit>=fit.length&&fit.length>0?.9:1):profile.cap
+      const funds=Math.floor(spare/100)*100
+      const cap=Math.max(0,Math.min(Math.floor(value/100)*100,funds))
+      const integration=profile.focus&&team.free&&player.studioEstablished&&(!player.organization||!player.engineLab?.build)?
+        Math.min(Math.max(0,funds-cap),integrationValue(c,team.skills)):0
+      const cautious=upgrade?.path!==1&&modern&&!!profile.previous&&!profile.live&&!applied&&this.dayIndex-profile.previous.until<term
+      const bidLimit=cautious?Math.min(cap,Math.max(100,Math.floor(cap*((alternative||competitiveFit) ? .64 : .74)/100)*100)):cap
+      return {...profile,id:c.id,name:c.name,upgrade,normalCap:cap,cap:bidLimit,cautious,integration,alternative,competitor:competing?.name,
+        market:marketRelease?.capabilities[0]??marketTool(c),device,release,marketRelease,marketReleases,project:project?.name,applied:applied?.name}
+    })
+  }
+
+  setEngineStrategy(strategy:EngineStrategy):boolean {
+    const company=this.getRawPlayerCompany()
+    if(!company||company.status!=='active'||company.archivedDay!==undefined||!engineStrategies.some(s=>s.id===strategy))return false
+    if(!canOperate(company,'engine')&&!activeDepartments(company).some(d=>d.type==='engine_research'))return false
+    const lab=company.engineLab??newLab(company.name)
+    if(lab.build)return false
+    lab.strategy=strategy
+    company.engineLab=lab
+    company.version++
+    return true
+  }
+
+  archiveCareer(archive:boolean):boolean {
+    const company=this.getRawPlayerCompany()
+    if(!company?.openingScenario||company.status==='dissolved')return false
+    if(archive){company.archivedDay=this.dayIndex;this.calendar.setSpeed('paused')}
+    else delete company.archivedDay
+    company.version++
+    return true
+  }
+
+  engineAction(cmd:{kind:'build'|'publish'|'offer'|'buy';id:string;name?:string;fee?:number;integrate?:boolean;deviceId?:string}):CommandOutcome {
+    const c=this.getRawPlayerCompany()
+    const fail=(message:string)=>({success:false,message})
+    if(!c?.openingScenario||c.status==='dissolved'||c.archivedDay!==undefined)return fail('当前公司无法开展引擎业务。')
+    if(cmd.kind==='offer'&&!canOperate(c,'engine'))return fail('须先完成内部引擎验证并开放对外授权业务。')
+    if((cmd.kind==='build'||cmd.kind==='publish')&&!canOperate(c,'engine')&&!activeDepartments(c).some(d=>d.type==='engine_research'))return fail('扩张期成立引擎研发部后才能自研工具。')
+    if(c.status==='bankrupt'&&cmd.kind!=='offer'&&cmd.kind!=='publish')return fail('重组期间可继续交付现有版本及签约回款。恢复经营后可新增研发或采购。')
+    const lab=c.engineLab??newLab(c.name)
+    const modern=c.stackVersion===STACK_VERSION
+    const day=this.dayIndex
+    const done=(message:string)=>{
+      lab.feedback=message;c.engineLab=lab;c.version++;c.updatedAt=day
+      return {success:true,message}
+    }
+    if(cmd.kind==='build'){
+      const part=modern?capability(cmd.id):discovery(cmd.id)
+      const device=modern?targetDevice(cmd.deviceId??'',day,c.startingMarketId,this.getRawPlayerCompany()):undefined
+      if(modern&&(!device||!part||!device.hardware.includes(capability(cmd.id)?.hardware??'')))return fail('该设备不支持此能力，请选择兼容设备。')
+      if(!part||lab.build||c.research)return fail('请先完成当前研发。')
+      const name=(cmd.name??lab.name).trim()
+      if(!name||name.length>32)return fail('引擎名称请填写 1 至 32 个字。')
+      const projectPeople=activeProjectPeople(this.world.projects,c.id)
+      const staff=staffForBusiness(c,this.world.employees,'engine').filter(e=>!projectPeople.has(e.id)).length
+      if(c.organization&&c.organization.founder!=='engine'&&staff===0)return fail('引擎研发部需要未被项目或任务占用的技术人员。')
+      const quote=engineering(c,part.id,engineResearchStaff(lab,staff,day),device?.id)
+      quote.cost=Math.round(quote.cost*taskBonus(c,'engine',day))
+      const unit=businessUnit(c,'engine')
+      if(unit&&unit.spent+quote.cost>unit.budget)return fail('技术业务单位经费不足，请在企业管理页分配资金。')
+      if((this.getFinancialOverview()?.availableCashCents??0)<quote.cost)return fail('可用现金不足，未扣费。')
+      if(quote.level>6)return fail('这项能力已达到当前版本上限。')
+      const key='engine-build:'+c.id+':'+(lab.releases.length+1)
+      const pay=this.finance.postTransaction({idempotencyKey:key,referenceId:key,companyId:c.id,day,
+        category:'project_expense',amountCents:-quote.cost,description:'引擎研发 · '+name+' · '+part.tech})
+      if(!pay.success)return fail('立项扣费失败。')
+      this.syncCash(c)
+      if(!lab.releases.length)lab.name=name
+      lab.build={module:part.id,...(device?{deviceId:device.id}:{}),started:day,finish:day+quote.days,cost:quote.cost,...(modern?{strategy:engineStrategy(lab).id}:{}),...(unit?{unitId:unit.id}:{})}
+      if(unit)unit.spent+=quote.cost
+      return done(part.tech+' 已开工，推进时间即可完成研发。')
+    }
+    if(cmd.kind==='publish'){
+      const job=lab.build
+      if(!job||job.finish>day||job.module!==cmd.id)return fail('当前版本尚不能发布。')
+      lab.releases.push({...job,published:day});delete lab.build
+      stamp(c,'engine',String(lab.releases.length),lab.name+' v'+lab.releases.length,day)
+      if(job.deviceId)bindNew(this.world,c,'engine',day,job.deviceId)
+      if(modern)c.technicalKnowledge=[...new Set([...(c.technicalKnowledge??[]),job.module])]
+      return done(lab.name+' v'+lab.releases.length+' 已发布。新签客户可使用本版，原有合同继续执行旧版。')
+    }
+    const ai=this.world.companies.find(x=>x.id===cmd.id&&!x.isPlayer&&x.status==='active')
+    const prospect=this.engineProspects().find(x=>x.id===cmd.id)
+    if(!ai||!prospect)return fail('该公司已停止营业。')
+    const buy=cmd.kind==='buy'
+    const offered=buy?(cmd.deviceId?prospect.marketReleases.find(v=>v.deviceId===cmd.deviceId):prospect.marketRelease):prospect.release
+    if(modern&&!offered)return fail('当前没有可授权的兼容版本。')
+    const focus=buy?(offered?.capabilities[0]??prospect.market):prospect.focus
+    const fee=buy?marketRate(focus??prospect.market):cmd.fee??0
+    if(!buy&&prospect.live)return fail('仍在授权期内，不能重复收费。')
+    if(!focus)return fail('当前版本没有客户需要的能力。')
+    if(!Number.isSafeInteger(fee)||fee<100)return fail('请填写有效的正数报价。')
+    const integrate=!buy&&cmd.integrate===true
+    if(integrate&&!prospect.integration)return fail('当前没有可用的接入服务名额，或客户无力承担服务费。')
+    if(!buy&&fee>prospect.cap+(integrate?prospect.integration:0)){
+      const reason=prospect.cap===0?'资金周转紧张，暂不采购。':prospect.cautious?'上期没有采用，客户只愿低价续签。':prospect.alternative?'客户已有部分自研能力，报价超过采购价值。':prospect.competitor?'客户有同行替代方案，报价偏高。':'报价偏高，可调低价格或增加客户需要的能力。'
+      lab.feedback=ai.name+' 未签约。'+reason
+      lab.decisions=[...(lab.decisions??[]),{buyer:ai.name,day,reason,fee}].slice(-100)
+      c.engineLab=lab
+      return fail(lab.feedback)
+    }
+    if(buy&&(modern?lab.purchased.some(p=>p.seller===ai.id&&p.until>day&&p.snapshot?.deviceId===offered?.deviceId):engineTools(c,day).includes(focus)))return fail('已有这项有效授权。')
+    if(buy&&fee>(this.getFinancialOverview()?.availableCashCents??0))return fail('可用现金不足。')
+    const buyer=buy?c:ai,seller=buy?ai:c
+    const key='engine-license:'+seller.id+':'+buyer.id+':'+day+':'+focus+(offered?':'+offered.deviceId:'')
+    const label=(buy?ai.name+' 工具包':lab.name+' v'+lab.releases.length)+' · '+(capability(focus)??discovery(focus))!.tech+(integrate?'（含接入服务）':'')
+    const result=this.finance.bulkPostTransactions([buyer,seller].map((party,i)=>({
+      companyId:party.id,day,category:'contract_payment' as const,idempotencyKey:key+':'+i,referenceId:key,
+      amountCents:i?fee:-fee,description:(i?'授权给 '+buyer.name:'购自 '+seller.name)+' · '+label
+    })))
+    if(!result.success)return fail('交易未完成，未签约。')
+    this.syncCash(ai);this.syncCash(c)
+    const upgrade=!buy&&offered?invention(c,'engine',offered.deviceId+'|'+focus,day):undefined
+    const snapshot=modern&&offered?{...offered,...(upgrade?{
+      label:offered.label+' · '+upgrade.name,
+      levels:{...offered.levels,[focus]:Math.min(6,(offered.levels[focus]??1)+(upgrade.path?0:1)+(signature(upgrade,day)===0?1:0))},
+      validated:signature(upgrade,day)===1?[...offered.capabilities]:[...new Set([...(offered.validated??[]),focus])]
+    }:{}),id:key,origin:'license' as const,licenseId:key}:undefined
+    if(buy){
+      lab.purchased.push({seller:ai.id,name:ai.name,start:day,until:day+term,fee,focus,...(snapshot?{snapshot}:{})})
+      return done('已购入'+(capability(focus)??discovery(focus))!.tech+'，可在新游戏中选用。')
+    }
+    const unit=businessUnit(c,'engine')
+    recordUnits(c,'engine',day,1)
+    if(snapshot)followContract(c,ai.id,snapshot.id,day,day+term,toolkitEffect(c,ai.persona==='indie',prospect.level,prospect.fit.length)>1)
+    lab.deals.push({buyer:ai.id,...(integrate?{integration:true}:{}),name:ai.name,start:day,until:day+term,version:lab.releases.length,fee,focus,...(snapshot?{snapshot}:{}),...(unit?{unitId:unit.id}:{})})
+    return done(ai.name+(prospect.previous?' 已续签':' 签下首份合同')+'，授权费 $'+(fee/100).toLocaleString()+' 已到账。')
+  }
+
+  startResearch(id:string):CommandOutcome {
+    const c=this.getPlayerCompany()
+    if(!c?.openingScenario)return {success:false,message:'请先创建公司。'}
+    return this.fundResearch(c,id)
+  }
+
+  private fundResearch(c:Company,id:string):CommandOutcome {
+    if(c.status!=='active'||c.research||c.engineLab?.build||c.technologies?.includes(id))return {success:false,message:'目前不能重复研究。'}
+    const q=studyQuote(c,id,this.world.products,this.world.employees)
+    if(!q?.eligible)return {success:false,message:'需要相应的作品经验或专业人才。'}
+    const available=c.isPlayer?this.getFinancialOverview()?.availableCashCents??0:this.finance.getCashBalance(c.id)
+    if(available<q.cost)return {success:false,message:'可用资金不足，未扣费。'}
+    const ref='research:'+c.id+':'+id
+    const r=this.finance.postTransaction({idempotencyKey:ref,referenceId:ref,companyId:c.id,day:this.dayIndex,
+      category:'project_expense',amountCents:-q.cost,description:(c.stackVersion===STACK_VERSION?'玩法研究 · '+gameplayName(id):'研发 · '+q.tech)})
+    if(!r.success)return {success:false,message:r.errorMessage??'经费不足。'}
+    this.syncCash(c)
+    c.research={id,started:this.dayIndex,finish:this.dayIndex+q.days}
+    c.version++
+    c.updatedAt=this.dayIndex
+    return {success:true}
+  }
+
+  private finishResearch(day:number){
+    for(const company of this.world.companies){
+      if(!company.isPlayer&&company.stackVersion===STACK_VERSION&&company.status==='active'&&company.engineLab?.build&&company.engineLab.build.finish<=day){
+        const tool=company.engineLab.build
+        company.engineLab.releases.push({...tool,published:day})
+        company.technicalKnowledge=[...new Set([...(company.technicalKnowledge??[]),tool.module])]
+        delete company.engineLab.build
+        company.version++
+      }
+      const job=company.research
+      if(!job||job.finish>day||company.status!=='active')continue
+      company.technologies=[...(company.technologies??[]),job.id]
+      company.technologyCapacity=Math.min(100,company.technologyCapacity+5)
+      delete company.research
+      company.updatedAt=day
+      company.version++
+    }
+  }
+
+  private aiToolResearch(c:Company,day:number){
+    if(c.stackVersion!==STACK_VERSION||c.status!=='active'||c.research||c.engineLab?.build)return
+    if((dayIndexToGregorian(day).month+c.id.length)%4!==0)return
+    const product=this.world.products.filter(p=>p.companyId===c.id&&p.technicalPlan).at(-1)
+    if(!product?.technicalPlan)return
+    const target=targetDevice(product.technicalPlan.deviceId,day,c.startingMarketId,this.getRawPlayerCompany())
+    if(!target)return
+    const existing=versionSnapshot(c,target.id)
+    const candidate=requestedCapabilities(product.genreId,target).find(id=>!existing?.capabilities.includes(id))
+    if(!candidate)return
+    const staff=this.world.employees.filter(e=>e.companyId===c.id&&e.status==='hired')
+    const quote=engineering(c,candidate,staff.length,target.id)
+    const costReserve=staff.reduce((sum,e)=>sum+e.salaryMonthlyCents,0)*2
+    if(this.finance.getCashBalance(c.id)<quote.cost+costReserve)return
+    const lab=c.engineLab??newLab(c.name)
+    const ref='engine-build:'+c.id+':'+(lab.releases.length+1)
+    if(!this.finance.postTransaction({idempotencyKey:ref,referenceId:ref,companyId:c.id,day,category:'project_expense',amountCents:-quote.cost,description:'同行研发 · '+capability(candidate)!.tech}).success)return
+    lab.build={module:candidate,deviceId:target.id,started:day,finish:day+quote.days,cost:quote.cost}
+    c.engineLab=lab
+    this.syncCash(c)
+  }
+
+  private aiStudy(c:Company){
+    if(c.research||c.status!=='active'||!this.getRawPlayerCompany()?.openingScenario)return
+    const releases=this.world.products.filter(p=>p.companyId===c.id)
+    if(!releases.length)return
+    const candidate=discoveries.find(d=>!c.technologies?.includes(d.id)&&releases.some(p=>p.genreId===d.id))
+    if(candidate && this.finance.getCashBalance(c.id)>=candidate.cost*5)this.fundResearch(c,candidate.id)
+  }
+
+  private aiDesign(c:Company,genre:string){
+    if(!this.getRawPlayerCompany()?.openingScenario)return {}
+    const previous=this.world.products.filter(p=>p.companyId===c.id).at(-1)
+    const sequel=advancedFor(previous?.themeId)
+    // One stable design per pitch. Studio identity and past choices influence style, never the grade itself.
+    const style=[...c.name+genre+(previous?.name??'')].reduce((s,x)=>(31*s+x.charCodeAt(0))>>>0,17)
+    const design=c.stackVersion===2&&Object.hasOwn(studioDesigns,genre)?{designOptionIds:studioSlots.map((slot,i)=>slot+((style>>i)&1?'-advanced':'-basic'))}:{}
+    const theme=sequel?.match.includes(genre)?sequel:gameThemes.find(x=>x.match.includes(genre))
+    const contract=this.getRawPlayerCompany()?.engineLab?.deals.find(d=>d.buyer===c.id&&d.until>this.dayIndex)
+    if(contract&&!contract.snapshot)return {...design,...(theme?{themeId:theme.id}:{}),techId:contract.focus}
+    const techId=c.technologies?.find(id=>id===genre)??c.technologies?.at(-1)
+    const owner=this.getRawPlayerCompany()
+    const sample=owner?.innovations?.find(x=>x.business==='game'&&x.path===1&&x.ready<=this.dayIndex&&this.dayIndex-x.ready<180&&
+      this.world.products.some(p=>p.id===x.target&&p.genreId===genre&&p.status==='active'&&p.designOptionIds?.length))
+    const example=sample&&this.world.products.find(p=>p.id===sample.target)
+    if(example&&design.designOptionIds&&style%3!==0&& !this.world.projects.some(p=>p.companyId===c.id&&p.inspirationId===example.id)){
+      return {...design,designOptionIds:[example.designOptionIds![0]!,...design.designOptionIds.slice(1)],...(theme?{themeId:theme.id}:{}),...(techId?{techId}:{}),inspirationId:example.id}
+    }
+    const inspired=trendChoice(this.world.products,c.id,genre,c.technologies??[],this.dayIndex,techId)
+    return {...design,...(theme?{themeId:theme.id}:{}),...(inspired?.techId?{techId:inspired.techId,inspirationId:inspired.id}:techId?{techId}:{})}
+  }
+
+
+  takeSmallLoan(principalCents: number): CommandOutcome<GameLoan> {
+    const company = this.getRawPlayerCompany()
+    if (!company || (company.status!=='active' && !(company.openingScenario && company.status==='bankrupt' && company.bankruptcyPhase==='restructuring'))) return { success: false, errorCode: 'LOAN_COMPANY_INACTIVE' }
+    const terms = TUNING.finance.smallLoan
+    if (!terms.principalOptionsCents.some(amount => amount === principalCents)) {
+      return { success: false, errorCode: 'LOAN_INVALID_AMOUNT' }
+    }
+    if (company.loan?.installments.some(installment => installment.paidDay === undefined)) {
+      return { success: false, errorCode: 'LOAN_ALREADY_ACTIVE' }
+    }
+    const loan = createLoanPlan(uuid(), this.dayIndex, principalCents, terms.feeRate, terms.months)
+    const payment = this.finance.postTransaction({
+      idempotencyKey: `loan-proceeds:${loan.id}`,
+      companyId: company.id, day: this.dayIndex, category: 'loan_proceeds',
+      amountCents: loan.principalCents, referenceId: loan.id, description: 'Small business loan',
+    })
+    if (!payment.success) return { success: false, errorCode: payment.errorCode, message: payment.errorMessage }
+    company.loan = loan
+    this.syncCash(company)
+    return { success: true, result: loan }
   }
 
   /** 返回玩家公司不考虑 status（用于破产命令守卫） */
@@ -532,6 +1633,7 @@ export class GameWorld {
   private assertCompanyActive(): Company | CommandOutcome<never> {
     const company = this.getRawPlayerCompany()
     if (!company) return { success: false, errorCode: 'NO_COMPANY', message: '公司未找到' }
+    if(company.archivedDay!==undefined)return {success:false,message:'生涯已归档，请先恢复经营。'}
     if (company.status !== 'active') {
       return {
         success: false,
@@ -565,6 +1667,7 @@ export class GameWorld {
     const guard = this.assertCompanyActive()
     if (!('id' in guard)) return guard
     const company = guard as Company
+    if (company.studioEstablished === false) return { success: false, errorCode: 'STUDIO_NOT_ESTABLISHED' }
     const candidate = this.withPersonnel(() =>
       this.personnel.listCandidates().find((c) => c.candidateId === candidateId),
     )
@@ -614,7 +1717,7 @@ export class GameWorld {
     this.world.employees = this.personnel.reconcileEmployeeView(this.world.employees)
     this.syncEmployeesFromWorld()
     this.syncCash(company)
-    return { success: true, result: { feeCents: r.value.feeCents, arrivalDay: r.value.arrivalDay } }
+    return { success: true, result: { feeCents: r.value.feeCents, arrivalDay: employment.startDay } }
   }
 
   /**
@@ -699,13 +1802,15 @@ export class GameWorld {
 
   /** 月薪承诺合计（P-05 employees 页 KPI）：sourceType=employment_salary 且 active 的月度承诺之和。 */
   monthlySalaryCommitmentCents(): number {
-    const company = this.getPlayerCompany()
-    if (!company) return 0
-    return this.finance
-      .getLedger()
-      .getCommitments(company.id, { state: 'committed' })
-      .filter((c) => c.sourceType === 'employment_salary' && c.period === 'monthly')
-      .reduce((sum, c) => sum + c.amountCents, 0)
+    const company=this.getRawPlayerCompany()
+    if(!company || company.status==='dissolved')return 0
+    return this.world.employees.filter(e=>e.companyId===company.id && e.status==='hired')
+      .reduce((sum,e)=>sum+e.salaryMonthlyCents,0)
+  }
+
+  get recoveryTargetCents(){
+    const c=this.getRawPlayerCompany()
+    return c ? this.scheduler.computeRecoveryLine(c,this.world.projects) : 0
   }
 
   // ===== P-03 / P-04 立项向导（S03+S04，批次 07A）=====
@@ -794,15 +1899,110 @@ export class GameWorld {
   createExecutionProject(params: {
     name: string
     genreId: string
+    productName?: string
+    founderLed?: boolean
+    startImmediately?: boolean
+    extensions?:number[]
+    fixedDevelopmentCosts?: boolean
+    deviceId?:string
+    presentation?:Presentation
+    machine?:string
+    store?:string
+    engineChoiceId?:string
+    portFrom?:string
+    techId?: string
+    themeId?: string
+    designOptionIds?: string[]
+    predecessorProductId?: string
+    targetPlatformIds?: string[]
+    audienceSegmentIds?: string[]
     hrb: number
     budgetCapacityCents: number
-  }): CommandOutcome<{ projectId: string }> {
+  }): CommandOutcome<{ projectId: string; developmentProjectId: string }> {
     const guard = this.assertCompanyActive()
     if (!('id' in guard)) return guard
     const company = guard as Company
+    if(!canOperate(company,'game')&&!activeDepartments(company).some(d=>d.type==='game_production'))return {success:false,message:'扩张期成立游戏制作部后才能制作内部原型。'}
+    if(company.openingScenario&&params.targetPlatformIds?.includes('pinball'))return {success:false,errorCode:'PRJ_PLATFORM_UNAVAILABLE',message:'弹珠台属于场地竞争设备，不能发行普通电子游戏。'}
+    if (params.predecessorProductId && !this.world.products.some(
+      product => product.id === params.predecessorProductId && product.companyId === company.id,
+    )) {
+      return { success: false, errorCode: 'PRJ_PREDECESSOR_UNAVAILABLE', message: '只能为自己已发售的作品制作续作。' }
+    }
+    const hasActiveProject = this.world.projects.some(
+      p => p.companyId === company.id && p.phase !== 'LAUNCHED' && p.phase !== 'CANCELLED',
+    )
+    if (hasActiveProject) {
+      return {
+        success: false,
+        errorCode: 'PRJ_ACTIVE_PROJECT_EXISTS',
+        message: '请先发售或取消当前项目，再开始下一款游戏。',
+      }
+    }
     const availableCashCents = this.getFinancialOverview()?.availableCashCents ?? 0
+    if (params.fixedDevelopmentCosts) {
+      const design = params.designOptionIds && resolveReleaseDesign(params.genreId, params.designOptionIds)
+      if (!design) return { success: false, errorCode: 'PRJ_INVALID_DESIGN' }
+      let stack:TechnicalPlan|undefined
+      if(company.stackVersion===STACK_VERSION){
+        const target=params.deviceId?targetDevice(params.deviceId,this.dayIndex,company.startingMarketId,this.getRawPlayerCompany()):defaultDevice(params.targetPlatformIds?.[0],this.dayIndex,company.startingMarketId)
+        if(!target||params.targetPlatformIds?.[0]!==target.bucket)return {success:false,errorCode:'PRJ_PLATFORM_UNAVAILABLE',message:'请选择有效目标设备。'}
+        const choices=engineChoices(company,target,this.dayIndex)
+        const selected=params.engineChoiceId?choices.find(x=>x.id===params.engineChoiceId):choices[0]
+        if(!selected)return {success:false,errorCode:'PRJ_INVALID_DESIGN',message:'所选引擎版本没有此设备兼容或授权已到期。'}
+        if(params.portFrom){
+          const original=this.world.products.find(p=>p.id===params.portFrom&&p.companyId===company.id)
+          if(!original?.technicalPlan||original.technicalPlan.deviceId===target.id||original.genreId!==params.genreId||
+            original.designOptionIds?.join()!==params.designOptionIds?.join()||original.themeId!==params.themeId||original.techId!==params.techId)
+            return {success:false,errorCode:'PRJ_INVALID_DESIGN',message:'移植须为自有作品、更换目标设备并保留原作设计。'}
+        }
+        if(params.presentation&&!presentationChoices(target,selected).includes(params.presentation))return {success:false,errorCode:'PRJ_INVALID_DESIGN',message:'目标设备和引擎版本不支持所选画面方案。'}
+        stack=technicalPlan(company,target,selected,params.portFrom,params.presentation)
+        const hw=supply(company,'hardware',target.id,this.dayIndex).find(v=>v.id===params.machine)
+        const shop=supply(company,'platform',target.id,this.dayIndex).find(v=>v.id===params.store)
+        if(params.machine&&!hw||params.store&&!shop)return {success:false,message:'设备或平台不兼容。'}
+        if(hw){stack.machine=hw.id;stack.machineTier=hw.tier}
+        if(shop){stack.store=shop.id;stack.ecosystemId=shop.id;stack.serviceTier=shop.tier}
+        if(hw||shop)stack.networkLabel=[hw?.name,shop?.name].filter(Boolean).join(' / ')
+      }
+      const experience=stack?productionExperience(this.world.products,company.id,params.genreId,stack.deviceId,this.dayIndex).factor:1
+      const multiplier=sceneWork(params.themeId,params.designOptionIds)*design.workloadMultiplier*researchScale(params.genreId,params.techId)*stackWork(params.genreId,stack)*experience*taskBonus(company,'game',this.dayIndex)
+      const staff=staffForBusiness(company,this.world.employees,'game')
+      if(!canOperate(company,'game')&&!staff.length)return {success:false,message:'原型制作需要未被占用的游戏制作人员。'}
+      const scope=scopeFor(multiplier,params.extensions??[],dayIndexToGregorian(this.dayIndex).year,staff,!!company.studioEstablished)
+      if(scope.issue)return {success:false,errorCode:'TEAM_CAPACITY',message:scope.issue}
+      const developmentPlan = quoteDevelopment(multiplier,scope)
+      const cost = developmentBaselineCents(developmentPlan)
+      const unit=businessUnit(company,'game')
+      if(unit&&unit.spent+cost>unit.budget)return {success:false,message:'制作业务单位经费不足，请在企业管理页分配资金。'}
+      if (cost > availableCashCents) return { success: false, errorCode: 'PRJ_BUDGET_CAPACITY_EXCEEDS_CASH' }
+      const created = this.createProject({
+        ...params, founderLed: true, startImmediately: true, developmentPlan,...(stack?{technicalPlan:stack}:{}),
+        budgetTotalCapCents: cost, plannedLaunchDay: this.dayIndex,
+      })
+      if (!created.success || !created.result) return { success: false, errorCode: created.errorCode, message: created.message }
+      if(params.themeId&&params.designOptionIds){
+        const b=company.notebook??(company.notebook={entries:{}})
+        const prior=this.world.products.find(x=>x.companyId===company.id&&x.id===params.predecessorProductId)
+        const evidence=prior??this.world.products.filter(x=>x.companyId===company.id&&x.genreId===params.genreId).at(-1)
+        const opinion=evidence&&wordOfMouth(evidence)
+        b.entries[created.result.id]={
+          day:this.dayIndex,question:params.portFrom?'换一台设备，能否收回适配投入？':question(params.genreId,params.themeId,params.designOptionIds,prior),
+          evidence:evidence?'《'+evidence.name+'》'+(opinion==null?'当时还没有买家样本':'当时口碑 '+opinion):'首次探索这个类型',
+          ...(evidence?{reference:evidence.id}:{})
+        }
+        if(company.nextConcept?.source===prior?.id)delete company.nextConcept
+        if(b.draft?.genre===params.genreId&&b.draft.theme===params.themeId&&b.draft.prior===prior?.id&&b.draft.options.join()===params.designOptionIds.join())delete b.draft
+      }
+      if(unit){unit.spent+=cost;created.result.organizationUnitId=unit.id}
+      if(company.studioEstablished&&staff.length)this.assignStudioTeam(company.id,created.result.id)
+      return { success: true, result: { projectId: created.result.id, developmentProjectId: created.result.id } }
+    }
     // ADJ-2026-11-24-30 §3.1：校验承诺额（hrb × 预算容量）≤ 可用现金，非整笔容量；纪律不放宽。
     const commitmentCents = Math.round(params.hrb * params.budgetCapacityCents)
+    if (company.studioEstablished === false && commitmentCents > TUNING.project.maxSoloProjectCommitmentCents) {
+      return { success: false, errorCode: 'SOLO_PROJECT_TOO_LARGE', message: '独立开发阶段只开放小型项目。请降低项目预算上限。' }
+    }
     if (commitmentCents > availableCashCents) {
       return {
         success: false,
@@ -849,13 +2049,20 @@ export class GameWorld {
     // legacy Project（现有列表/详情 UI 载体）——budgetTotalCapCents = Budget_cap 对齐展示
     const created = this.createProject({
       name: params.name,
+      ...(params.productName ? { productName: params.productName } : {}),
+      ...(params.founderLed ? { founderLed: true } : {}),
+      ...(params.startImmediately ? { startImmediately: true } : {}),
+      ...(params.techId ? {techId:params.techId} : {}),
+      ...(params.themeId ? {themeId:params.themeId} : {}),
+      ...(params.designOptionIds ? { designOptionIds: params.designOptionIds } : {}),
+      ...(params.predecessorProductId ? { predecessorProductId: params.predecessorProductId } : {}),
       genreId: params.genreId,
       budgetTotalCapCents: execution.project.budgetCapCents,
-      plannedLaunchDay: this.dayIndex + TUNING.project.defaultLaunchHorizonDays,
-      targetPlatformIds: [],
-      audienceSegmentIds: [],
+      plannedLaunchDay: this.dayIndex + (params.founderLed ? 0 : TUNING.project.defaultLaunchHorizonDays),
+      targetPlatformIds: params.targetPlatformIds ?? [],
+      audienceSegmentIds: params.audienceSegmentIds ?? [],
     })
-    if (!created.success) {
+    if (!created.success || !created.result) {
       // 回滚承诺（不留半成品）：取消承诺，生效月 = 当月
       for (const cid of execution.project.commitmentIds) {
         this.finance.getLedger().releaseCommitment(
@@ -867,11 +2074,9 @@ export class GameWorld {
       return { success: false, errorCode: created.errorCode, message: created.message }
     }
     this.executionProjects.set(projectId, execution)
-    if (created.result) {
-      // 双索引：内核 projectId + legacy Project id（P-06 详情页按 legacy id 取 ExecutionProject）
-      this.executionProjects.set(created.result.id, execution)
-    }
-    return { success: true, result: { projectId } }
+    // 双索引：内核 projectId + legacy Project id（P-06 详情页按 legacy id 取 ExecutionProject）
+    this.executionProjects.set(created.result.id, execution)
+    return { success: true, result: { projectId, developmentProjectId: created.result.id } }
   }
 
   /** ExecutionProject 只读（P-06 后续接线；内存暂存）。 */
@@ -1245,6 +2450,7 @@ export class GameWorld {
     const guard = this.assertCompanyActive()
     if (!('id' in guard)) return guard
     const company = guard as Company
+    if (company.studioEstablished === false) return { success: false, errorCode: 'STUDIO_NOT_ESTABLISHED' }
 
     // CODE-06（R3 口径变更声明）：headcount 判定改用 countOccupyingByCompany（含 probation/resigning，
     // 防"resigning 不占名额"超招）；迁移日志见实施报告。数值与旧 hired 计数在双轨下等价。
@@ -1396,6 +2602,15 @@ export class GameWorld {
 
   createProject(params: {
     name: string
+    productName?: string
+    founderLed?: boolean
+    startImmediately?: boolean
+    developmentPlan?: DevelopmentPlan
+    technicalPlan?:TechnicalPlan
+    techId?: string
+    themeId?: string
+    designOptionIds?: string[]
+    predecessorProductId?: string
     genreId: string
     budgetTotalCapCents: number
     plannedLaunchDay: number
@@ -1405,11 +2620,14 @@ export class GameWorld {
     const guard = this.assertCompanyActive()
     if (!('id' in guard)) return guard
     const company = guard as Company
+    if(!canOperate(company,'game')&&(!params.developmentPlan||!activeDepartments(company).some(d=>d.type==='game_production')))return {success:false,message:'未开放游戏制作业务。'}
 
     if (this.isFinanciallyDistressed(company)) {
       return { success: false, errorCode: 'FIN_DISTRESS', message: '公司现金为负（财务困难），无法创建新项目。' }
     }
 
+    if(params.techId && (!discovery(params.techId)||!engineTools(company,this.dayIndex).includes(params.techId)))return {success:false,errorCode:'PRJ_INVALID_DESIGN',message:'公司尚未掌握这项技术。'}
+    if(params.themeId && (!themeOf(params.themeId)||!hasTheme(params.themeId,company.id,this.world.products)))return {success:false,errorCode:'PRJ_INVALID_DESIGN',message:'请先完成对应的基础题材作品。'}
     const platformIds = params.targetPlatformIds ?? []
     for (const id of platformIds) {
       if (!isPlatformAvailable(id, this.dayIndex)) {
@@ -1434,6 +2652,15 @@ export class GameWorld {
     const result = this.withProjects(() =>
       this.projects.create({
         name: params.name,
+        ...(params.productName ? { productName: params.productName } : {}),
+        ...(params.founderLed ? { founderLed: true } : {}),
+        ...(params.startImmediately ? { startImmediately: true } : {}),
+        ...(params.developmentPlan ? { developmentPlan: params.developmentPlan } : {}),
+        ...(params.technicalPlan?{technicalPlan:params.technicalPlan}:{}),
+        ...(params.techId ? {techId:params.techId} : {}),
+        ...(params.themeId ? {themeId:params.themeId} : {}),
+        ...(params.designOptionIds ? { designOptionIds: params.designOptionIds } : {}),
+        ...(params.predecessorProductId ? { predecessorProductId: params.predecessorProductId } : {}),
         companyId: company.id,
         genreId: params.genreId,
         audienceSegmentIds: segmentIds,
@@ -1466,13 +2693,38 @@ export class GameWorld {
     return { success: true, result: result.result }
   }
 
-  launchProject(projectId: string): CommandOutcome<Product> {
+  startDevelopment(projectId: string): CommandOutcome<Project> {
+    const company = this.getPlayerCompany()
+    const project = this.world.projects.find(candidate => candidate.id === projectId && candidate.companyId === company?.id)
+    if (!project) return { success: false, errorCode: 'PRJ_NOT_FOUND', message: '项目未找到' }
+    const result = this.withProjects(() => this.projects.startDevelopment(project.id, this.dayIndex))
+    if (!result.success || !result.result) {
+      return { success: false, errorCode: result.errorCode, message: this.describeProjectError(result.errorCode, result.errorMessage, project) }
+    }
+    return { success: true, result: result.result }
+  }
+
+  launchProject(projectId: string, launchPriceCents?: number, launchPlatformId?: string, region?:string,publisherId?:string): CommandOutcome<Product> {
     // 破产后仍可上市（DESIGN-OI-21 §2.2 / T-FIX-2）：不考虑 status 取玩家公司
     const company = this.getRawPlayerCompany()
     if (!company) return { success: false, errorCode: 'NO_COMPANY', message: '公司未找到' }
+    if(!canOperate(company,'game'))return {success:false,message:'原型通过验证后，请在企业管理页申请游戏开发业务，再正式发售。'}
 
+    const provider=this.distributionPartners().find(c=>c.id===publisherId)
+    if(publisherId&&!provider)return {success:false,message:'发行商已退出市场。'}
+    const market=region??company.startingMarketId
+    if(region&&region!==company.startingMarketId&&(!company.studioEstablished||!isMarketOpen(region,this.dayIndex)))return {success:false,errorCode:'PRJ_REGION_UNAVAILABLE'}
     const before = this.world.projects.find((p) => p.id === projectId)
-    const result = this.withProjects(() => this.projects.launch(projectId, this.dayIndex))
+    if(before?.technicalPlan?.consoleOwner===company.id&&ventures(company).some(v=>v.id===before.technicalPlan?.deviceId&&v.console?.released===undefined))return {success:false,message:'请先在联合首发中生产首批主机，再发售游戏。'}
+    if(before?.technicalPlan?.consoleOwner&&market!==company.startingMarketId)return {success:false,message:'原创主机当前只在本土市场销售。'}
+    if(before?.technicalPlan&&((launchPlatformId&&launchPlatformId!==before.technicalPlan.bucket)||!targetDevice(before.technicalPlan.deviceId,this.dayIndex,market,this.getRawPlayerCompany())))return {success:false,errorCode:'PRJ_PLATFORM_UNAVAILABLE',message:'当前作品已锁定目标设备，需完成适配才能更换发行平台。'}
+    if (launchPlatformId !== undefined && (!before?.founderLed || before.companyId !== company.id || !company.openingScenario || launchPlatformId==='pinball' || platformAvailability(launchPlatformId,this.dayIndex)<=0)) {
+      return { success:false, errorCode:'PRJ_PLATFORM_UNAVAILABLE' }
+    }
+    if (launchPlatformId === undefined && before?.founderLed && company.openingScenario && before.targetPlatformIds.some(id => platformAvailability(id, this.dayIndex) <= 0)) {
+      return { success: false, errorCode: 'PRJ_PLATFORM_RETIRED' }
+    }
+    const result = this.withProjects(() => this.projects.launch(projectId, this.dayIndex, launchPriceCents, launchPlatformId))
     if (!result.success || !result.result) {
       return {
         success: false,
@@ -1483,21 +2735,93 @@ export class GameWorld {
       }
     }
 
+    const released = result.result.product
+    if(company.notebook?.entries[released.sourceProjectId])released.sceneVersion=2
+    released.firstSellingDay=this.dayIndex+1
+    if (before?.developmentPlan && launchPriceCents && released.supportedPlatformIds[0]) {
+      const prediction = this.estimateOpeningSales(released.genreId, released.supportedPlatformIds[0], released.audienceSegmentIds, {
+        ...(market?{marketId:market}:{}),releaseDay:this.dayIndex, projectedQuality:released.finalQualityScore, priceCents:launchPriceCents,...(released.technicalPlan?{deviceId:released.technicalPlan.deviceId,network:released.technicalPlan}:{}),...(publisherId?{publisherId}:{}),
+        ...(released.techId ? {techId:released.techId} : {}),
+        ...(released.themeId ? {themeId:released.themeId} : {}),
+        ...(released.predecessorProductId ? {predecessorProductId:released.predecessorProductId} : {}),
+        ...(released.designOptionIds ? {designOptionIds:released.designOptionIds} : {}),
+      })
+      if (prediction?.response) released.reception=prediction.response
+      if (prediction) released.openingForecast = {
+        low:prediction.low, high:prediction.high, competitors:prediction.competitors, referenceCents:prediction.priceCents,
+      }
+    }
+    if(market){
+      released.launchMarketId=market
+      if(market!==company.startingMarketId&&(company.distribution?.[market]??Infinity)>this.dayIndex)released.partnerRate=(released.technicalPlan?.channelRate??0)+.15
+    }
+    if(provider){
+      const rank=this.distributionPartners().indexOf(provider)
+      released.partnerRate=released.technicalPlan?.channelRate??0
+      released.publisher={owner:provider.id,venture:released.id,name:provider.name,rate:commission(rank),boost:dealBoost(rank),from:this.dayIndex,until:this.dayIndex+179}
+    }
+    for(const v of ventures(company))if(released.technicalPlan?.store===v.id||released.technicalPlan?.machine===v.id)v.games.push(released.id)
+    if(company.openingScenario)publishReview(released,this.world.products)
     this.world.products.push(result.result.product)
+    if(released.technicalPlan?.consoleOwner===company.id){
+      released.technicalPlan.deviceLabel=released.technicalPlan.deviceLabel.replace('（内部样机）','')
+    }
+    recordLaunch(company,released,this.dayIndex)
+    stamp(company,'game',result.result.product.id,result.result.product.name,this.dayIndex)
+    bindNew(this.world,company,'game',this.dayIndex,result.result.product.id)
     const launched = this.world.projects.find((p) => p.id === projectId)
     if (launched) {
       company.brand = Math.max(0, Math.min(100, company.brand + result.result.product.brandImpact))
+      this.releaseFounderProjectBudget(launched)
     }
     // M2-H §4.2：上市建立初始认知度（首发曝光），否则产品永远进不了任何市场
     const product = this.world.products.find((p) => p.sourceProjectId === projectId)
     if (product !== undefined && Object.keys(product.awarenessByMarket).length === 0) {
-      product.awarenessByMarket = seedInitialAwareness(company.brand, this.dayIndex)
+      product.awarenessByMarket = seedInitialAwareness(company.brand, this.dayIndex, product.launchMarketId)
+      const predecessor = this.world.products.find(
+        candidate => candidate.id === product.predecessorProductId && candidate.companyId === company.id,
+      )
+      if (predecessor) {
+        for (const [marketId, awareness] of Object.entries(product.awarenessByMarket)) {
+          const inherited = (predecessor.awarenessByMarket[marketId] ?? 0) * TUNING.project.sequelAwarenessShare
+          product.awarenessByMarket[marketId] = Math.min(1, awareness + inherited)
+        }
+      }
     }
     if (product !== undefined && product.awarenessByScope === undefined) {
       product.awarenessByScope = awarenessByScopeOf(product)
     }
     this.syncCash(company)
     return { success: true, result: result.result.product }
+  }
+
+  replaceRetiredProjectPlatform(projectId: string, platformId: string): CommandOutcome<Project> {
+    const player = this.getRawPlayerCompany()
+    const project = this.world.projects.find(p => p.id === projectId && p.companyId === player?.id)
+    if (!project || !project.founderLed || isTerminalProjectPhase(project.phase)) {
+      return { success: false, errorCode: 'PRJ_NOT_FOUND' }
+    }
+    const deviceRetired=project.technicalPlan&&player&&!targetDevice(project.technicalPlan.deviceId,this.dayIndex,player.startingMarketId,player)
+    if ((!deviceRetired&&!project.targetPlatformIds.some(id => platformAvailability(id, this.dayIndex) <= 0)) || (!project.technicalPlan&&platformAvailability(platformId, this.dayIndex) <= 0)) {
+      return { success: false, errorCode: 'PRJ_PLATFORM_UNAVAILABLE' }
+    }
+    let adapted:TechnicalPlan|undefined
+    if(project.technicalPlan&&player){
+      const target=targetDevice(platformId,this.dayIndex,player.startingMarketId)??defaultDevice(platformId,this.dayIndex,player.startingMarketId)
+      if(!target||target.bucket!==platformId&&target.id!==platformId)return {success:false,errorCode:'PRJ_PLATFORM_UNAVAILABLE'}
+      adapted=technicalPlan(player,target,baseSnapshot(player,target))
+      const cost=75000
+      if((this.getFinancialOverview()?.availableCashCents??0)<cost)return {success:false,errorCode:'PRJ_BUDGET_CAPACITY_EXCEEDS_CASH',message:'更换退市设备需要 $750 适配费。'}
+      const ref='device-retarget:'+project.id+':'+this.dayIndex
+      if(!this.finance.postTransaction({idempotencyKey:ref,referenceId:project.id,companyId:player.id,day:this.dayIndex,category:'project_expense',amountCents:-cost,description:'退市设备适配'}).success)
+        return {success:false,message:'适配费用未支付。'}
+      this.syncCash(player)
+      platformId=target.bucket
+    }
+    const next = { ...project, targetPlatformIds: [platformId], ...(adapted?{technicalPlan:adapted}:{}), updatedAt: this.dayIndex, version: project.version + 1 }
+    this.world.projects = this.world.projects.map(p => p.id === projectId ? next : p)
+    this.projects.reset(this.world.projects)
+    return { success: true, result: next }
   }
 
   toggleProjectPause(projectId: string): CommandOutcome<Project> {
@@ -1527,6 +2851,7 @@ export class GameWorld {
 
     const project = this.world.projects.find((p) => p.id === cmd.projectId)
     if (!project) return { success: false, errorCode: 'PRJ_NOT_FOUND', message: '项目未找到' }
+    if (project.developmentPlan) return { success: false, errorCode: 'PRJ_FIXED_DEVELOPMENT_COST' }
 
     if (
       !Number.isFinite(cmd.amountCents) ||
@@ -1586,7 +2911,21 @@ export class GameWorld {
     if (!result.success || !result.result) {
       return { success: false, errorCode: result.errorCode, message: result.errorMessage ?? '取消失败' }
     }
+    this.releaseFounderProjectBudget(result.result)
     return { success: true, result: result.result }
+  }
+
+  private releaseFounderProjectBudget(project: Project): void {
+    if (!project.founderLed) return
+    const execution = this.executionProjects.get(project.id)
+    if (!execution) return
+    const ledger = this.finance.getLedger()
+    const month = monthKeyFromOffsetForRunway(dayIndexToGregorian(this.dayIndex))
+    for (const commitment of ledger.getCommitments(project.companyId, { sourceRef: execution.project.projectId })) {
+      if (commitment.state !== 'cancelled' && commitment.sourceType === 'project_budget') {
+        ledger.releaseCommitment(project.companyId, commitment.commitmentId, month)
+      }
+    }
   }
 
   /**
@@ -1594,6 +2933,9 @@ export class GameWorld {
    * 破产守卫（DESIGN-OI-21 §2.2）：破产公司仍允许 descope（自救手段）。
    */
   descopeProject(projectId: string, cutRatio: number): CommandOutcome<Project> {
+    if (this.world.projects.some(project => project.id === projectId && project.developmentPlan)) {
+      return { success: false, errorCode: 'PRJ_FIXED_DEVELOPMENT_COST' }
+    }
     const result = this.withProjects(() =>
       this.projects.descope({ projectId, cutRatio, dayIndex: this.dayIndex }),
     )
@@ -1642,6 +2984,8 @@ export class GameWorld {
     const employee = this.world.employees.find((e) => e.id === employeeId)
     const project = this.world.projects.find((p) => p.id === projectId)
     if (!employee || !project) return { success: false, message: '员工或项目未找到' }
+    const company=this.world.companies.find(c=>c.id===employee.companyId)
+    if(company?.organization&&!staffForBusiness(company,this.world.employees,'game').some(e=>e.id===employeeId))return {success:false,message:'员工正在执行其他业务或部门任务，请先调整人员。'}
     if (employee.status !== 'hired') return { success: false, message: '该员工已不在职，无法分配。' }
     if (employee.companyId !== project.companyId) {
       return { success: false, message: '员工不属于该公司，无法分配。' }
@@ -1705,6 +3049,10 @@ export class GameWorld {
     try {
       const result = this.refunds.requestPlayerRefund(this.world, cmd)
       this.world = result.world
+      if(result.outcome==='posted'){
+        for(const c of this.world.companies)this.finance.syncCash(c)
+        this.world.transactions=this.finance.getAllTransactions()
+      }
       if (result.errorCode !== undefined) {
         return { success: false, errorCode: result.errorCode, message: result.errorCode }
       }
@@ -1767,8 +3115,23 @@ export class GameWorld {
   /** 唯一推进入口：日历推进 + 统一调度器 */
   /** 按当日入场表补齐 AI 公司；幂等，且为每家补一笔初始资本流水（AI 与玩家同账本） */
   private seedAiCompanies(dayIndex: number): void {
-    if (!this.aiCompetitionEnabled) return
-    const { companies, seeded } = seedDueAiCompanies(this.world.companies, dayIndex)
+    if (!this.hasAiCompetition()) return
+    const specs=this.getRawPlayerCompany()?.industryVersion===INDUSTRY_VERSION?R03_AI_COMPANIES:AI_COMPANIES
+    const { companies, seeded } = seedDueAiCompanies(this.world.companies, dayIndex,specs)
+    // Admit at most one new studio per half-year when the active market is thin.
+    const date=dayIndexToGregorian(dayIndex)
+    const newcomers=new Map<string,typeof AI_COMPANIES[number]>()
+    if(this.getRawPlayerCompany()?.openingScenario&&date.year>1970&&(date.month===1||date.month===7)&&date.day===1
+        &&companies.filter(c=>!c.isPlayer&&c.status==='active'&&(dayIndex-c.foundingDay<730||
+          this.world.products.some(p=>(p.originalStudio??p.companyId)===c.id&&dayIndex-p.launchDay<730))).length<4){
+      const names=['远帆','极昼','赤狐','七弦','拓野','银铃','开拓者','星屿','纸袋','千叶','海盐','八方']
+      const spec={...AI_COMPANIES.find(x=>x.persona==='genre_specialist')!,id:'wave_'+date.year+(date.month===7?'_mid':''),entryYear:date.year,
+        name:names[date.year%names.length]!+(date.month===7?'数码':'')+['互动','工坊','游戏','创意'][Math.floor(date.year/12)%4]!}
+      const entrant=createAiCompany(spec,dayIndex)
+      if(!companies.some(c=>c.id===entrant.id)){
+        companies.push(entrant);seeded.push(entrant);newcomers.set(entrant.id,spec)
+      }
+    }
     if (seeded.length === 0) return
     const staff: Employee[] = []
     for (const company of seeded) {
@@ -1781,9 +3144,11 @@ export class GameWorld {
         amountCents: company.cashBalanceCents,
         description: `${company.name} 初始资本`,
       })
-      const spec = findAiSpec(company.id)
+      this.syncCash(company)
+      const spec = findAiSpec(company.id,specs)??newcomers.get(company.id)
       if (spec !== undefined) staff.push(...createAiStaff(company, spec, dayIndex))
     }
+    if(this.getRawPlayerCompany()?.stackVersion===STACK_VERSION)for(const company of seeded)company.stackVersion=STACK_VERSION
     this.world = { ...this.world, companies, employees: [...this.world.employees, ...staff] }
     // CODE-06（R15）：AI 公司员工与玩家共用同一迁移路径（Person+Employment+薪资承诺）；
     // AI 员工不进候选池（RULE-05 按 occupying 过滤已覆盖），不参与玩家人事命令。
@@ -1826,11 +3191,7 @@ export class GameWorld {
       }
     }
     const monthlyPayrollCents = staff.reduce((sum, e) => sum + e.salaryMonthlyCents, 0)
-    const rentCents = Math.round(
-      TUNING.company.baseMonthlyRentCents *
-        cityRentMultiplier(company.cityId) *
-        (company.officeLevel || 1),
-    )
+    const rentCents = monthlyRent(company)
     const corporateSalaryCents = staff.reduce((sum, e) => {
       const assigned = Math.min(1, Math.max(0, assignedFte.get(e.id) ?? 0))
       return sum + Math.round(e.salaryMonthlyCents * (1 - assigned))
@@ -2002,8 +3363,9 @@ export class GameWorld {
     }
   }
 
-  private assignAiTeam(companyId: string, projectId: string): void {
-    const staff = this.world.employees.filter((e) => e.companyId === companyId && e.status === 'hired')
+  private assignStudioTeam(companyId: string, projectId: string): void {
+    const company=this.world.companies.find(c=>c.id===companyId)
+    const staff = company?staffForBusiness(company,this.world.employees,'game'):[]
     if (staff.length === 0) return
     this.withProjects(() => {
       this.projects.reassignTeam({
@@ -2031,7 +3393,7 @@ export class GameWorld {
     const sales = (company.assetSales ?? []).filter((entry) => entry.day >= windowStart)
     if (sales.length >= 1 || (company.assetSales ?? []).length >= 3) return
     const buyers = this.world.companies
-      .filter((c) => c.id !== company.id && c.status === 'active')
+      .filter((c) => c.id !== company.id && c.status === 'active' && !(c.isPlayer&&c.stackVersion===STACK_VERSION))
       .sort((a, b) => this.finance.getCashBalance(b.id) - this.finance.getCashBalance(a.id))
     const buyer = buyers.find((c) => this.finance.getCashBalance(c.id) >= minPriceCents * 2)
     if (buyer === undefined) return
@@ -2056,8 +3418,7 @@ export class GameWorld {
         c.id === company.id
           ? {
               ...c,
-              // 派生回写（A-2）：值来自账本，非第二个写源。
-              cashBalanceCents: this.finance.getCashBalance(c.id),
+              // 日终按统一账本同步，避免出售后当日其他流水使中途快照失效。
               assetSales: [
                 ...(c.assetSales ?? []),
                 { assetId, buyerId: buyer.id, priceCents: price, day: dayIndex },
@@ -2135,29 +3496,136 @@ export class GameWorld {
     this.syncEmployeesFromWorld()
   }
 
+  private releaseStudioGame(company:Company,projectId:string,dayIndex:number,priceCents:number,deal?:Venture){
+    const launched = this.withProjects(() => this.projects.launch(projectId, dayIndex))
+    if (launched.success && launched.result) {
+      const origin=this.world.projects.find(x=>x.id===projectId)?.inspirationId
+      if(origin)launched.result.product.inspirationId=origin
+      if(this.getRawPlayerCompany()?.openingScenario){
+        const p=launched.result.product
+        const markets=Object.keys(MARKET_PROFILE).filter(id=>isMarketOpen(id,dayIndex))
+        const idx=this.world.companies.indexOf(company)
+        const machine=p.technicalPlan?.consoleOwner?consoles(this.getRawPlayerCompany()).find(v=>v.id===p.technicalPlan?.deviceId):undefined
+        p.launchMarketId=machine?machine.region:company.industryRef&&company.startingMarketId&&isMarketOpen(company.startingMarketId,dayIndex)?company.startingMarketId:idx%2===0?this.getRawPlayerCompany()?.startingMarketId??'north_america':markets[idx%markets.length]??'north_america'
+        p.firstSellingDay=dayIndex
+        if(deal?.mandate){
+          const m=deal.mandate
+          const owner=this.getRawPlayerCompany()!
+          const {rivals,buzz}=focus(deal,this.world.products,dayIndex)
+          p.launchMarketId=deal.region
+          p.publisher={owner:owner.id,name:owner.name,venture:deal.id,rate:deal.price/100,boost:buzz/100,from:dayIndex,until:dayIndex+179}
+          m.launched=dayIndex;m.rivals=rivals;m.buzz=buzz
+          deal.games=[p.id];deal.ready=dayIndex
+          journal(m,(dayIndex>m.slot?'延期 '+(dayIndex-m.slot)+' 天，':'如期')+'发售。同区近四周同类新作 '+rivals+' 款。'+(rivals?'强作越新，越容易分走关注。':'档期无同类新作争夺关注。'))
+        }
+        publishReview(p,this.world.products)
+      }
+      this.world.products.push(launched.result.product)
+      const product = this.world.products.find((p) => p.sourceProjectId === projectId)
+      if (product !== undefined && Object.keys(product.awarenessByMarket).length === 0) {
+        product.awarenessByMarket = seedInitialAwareness(company.brand, dayIndex,product.launchMarketId)
+        product.awarenessByScope = awarenessByScopeOf(product)
+      }
+      company.brand = Math.max(0, Math.min(100, company.brand + launched.result.product.brandImpact))
+      const launchedProject = this.world.projects.find((p) => p.id === projectId)
+      if (product !== undefined && launchedProject !== undefined) {
+        this.applyPrelaunchAwareness(product, launchedProject)
+      }
+      this.world = this.marketing.endPrelaunch(this.world, projectId, dayIndex)
+      if (product !== undefined && priceCents > 0) {
+        const priced = this.pricing.setPrice(
+          this.world,
+          { productId: product.id, priceCents: this.getRawPlayerCompany()?.openingScenario?
+            referencePriceCents(product.genreId,product.supportedPlatformIds[0]!,product.audienceSegmentIds[0]!):priceCents },
+          dayIndex,
+        )
+        if (priced.ok) this.world = priced.world
+      }
+    }
+  }
+
+  private followPublishing(day:number){
+    for(const v of ventures(this.getRawPlayerCompany())){
+      const m=v.mandate
+      if(!m||v.closed||m.launched!==undefined)continue
+      const p=this.world.projects.find(x=>x.id===m.project)
+      const company=this.world.companies.find(c=>c.id===m.studio)
+      if(!p||p.phase==='CANCELLED'||!company||company.status==='dissolved'||day>(m.missedSlot??m.slot)+365){
+        v.closed=day;v.lastDay=day
+        v.last=m.reason=day>(m.missedSlot??m.slot)+365?'超期一年，发行权失效':!company||company.status==='dissolved'?'工作室退出':'项目取消，投资损失'
+        journal(m,v.last);continue
+      }
+      if(day<m.slot)continue
+      if(p.phase==='READY_TO_LAUNCH'&&!p.isPaused&&day>=p.plannedLaunchDay)this.releaseStudioGame(company,p.id,day,1,v)
+      if(m.launched===undefined&&day===m.slot)journal(m,'未赶上档期，待项目完成自动发售。')
+    }
+  }
+
   private runAiMonthly(dayIndex: number): void {
-    if (!this.aiCompetitionEnabled) return
+    if (!this.hasAiCompetition()) return
     this.maybeStartAiPrelaunch(dayIndex)
     const aiCompanies = this.world.companies
       .filter((c) => !c.isPlayer && c.status !== 'dissolved')
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 
     for (const company of aiCompanies) {
+      if(this.getRawPlayerCompany()?.openingScenario&&company.status==='active'){
+        const delayed=this.world.projects.find(p=>p.companyId===company.id&&!['LAUNCHED','CANCELLED','READY_TO_LAUNCH'].includes(p.phase)&&dayIndex-p.createdAt>730)
+        if(delayed)this.withProjects(()=>this.projects.cancel(delayed.id,'scope_became_unviable',dayIndex))
+      }
+      this.aiToolResearch(company,dayIndex)
+      this.aiStudy(company)
       const plan = planAiMonth(this.buildAiView(company), dayIndex, this.world.saveSeed)
       const params = plan.params
       switch (params.action) {
         case 'START_PROJECT': {
           const budget = suggestedStartBudget(this.buildAiView(company), dayIndex, this.world.saveSeed, 120)
           if (budget.totalBudgetCents <= 0) break
-          const segmentIds = params.segmentIds.length > 0 ? params.segmentIds : ['arcade_enthusiasts']
-          const platformIds = params.platformIds.length > 0 ? params.platformIds : ['arcade_pre_1975']
+          let segmentIds = params.segmentIds.length > 0 ? params.segmentIds : ['arcade_enthusiasts']
+          const plannedPlatforms=params.platformIds.filter(id=>id!=='pinball'&&platformAvailability(id,dayIndex)>0)
+          let platformIds = plannedPlatforms.length > 0 ? plannedPlatforms : [platformAvailability('arcade_pre_1975',dayIndex)>0?'arcade_pre_1975':'arcade_classic']
+          let stack:TechnicalPlan|undefined
+          let shift=''
+          if(company.stackVersion===STACK_VERSION){
+            const contract=this.getRawPlayerCompany()?.engineLab?.deals.find(d=>d.buyer===company.id&&d.until>dayIndex&&d.snapshot)
+            const owner=this.getRawPlayerCompany()
+            const options=consoles(owner).filter(v=>!v.closed)
+            const proposals=options.map(v=>{
+              const open=this.world.projects.filter(p=>p.technicalPlan?.deviceId===v.id&&projectInProgress(p)).length
+              if(owner&&scarcity(owner,v.id,dayIndex)>=42&&!v.stock)return {v,accepted:false,score:-100,reason:'连续断货六周，等待恢复供货'}
+              return {v,...considerConsole(v,dayIndex,company,open,options,invention(owner,'hardware',v.id,dayIndex)?.path===0,willingness(owner,company.id,dayIndex)*100+partner(owner,company.id,'hardware',dayIndex)*10+(signature(invention(owner,'hardware',v.id,dayIndex),dayIndex)===1?14:0))}
+            }).sort((a,b)=>b.score-a.score)
+            const pick=contract?.snapshot?undefined:proposals.find(row=>row.accepted)
+            const base=defaultDevice(platformIds[0],dayIndex,company.startingMarketId)
+            const alternative=pick||contract?.snapshot?base:migration(owner,company,base,dayIndex)
+            if(alternative&&alternative.id!==base?.id)shift=company.name+(owner?.legacy?.chronicle?.issues[0]?.devices[0]?.id===base?.id?' 避开拥挤赛道，改选 ':' 跟进热度，改选 ')+alternative.label
+            const target=pick&&owner?{...asDevice(pick.v,dayIndex),maker:owner.id}:(contract?.snapshot?targetDevice(contract.snapshot.deviceId,dayIndex,company.startingMarketId,this.getRawPlayerCompany()):undefined)??alternative
+            for(const row of proposals){
+              const x=row.v.console!
+              const accepted=target?.id===row.v.id
+              x.feedback=[{day:dayIndex,company:company.name,accepted,reason:accepted?'选用本机开发新作':contract?.snapshot?'沿用已购引擎的设备':row.accepted?'另一款主机更合适':row.reason},...x.feedback].slice(0,30)
+            }
+            if(target){
+              const chosen=contract?.snapshot?.deviceId===target.id?contract.snapshot:versionSnapshot(company,target.id)??baseSnapshot(company,target)
+              stack=technicalPlan(company,target,chosen)
+              platformIds=[target.bucket]
+              segmentIds=[target.bucket.startsWith('home_console')?'home_players':target.bucket.startsWith('arcade')?'arcade_enthusiasts':target.bucket.startsWith('mobile')?'mobile_gamers':'pc_gamers']
+            }
+          }
+          const ledger=this.getRawPlayerCompany()
+          const draft=pitch(ledger,company,params.genreId,dayIndex)
+          const initialGenre=strategicPitch(ledger,company.id,draft)
+          const signal=ledger&&initialGenre===params.genreId?opportunity(this.world,ledger,company,dayIndex,initialGenre,platformIds[0]??''):undefined
+          const genre=signal?.chosen??initialGenre
           const created = this.withProjects(() =>
             this.projects.create({
-              name: `${company.name} 新作`,
+              ...this.aiDesign(company,genre),...(stack?{technicalPlan:stack}:{}),
+              name: this.getRawPlayerCompany()?.openingScenario?
+                company.name+' · '+['晨光','极点','银翼','海风','星轨','奇旅','飞跃','新纪元'][dayIndex%8]+' '+(1+this.world.products.filter(p=>(p.originalStudio??p.companyId)===company.id).length):company.name+' 新作',
               companyId: company.id,
-              genreId: params.genreId,
+              genreId: genre,
               audienceSegmentIds: segmentIds,
-              targetPlatformIds: platformIds,
+              targetPlatformIds: this.getRawPlayerCompany()?.openingScenario?platformIds.slice(0,1):platformIds,
               budgetTotalCapCents: budget.totalBudgetCents,
               developmentBudgetCents: budget.developmentBudgetCents,
               launchMarketingReservedCents: budget.launchMarketingReservedCents,
@@ -2165,7 +3633,22 @@ export class GameWorld {
               plannedLaunchDay: dayIndex + 120,
             }),
           )
-          if (created.success && created.result) this.assignAiTeam(company.id, created.result.id)
+          if (created.success && created.result) {
+            if(signal&&ledger){
+              const b=book(ledger,dayIndex)
+              b.moves.unshift({actor:company.name,day:dayIndex,old:initialGenre,chosen:genre,project:created.result.name,why:signal.why})
+              b.moves.length=Math.min(32,b.moves.length)
+            }
+            const journal=ledger?.legacy?.chronicle
+            if(shift&&journal)(journal.ports??(journal.ports=[])).push(shift)
+            recordPitch(ledger,company.id,genre)
+            if(genre===draft&&genre!==params.genreId)ledger?.legacy?.chronicle?.moves.push(company.name+' · '+created.result.name)
+            this.assignStudioTeam(company.id, created.result.id)
+          }
+          else if(stack?.consoleOwner){
+            const fb=consoles(this.getRawPlayerCompany()).find(v=>v.id===stack?.deviceId)?.console?.feedback[0]
+            if(fb&&fb.company===company.name){fb.accepted=false;fb.reason='有意采用，立项未通过'}
+          }
           break
         }
         case 'ADVANCE_PHASE': {
@@ -2173,28 +3656,8 @@ export class GameWorld {
           break
         }
         case 'LAUNCH': {
-          const launched = this.withProjects(() => this.projects.launch(params.projectId, dayIndex))
-          if (launched.success && launched.result) {
-            this.world.products.push(launched.result.product)
-            const product = this.world.products.find((p) => p.sourceProjectId === params.projectId)
-            if (product !== undefined && Object.keys(product.awarenessByMarket).length === 0) {
-              product.awarenessByMarket = seedInitialAwareness(company.brand, dayIndex)
-              product.awarenessByScope = awarenessByScopeOf(product)
-            }
-            company.brand = Math.max(0, Math.min(100, company.brand + launched.result.product.brandImpact))
-            const launchedProject = this.world.projects.find((p) => p.id === params.projectId)
-            if (product !== undefined && launchedProject !== undefined) {
-              this.applyPrelaunchAwareness(product, launchedProject)
-            }
-            this.world = this.marketing.endPrelaunch(this.world, params.projectId, dayIndex)
-            if (product !== undefined && params.priceCents > 0) {
-              const priced = this.pricing.setPrice(
-                this.world,
-                { productId: product.id, priceCents: params.priceCents },
-                dayIndex,
-              )
-              if (priced.ok) this.world = priced.world
-            }
+          if(!ventures(this.getRawPlayerCompany()).some(v=>!v.closed&&v.mandate?.project===params.projectId)){
+            this.releaseStudioGame(company,params.projectId,dayIndex,params.priceCents)
           }
           break
         }
@@ -2270,20 +3733,60 @@ export class GameWorld {
     this.aiDecisionLog = this.aiDecisionLog.filter((r) => r.day >= keepFrom)
   }
 
+  chooseDirection(id:string,choice:'open'|'guided'){
+    const p=this.world.projects.find(p=>p.id===id&&p.companyId===this.getPlayerCompany()?.id)
+    if(!p||!prototypeChoice(p))return false
+    p.developmentPlan={...p.developmentPlan!,direction:choice}
+    return true
+  }
+
   advanceSimulation(days: number): { totalDays: number; events: DomainEvent[] } {
     const events: DomainEvent[] = []
     const startDay = this.calendar.currentDayIndex
     for (let i = 0; i < days; i++) {
+      const owner=this.getRawPlayerCompany()
+      if(owner?.archivedDay!==undefined||(owner?.status==='dissolved' && owner.openingScenario))break
+      if(owner?.status==='active'&&this.world.projects.some(p=>p.companyId===owner.id&&prototypeChoice(p)))break
       this.calendar.advanceDay()
       this.rng.setCurrentDayIndex(this.calendar.currentDayIndex)
       const beforeEvents = this.world.events.length
       try {
         this.seedAiCompanies(this.calendar.currentDayIndex)
-        if (this.aiCompetitionEnabled) {
+        this.finishResearch(this.calendar.currentDayIndex)
+        if (this.hasAiCompetition()) {
           const g = dayIndexToGregorian(this.calendar.currentDayIndex)
           if (g.day === 1) this.runAiMonthly(this.calendar.currentDayIndex)
         }
+        this.followPublishing(this.calendar.currentDayIndex)
         this.world = this.scheduler.executeDay(this.world, this.calendar.currentDayIndex)
+        this.settleNetwork()
+        this.advanceDepartmentTasks()
+        const applicant=this.getRawPlayerCompany()
+        if(applicant?.openingScenario)operations(this,applicant,this.dayIndex)
+        if(applicant?.capital?.length)audit(this,applicant,this.dayIndex)
+        if(applicant?.office)runOffice(this,applicant,this.dayIndex)
+        if(applicant)settleSeason(this.world,applicant,this.dayIndex)
+        if(applicant?.stackVersion===2&&applicant.organization){
+          watchSupply(applicant,this.dayIndex)
+          watchAudience(this.world,applicant,this.dayIndex)
+          settleBacking(this.world,applicant,this.dayIndex)
+        }
+        if(applicant?.house)assess(applicant,this.world,this.dayIndex)
+        if(applicant?.imprints)mature(this.world,applicant,this.dayIndex)
+        if(applicant?.innovations?.length)verifyPrototypes(this.world,applicant,this.dayIndex)
+        if(applicant?.circuit?.length)settleCircuit(this.world,applicant,this.dayIndex)
+        if(applicant?.openingScenario){resolveRivals(this.world,applicant,this.dayIndex);settleLegacy(this.world,applicant,this.dayIndex);settleHistory(this.world,applicant,this.dayIndex)}
+        if(owner?.openingScenario)for(const g of this.world.products){
+          if(!g.press||g.audienceImpact!==undefined||this.dayIndex<weekEnd(g))continue
+          const response=wordOfMouth(g)
+          if(response===undefined)continue
+          const maker=this.world.companies.find(c=>c.id===g.companyId)
+          if(!maker||maker.status==='dissolved')continue
+          const reach=openingUnits(g)
+          g.audienceImpact=Math.min(6,Math.floor(Math.log10(1+reach)))
+          maker.brand=Math.min(100,maker.brand+g.audienceImpact)
+          maker.trust=Math.min(100,Math.max(0,(maker.trust??50)+Math.round((response-65)/6)))
+        }
       } catch (error) {
         // 单日结算失败：日历回退到本批起点，避免“日期前进但世界未推进”造成的跳日；
         // 错误继续上抛，由 UI 边界转成可见提示（M2-I）。
@@ -2294,7 +3797,13 @@ export class GameWorld {
         throw error
       }
       if (this.world.events.length > beforeEvents) {
-        events.push(...this.world.events.slice(beforeEvents))
+        const dailyEvents = this.world.events.slice(beforeEvents)
+        events.push(...dailyEvents)
+        for (const event of dailyEvents) {
+          if (event.type !== 'ProjectCancelled') continue
+          const project = this.world.projects.find(candidate => candidate.id === event.payload.projectId)
+          if (project) this.releaseFounderProjectBudget(project)
+        }
       }
     }
     // CRT-01 / P1-03：推进结束后对全部公司再断言一次"任意时刻一致"（fail-loud，不静默对齐）。
@@ -2310,7 +3819,7 @@ export class GameWorld {
     // CODE-06：推进结束后把派生 Employee 视图与 Employment 状态对齐（双轨一致性）
     this.reconcileEmployeeView()
     this.employees.reset(this.world.employees)
-    return { totalDays: days, events }
+    return { totalDays: this.calendar.currentDayIndex-startDay, events }
   }
 
   // ----- Messaging -----
@@ -2465,7 +3974,7 @@ export class GameWorld {
       }
       if (product.status !== 'active' || Object.keys(product.awarenessByMarket).length > 0) continue
       const company = state.companies.find((c) => c.id === product.companyId)
-      product.awarenessByMarket = seedInitialAwareness(company?.brand ?? 0, state.currentDayIndex)
+      product.awarenessByMarket = seedInitialAwareness(company?.brand ?? 0, state.currentDayIndex, product.launchMarketId)
       product.awarenessByScope = awarenessByScopeOf(product)
       state.events = [
         ...state.events,
@@ -2509,6 +4018,7 @@ export class GameWorld {
     )
     for (const company of state.companies) {
       // 读档 hydrate：先按账本派生回写，再做 A-3 一致性断言（旧档 cash 字段与流水不符即拒绝读档）。
+      if(company.status==='dissolved')continue
       this.finance.syncCash(company)
       this.finance.assertCashConsistent(company)
     }
@@ -2632,7 +4142,7 @@ export class GameWorld {
     this.syncCash(company)
 
     // 竞品档案条数（ADJ-12 S2-2 静态档案，真实 AI 公司归 P3+）
-    const competitorCount = AI_COMPANIES.length
+    const competitorCount = company.industryVersion===INDUSTRY_VERSION?this.world.companies.filter(c=>!c.isPlayer&&c.status==='active').length:AI_COMPANIES.length
     // 方向档：取每个类别跨群体的最大亲和度 → 定性档（阈值 >0.8 高 / ≥0.6 中 / 其余低），不展示数值
     const maxByGenre = new Map<string, number>()
     for (const row of genreSegmentAffinity) {
@@ -2673,9 +4183,9 @@ export class GameWorld {
     const tuning = DEFAULT_FINANCE_TUNING
     const cashBalanceCents = this.finance.getCashBalance(company.id)
     const commitments = this.finance.getLedger().getCommitments(company.id)
-    // 无应付/应收权威数据源（P1 未接线）：传空数组，不造数（C-2 纪律）
+    const payables = loanPayables(company.id, company.loan, this.dayIndex)
     const availableCashCents = computeAvailableCash(
-      { cashBalanceCents, commitments, payables: [], receivables: [] },
+      { cashBalanceCents, commitments, payables: payables.filter(payment => payment.dueDate <= this.dayIndex + 31), receivables: [] },
       tuning,
     )
     const today = this.dayIndex
@@ -2685,6 +4195,7 @@ export class GameWorld {
     const runwayMonths = computeRunwayMonths({
       cashBalanceCents,
       commitments: annotated,
+      payables,
       expectedInflowsByMonth: [],
       horizonMonths: tuning.horizonMonths,
       startMonth: month,
@@ -2694,7 +4205,7 @@ export class GameWorld {
       cashBalanceCents,
       availableCashCents,
       runwayMonths,
-      hasOverduePayable: false,
+      hasOverduePayable: payables.some(payable => payable.state === 'overdue'),
       budgetOverrunRatio: 0,
       hasReworkSunk: false,
     }
@@ -2736,12 +4247,16 @@ export class GameWorld {
         asOfDay: this.dayIndex,
         cashBalanceCents,
         commitments,
-        payables: [],
+        payables: loanPayables(company.id, company.loan, this.dayIndex),
         receivables: [],
         expectedInflowsByMonth: [],
       },
       tuning,
     )
+  }
+
+  private hasAiCompetition(): boolean {
+    return this.aiCompetitionEnabled || this.getRawPlayerCompany()?.openingScenario !== undefined
   }
 }
 

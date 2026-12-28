@@ -1,0 +1,19 @@
+
+.manage .capital-board section,.manage .capital-board aside{max-height:68vh}
+.manage .capital-board .joint-start{display:block;margin:6px 0;background:#15544b;color:#fff4cc;border:1px solid #bc9852;border-radius:6px;padding:7px 10px;white-space:normal;text-align:left;cursor:pointer}
+.manage .capital-board .joint-start:hover{background:#21685b}
+.capital-head{padding:14px;border-radius:10px;background:linear-gradient(115deg,#11304c,#146359);color:#fff6d9}
+.capital-head span{float:right;color:#ffda84;font-weight:700}
+.capital-head b{font-size:19px}
+.capital-board p,.capital-board h3{margin:10px 0}
+.capital-result{margin:10px 0;padding:11px 14px;background:#efe6cf;border-radius:8px;line-height:1.8;border-left:4px solid #b0663b}
+.capital-result strong{color:#704025;font-size:15px}
+.capital-plans{display:flex;gap:8px;margin:12px 0}
+.capital-plans button{flex:1}
+.manage .capital-buy{background:#a53222;color:white}
+.capital-board select{padding:5px 12px;font:inherit;background:#fff9ed}
+.capital-board span[role=status]{margin-left:10px;color:#125b4c}
+
+.capital-cash{padding:8px 10px;margin:5px 0;background:#ece3cd;border-radius:6px}
+.capital-cash summary{cursor:pointer;font-weight:700;color:#154b58}
+.capital-cash div{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:6px 0}

@@ -100,6 +100,13 @@ export const TUNING = {
   },
 
   project: {
+    /** 创办人单日总工作点。 */
+    founderDailyWorkPoints: 5,
+    /** 单人每天制作或测试所需的耗材与设备费用，美分。 */
+    founderDailyExpenseCents: 6_000,
+    founderBaseWorkloadScale: 0.9,
+    maxSoloProjectCommitmentCents: 1_500_000,
+    sequelAwarenessShare: 0.25,
     /** 单位：完成度比例。制作 → 测试的门槛（设计/程序/美术三项都需达到）。 */
     productionCompletionThreshold: 0.9,
     /** 单位：比例。QA 工作量 = 制作三学科总量 × 本值。 */
@@ -185,6 +192,11 @@ export const TUNING = {
    * 量级自检：600_000 > 400_000 > 0，恢复线严格高于警告线，形成 $4k~$6k 真实滞后带（带宽 $2,000 = 200_000 cents）。
    */
   finance: {
+    smallLoan: {
+      principalOptionsCents: [500_000, 1_000_000, 2_000_000],
+      feeRate: 0.06,
+      months: 6,
+    },
     /** 单位：比例。预算使用超过该比例时产生警告（不强制取消）。1.0 = 100%。 */
     budgetOverrunWarnAt: DEFAULT_FINANCE_TUNING.budgetOverrunWarnAt,
     /** 单位：美分。L1 现金警告线：现金低于此值（≥0）触发顶部警告横幅（FIN V0.2 §6.4 / DESIGN-OI-21 §2.1）。400_000 = $4,000。 */

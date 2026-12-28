@@ -166,6 +166,13 @@ function settlementCategory(item: PayableReceivable): TransactionCategory {
 
 export class UnifiedLedger {
   private transactions: LedgerTransaction[] = []
+  // Derived index. Rebuilt from ledger on restore, never saved as an independent balance.
+  private rowsByFirm=new Map<string,LedgerTransaction[]>()
+  private indexRow(tx:LedgerTransaction){
+    const rows=this.rowsByFirm.get(tx.companyId)??[]
+    rows.push(tx)
+    this.rowsByFirm.set(tx.companyId,rows)
+  }
   private readonly transactionById = new Map<string, LedgerTransaction>()
   /** 复合键（companyId + idempotencyKey）：幂等判定与查询的唯一索引（P1-01 / P3-05）。 */
   private readonly transactionByCompanyKey = new Map<string, LedgerTransaction>()
@@ -211,9 +218,7 @@ export class UnifiedLedger {
   /** INV-1：对全部交易求和，status 不参与过滤。 */
   sumTransactions(companyId: string): Cents {
     let sum = 0
-    for (const tx of this.transactions) {
-      if (tx.companyId === companyId) sum += tx.amountCents
-    }
+    for (const tx of this.rowsByFirm.get(companyId) ?? []) sum += tx.amountCents
     return sum
   }
 
@@ -224,12 +229,11 @@ export class UnifiedLedger {
 
   /** 权威余额读源（UI 唯一读源，§7.2）。 */
   getCashBalance(companyId: string): Cents {
-    return this.sumTransactions(companyId)
+    return this.rowsByFirm.get(companyId)?.at(-1)?.balanceAfterCents??0
   }
 
   getSnapshot(companyId: string): LedgerSnapshot {
-    let count = 0
-    for (const tx of this.transactions) if (tx.companyId === companyId) count++
+    const count = this.rowsByFirm.get(companyId)?.length ?? 0
     return {
       companyId,
       cashBalanceCents: this.sumTransactions(companyId),
@@ -277,7 +281,7 @@ export class UnifiedLedger {
       )
     }
 
-    const balanceBefore = this.sumTransactions(input.companyId)
+    const balanceBefore = this.getCashBalance(input.companyId)
     const balanceAfter = balanceBefore + input.amountCents
     if (balanceAfter < 0 && options.allowNegativeBalance !== true) {
       return fail(
@@ -303,6 +307,7 @@ export class UnifiedLedger {
         // 回滚到批前状态：删除本批新增交易及其索引（P3-05：一律按复合键删除）。
         for (let i = startLen; i < this.transactions.length; i++) {
           const tx = this.transactions[i]!
+          this.rowsByFirm.get(tx.companyId)?.pop()
           this.transactionById.delete(tx.transactionId)
           this.transactionByCompanyKey.delete(companyScopedKey(tx.companyId, tx.idempotencyKey))
           this.idempotencyDay.delete(companyScopedKey(tx.companyId, tx.idempotencyKey))
@@ -605,6 +610,7 @@ export class UnifiedLedger {
       )
     }
     this.transactions = []
+    this.rowsByFirm.clear()
     this.transactionById.clear()
     this.transactionByCompanyKey.clear()
     this.idempotencyDay.clear()
@@ -625,6 +631,7 @@ export class UnifiedLedger {
       }
       const rebuilt: LedgerTransaction = { ...tx, balanceAfterCents: next }
       this.transactions.push(rebuilt)
+      this.indexRow(rebuilt)
       this.transactionById.set(rebuilt.transactionId, rebuilt)
       this.transactionByCompanyKey.set(
         companyScopedKey(rebuilt.companyId, rebuilt.idempotencyKey),
@@ -666,7 +673,7 @@ export class UnifiedLedger {
   }
 
   getTransactionsByCompany(companyId: string): ReadonlyArray<LedgerTransaction> {
-    return this.transactions.filter((t) => t.companyId === companyId)
+    return this.rowsByFirm.get(companyId)?.slice()??[]
   }
 
   /**
@@ -943,6 +950,7 @@ export class UnifiedLedger {
       postedAt: input.postedAt ?? input.day,
     }
     this.transactions.push(tx)
+    this.indexRow(tx)
     this.transactionById.set(tx.transactionId, tx)
     this.transactionByCompanyKey.set(companyScopedKey(tx.companyId, tx.idempotencyKey), tx)
     this.idempotencyDay.set(companyScopedKey(tx.companyId, tx.idempotencyKey), tx.day)
@@ -970,7 +978,7 @@ export class UnifiedLedger {
       }
       return { success: true, result: hit, idempotent: true }
     }
-    const prev = this.sumTransactions(target.companyId)
+    const prev = this.getCashBalance(target.companyId)
     if (prev + signedAmount < 0 && options.allowNegativeBalance !== true) {
       return fail(FIN_ERROR.LEDGER_INCONSISTENT, 'Reversal would violate balance guard')
     }

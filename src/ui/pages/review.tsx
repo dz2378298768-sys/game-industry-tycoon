@@ -1,7 +1,11 @@
+import {ReleaseEdition} from './release-edition'
+import {Chronicle} from './studio-history'
 import React from 'react'
 import { useGameStore, t, formatMoney, formatDay } from '@ui/state/game-store'
 import { P1_UI_TUNING } from '@content/p1-ui-tuning'
-import { dayIndexToGregorian, gregorianToDayIndex } from '@domain/value-objects/day-index'
+import { dayIndexToGregorian } from '@domain/value-objects/day-index'
+import marketRegions from '@content/market_regions.json'
+import { getLocale } from '@i18n'
 
 /**
  * P-12 经营复盘与第二款（S12，批次 07B）+ §3 S12-4 媒体评价聚合卡。
@@ -19,9 +23,8 @@ interface Props {
   onNavigate: (route: string, param?: string) => void
 }
 
-const DISPLAY_EPOCH = gregorianToDayIndex(2026, 1, 5)
 function monthKeyOf(day: number): string {
-  const g = dayIndexToGregorian(day + DISPLAY_EPOCH)
+  const g = dayIndexToGregorian(day)
   return `${g.year}-${String(g.month).padStart(2, '0')}`
 }
 
@@ -40,9 +43,13 @@ const INHERITANCE_ITEMS = [
   { key: 'market', labelKey: 'p12.inherit.market' },
 ] as const
 
+const QUALITY_DIMENSIONS = ['gameplay', 'technical', 'content', 'art', 'innovation'] as const
+
 export const Review: React.FC<Props> = ({ onNavigate }) => {
   const store = useGameStore()
   const { products, projects, transactions, financial, dayIndex } = store
+  const openingReview = store.company?.openingScenario !== undefined
+  const tutorial = store.game?.getOpeningTutorialProgress()
 
   // 账本派生：月度净额（现金曲线，简单分段列表，不引入图表库）
   const cashCurve = React.useMemo(() => {
@@ -55,17 +62,35 @@ export const Review: React.FC<Props> = ({ onNavigate }) => {
   }, [transactions])
 
   const latestProject = React.useMemo(() => [...projects].sort((a, b) => b.createdAt - a.createdAt)[0], [projects])
+  const latestRelease = [...products].sort((a, b) => b.launchDay - a.launchDay)[0]
+  const releasedProject = projects.find(project => project.id === latestRelease?.sourceProjectId)
+  const salesByMarket = new Map<string, number>()
+  let releasedUnits = 0
+  let platformAdjustedRevenue = 0
+  for (const row of latestRelease?.salesByPeriod ?? []) {
+    releasedUnits += row.grossUnits
+    platformAdjustedRevenue += row.netSalesRevenueCents
+    salesByMarket.set(row.marketId, (salesByMarket.get(row.marketId) ?? 0) + row.grossUnits)
+  }
+  const releasedRefunds = -transactions
+    .filter(tx => tx.referenceId === latestRelease?.id && (tx.category==='customer_refund'||(tx.category==='platform_fee'&&tx.amountCents>0)) && tx.amountCents < 0)
+    .reduce((sum, tx) => sum + tx.amountCents, 0)
+  const leadingMarket = [...salesByMarket].sort((a, b) => b[1] - a[1])[0]
+  const market = marketRegions.find(region => region.id === leadingMarket?.[0])
+  const marketLabel = getLocale() === 'zh-CN' ? market?.displayNameZh : market?.displayName
+  const exactMoney = (cents: number) => new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(cents / 100)
 
   // 周聚合汇总（真实数据）
   const totalUnits = products.reduce((sum, p) => sum + p.salesByPeriod.reduce((s, r) => s + r.grossUnits, 0), 0)
   const totalRevenue = products.reduce((sum, p) => sum + p.salesByPeriod.reduce((s, r) => s + r.netSalesRevenueCents, 0), 0)
   const totalRefunds = transactions
-    .filter((tx) => tx.category === 'customer_refund' && tx.amountCents < 0)
+    .filter((tx) => (tx.category==='customer_refund'||(tx.category==='platform_fee'&&tx.amountCents>0)) && tx.amountCents < 0)
     .reduce((s, tx) => s + Math.abs(tx.amountCents), 0)
 
   const windowN = P1_UI_TUNING.review.mediaWindowN
   const distressed = store.isFinanciallyDistressed() || (financial?.availableCashCents ?? 0) <= 0
 
+  if(openingReview && getLocale()==='zh-CN')return latestRelease?<ReleaseEdition g={latestRelease} go={onNavigate} recap/>:<section className="folio"><h2>经营复盘</h2><p>首款作品发售后，这里会记录它的首评、购买者反馈和实际收益。</p><Chronicle/></section>
   return (
     <div>
       <div className="panel">
@@ -80,15 +105,61 @@ export const Review: React.FC<Props> = ({ onNavigate }) => {
         </div>
       )}
 
+      {latestRelease && (
+        <section className="panel" data-testid="latest-release-review">
+          <h2>{latestRelease.name}</h2>
+          {releasedUnits === 0 ? <p>{t('p12.release.noSales')}</p> : (
+            <>
+              <dl>
+                <dt>{t('sales.units')}</dt><dd>{releasedUnits}</dd>
+                <dt>{t('p12.release.salesAfterFeesAndRefunds')}</dt>
+                <dd>{exactMoney(platformAdjustedRevenue - releasedRefunds)}</dd>
+                {releasedProject && (
+                  <><dt>{t('p12.budget.actual')}</dt><dd>{exactMoney(releasedProject.budgetSpentCents)}</dd></>
+                )}
+                {openingReview && releasedProject && (
+                  <><dt>{t('development.releaseMargin')}</dt><dd>{exactMoney(platformAdjustedRevenue - releasedRefunds - releasedProject.budgetSpentCents)}</dd></>
+                )}
+              </dl>
+              {leadingMarket && (
+                <p>{t('p12.release.leadingMarket').replace('{market}', marketLabel ?? leadingMarket[0]).replace('{units}', String(leadingMarket[1]))}</p>
+              )}
+            </>
+          )}
+          {openingReview && latestRelease.qualityProfile && (
+            <section aria-label={t('development.releaseQuality')} data-testid="release-quality">
+              <h3>{t('development.releaseQuality')}</h3>
+              <dl className="budget-confirmation">
+                {QUALITY_DIMENSIONS.map(dimension => <div key={dimension}>
+                  <dt>{t(`project.quality.${dimension}`)}</dt>
+                  <dd>{Number.isFinite(latestRelease.qualityProfile[dimension]) ? `${Math.round(latestRelease.qualityProfile[dimension])}/100` : '—'}</dd>
+                </div>)}
+              </dl>
+            </section>
+          )}
+          <button className="btn btn-secondary" onClick={() => onNavigate('productDetail', latestRelease.id)}>
+            {t('p12.release.openProduct')}
+          </button>
+          <button className="btn btn-secondary" onClick={() => onNavigate('sequel', latestRelease.id)}>
+            {t('p12.release.startSequel')}
+          </button>
+          {tutorial?.ready && !tutorial.completed && (
+            <button className="btn" onClick={() => {
+              if (store.completeOpeningTutorial()) store.toast(t('opening.completed'), 'success')
+            }}>{t('opening.complete')}</button>
+          )}
+        </section>
+      )}
+
       {/* 经营结果汇总 */}
       <div className="panel" data-testid="p12-summary">
         <h2 style={{ marginTop: 0 }}>{t('p12.section.summary')}</h2>
         <table className="data-table">
           <tbody>
             <tr data-testid="p12-budget">
-              <td>{t('p12.budget')}</td>
+              <td>{t(latestProject?.developmentPlan ? 'development.spent' : 'p12.budget')}</td>
               <td>
-                {t('p12.budget.planned')}: {formatMoney(latestProject?.budgetTotalCapCents ?? 0)} ·{' '}
+                {t(latestProject?.developmentPlan ? 'development.baseline' : 'p12.budget.planned')}: {formatMoney(latestProject?.budgetTotalCapCents ?? 0)} ·{' '}
                 {t('p12.budget.actual')}: {formatMoney(latestProject?.budgetSpentCents ?? 0)}
               </td>
             </tr>
@@ -106,7 +177,7 @@ export const Review: React.FC<Props> = ({ onNavigate }) => {
           </tbody>
         </table>
         {/* U1：三质量分列终值，D-02 ProductArchive 未接线 → '—'，三列始终分列展示 */}
-        <div style={{ marginTop: 12 }} data-testid="p12-quality">
+        {!openingReview && <div style={{ marginTop: 12 }} data-testid="p12-quality">
           <p style={{ fontSize: 13, fontWeight: 600 }}>{t('p12.quality.title')}</p>
           <table className="data-table">
             <thead><tr>
@@ -121,7 +192,7 @@ export const Review: React.FC<Props> = ({ onNavigate }) => {
             </tr></tbody>
           </table>
           <p className="muted" style={{ fontSize: 11 }}>{t('p12.quality.hint')}</p>
-        </div>
+        </div>}
       </div>
 
       {/* 现金曲线（账本派生，简单分段列表） */}
@@ -142,7 +213,7 @@ export const Review: React.FC<Props> = ({ onNavigate }) => {
       </div>
 
       {/* 四域归因空集占位（OPEN-S12-1，A-35 / A-36 CONDITIONAL） */}
-      <div className="panel" data-testid="p12-attribution">
+      {!openingReview && <div className="panel" data-testid="p12-attribution">
         <h2 style={{ marginTop: 0 }}>{t('p12.section.attribution')}</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 8 }}>
           {ATTRIBUTION_DOMAINS.map((domain) => (
@@ -153,7 +224,7 @@ export const Review: React.FC<Props> = ({ onNavigate }) => {
           ))}
         </div>
         <p className="muted" style={{ fontSize: 11 }}>{t('p12.attribution.hint')}</p>
-      </div>
+      </div>}
 
       {/* S12-4 媒体评价聚合卡（独立卡区，G1 仅复盘页） */}
       <div className="panel" data-testid="p12-media-card">

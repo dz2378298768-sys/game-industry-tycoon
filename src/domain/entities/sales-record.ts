@@ -4,6 +4,8 @@
  * 退款金额不在本记录内，由 RefundBatch + Transaction 独立承载。
  */
 export interface SalesRecord {
+  allocations?:import('@content/settlement').Allocation[]
+  channel?:{id:string;units:number;fee:number;rebate:number;exclusive:boolean}
   /** `SR-${productId}-${dayIndex}-${marketId}-${platformId}` */
   id: string
   productId: string

@@ -4,6 +4,7 @@ import path from 'node:path'
 
 export default defineConfig({
   plugins: [react()],
+  build: { assetsInlineLimit: 750_000 },
   resolve: {
     alias: {
       '@domain': path.resolve(__dirname, 'src/domain'),

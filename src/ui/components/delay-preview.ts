@@ -1,8 +1,7 @@
 import type { Company } from '@domain/entities/company'
 import type { Project } from '@domain/entities/project'
 import type { Employee } from '@domain/entities/employee'
-import { TUNING } from '@content/tuning'
-import { getCity } from '@content/queries'
+import { monthlyRent } from '@content/rent'
 
 /** 选择延期时点的最大 plannedLaunchDay（DESIGN-C-02 §2.3）：original × 1.5 */
 export function selectMaxLaunchDay(project: Project): number {
@@ -45,11 +44,7 @@ export function computeDelayPreview(
   const salary = employees
     .filter((e) => e.companyId === company.id && e.status === 'hired')
     .reduce((sum, e) => sum + e.salaryMonthlyCents, 0)
-  const rent = Math.round(
-    TUNING.company.baseMonthlyRentCents *
-      (getCity(company.cityId)?.officeRentMultiplier ?? 1) *
-      Math.max(1, company.officeLevel),
-  )
+  const rent = monthlyRent(company)
   const extraMonths = Math.ceil(days / 30)
   const extraBurnCents = (salary + rent) * extraMonths
   const brandPenalty = computeBrandPenalty(days)

@@ -6,6 +6,7 @@
  *   - 生产公式代码只出现 0 / 1 / −1 三个裸字面量；其余数值经 `SALES_FORMULA_CONSTANTS` 引用。
  *   - 纯函数：不读全局状态、不读写存档、不调用 `Date.now` / `Math.random`。
  */
+import platformData from '@content/platforms.json'
 import type { ProductLifecycleStage } from '@domain/enums'
 import type { RngContext } from '@simulation/deterministic/prng'
 import { fnv1a } from '@simulation/deterministic/prng'
@@ -51,21 +52,25 @@ export function stableProductKey(product: {
 }
 export const ALGORITHM_VERSION = 'mulberry32-v1'
 
-/** 显式平台 → 类别映射（14 条，唯一权威，§10.2.1） */
+/** 显式平台 → 类别映射（与平台数据表对应，唯一权威，§10.2.1） */
 export const PLATFORM_CATEGORY_MAP: Readonly<Record<string, PlatformCategory>> = Object.freeze({
   arcade_pre_1975: 'arcade',
   arcade_classic: 'arcade',
+  arcade_3d:'arcade',
   pinball: 'arcade',
   home_console_g1: 'console',
   home_console_g2: 'console',
   home_console_g3: 'console',
   home_console_g4: 'console',
   home_console_g5: 'console',
+  home_console_modern:'console',
+  handheld_dedicated:'console',
   pc_pre_ibm: 'pc',
   pc_ibm_compatible: 'pc',
   pc_windows: 'pc',
   pc_online: 'pc',
   mobile_g1: 'digital',
+  mobile_current:'digital',
   digital_download: 'digital',
 })
 
@@ -926,8 +931,8 @@ export function validateSalesTuning(tuning: SalesTuning, tuningVersion: number):
     assertFiniteNumber(weights[key], `qualityPrefWeightDefault.${key}`)
   }
   const mapEntries = Object.entries(PLATFORM_CATEGORY_MAP)
-  if (mapEntries.length !== 14) {
-    throw new SalesError('SALES_TUNING_INVALID', 'PLATFORM_CATEGORY_MAP must contain 14 entries')
+  if (mapEntries.length !== platformData.length || platformData.some(p=>!Object.hasOwn(PLATFORM_CATEGORY_MAP,p.id))) {
+    throw new SalesError('SALES_TUNING_INVALID', 'PLATFORM_CATEGORY_MAP must match platform data')
   }
   for (const [platformId, category] of mapEntries) {
     if (!CATEGORY_KEYS.includes(category)) {

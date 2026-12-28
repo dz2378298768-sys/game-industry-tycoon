@@ -1,0 +1,76 @@
+.signals{max-width:1460px;margin:auto;color:#102d44}
+.sig-top,.sig-list>div,.sig-lock,.cash-alert{display:flex;align-items:center;gap:14px;justify-content:space-between}
+.sig-top{background:linear-gradient(110deg,#122e49,#205167);color:#fff1cf;padding:14px 20px;border-top:4px solid #b53424}
+.sig-top h2{margin:4px 0;color:white;font-size:23px}
+.sig-list{max-height:calc(100dvh - 388px);overflow:auto;border-top:2px solid #122e49;min-height:140px}
+.sig-list>div{display:grid;grid-template-columns:1.1fr 1.6fr 1fr auto;padding:12px;background:#fff5df;border-bottom:1px solid #cdbda0}
+.sig-list>div:nth-child(even){background:#efdfc1}
+.sig-lock{font-size:14px}
+.cash-alert{font-size:14px;line-height:1.45;padding:6px 10px;border-left:4px solid #197467;background:#e4eee1;color:#13483b;margin:5px 0}
+.cash-alert.risk{border-color:#b32616;background:#f7dfc4;color:#8f2417}
+.cash-alert button{flex-shrink:0}
+.decision-note{background:#eddfbd;border-left:4px solid #175368;padding:8px 12px;margin:6px 0;font-size:14px;line-height:1.45;color:#123049}
+.decision-note summary{cursor:pointer;font-weight:bold}
+.money-objects{max-height:calc(100dvh - 315px);overflow:auto}
+.money-objects details{padding:8px 12px;border-bottom:1px solid #b39d79}
+.money-objects summary{cursor:pointer;font-weight:bold}
+.money-objects small{display:block;padding:6px 0}
+@media(max-height:760px){.signals .sig-top{padding:7px 14px}.sig-list>div{padding:7px 10px}.signals .sig-top h2{font-size:20px}.signals>p{margin:8px 0}.cash-alert{font-size:13px;padding:4px 7px}.decision-note{font-size:13px;padding:5px 9px}}
+
+@media(max-height:800px){
+.content-area[data-route="market"] .signals .folio .spread > :is(aside,section){max-height:calc(100dvh - 450px)}
+.content-area .play-page .workbench > :is(div,aside){max-height:calc(100dvh - 350px);overflow:auto}
+.content-area [data-testid=organization-desk] .stack-engine-columns>.panel{max-height:calc(100dvh - 390px);overflow:auto}
+}
+
+@media(max-height:800px){
+.content-area [data-testid=organization-desk] .issue-head{padding-block:6px;margin-block:0 6px}
+.content-area [data-testid=organization-desk] .issue-head :is(h1,p){margin-block:3px}
+.content-area [data-testid=organization-desk] .stack-engine-columns .panel p{margin-block:6px}
+}
+
+.content-area [data-testid=organization-desk]{margin:0}
+.content-area [data-testid=organization-desk] nav.flex-gap{margin:0 0 6px}
+
+.finance-tabs.dashboard-tabs{grid-template-columns:repeat(5,minmax(0,1fr));max-width:840px}
+[data-testid=settlement-book] table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+[data-testid=settlement-book] :is(th,td){padding:10px 8px;border-bottom:1px solid #ad9879;text-align:right}
+[data-testid=settlement-book] :is(th,td):first-child{text-align:left}
+[data-testid=settlement-book] th{background:#e8d5ae}
+[data-testid=settlement-book] select{max-width:36vw;padding:6px;background:#fff5de;color:#123049}
+[data-testid=settlement-book] .flex-gap{gap:20px;margin:8px 0}
+[data-testid=settlement-book] tbody tr:last-child{font-weight:700}
+
+.engine-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.engine-options label:last-child:nth-child(3){grid-column:1/-1}
+.stack-engine-rd [data-testid=build-engine]{position:sticky;bottom:0;z-index:2;width:100%;padding:9px;box-shadow:0 -4px 0 var(--paper-light)}
+.engine-tip,.concept-saved{padding:7px 10px;margin:4px 0;background:#d7e4d6;color:#133f39;border-left:4px solid #286058}
+.urgent-stock{background:#f6dfbd;color:#912818;font-weight:bold;padding:6px}
+.period-result{color:#ffde8b;font-weight:700}
+@media(max-height:820px){
+.industry-engine .eng-title small,.industry-engine .stack-engine-rd>h2{display:none}
+.industry-engine .eng-title h2,.industry-engine .eng-title p{margin:0}
+.industry-engine .stack-engine-rd{padding-block:6px}
+.industry-engine .stack-capabilities{grid-template-columns:repeat(4,minmax(0,1fr))}
+.industry-engine .stack-capabilities button{padding:4px 3px;font-size:13px}
+.industry-engine .stack-engine-rd .btn{margin:3px 0;padding-block:6px}
+.content-area .issue[data-testid=launch-report]:has(.issue-totals) .issue-head{padding:3px 0;margin:0}
+.content-area .issue[data-testid=launch-report]>.issue-head~p{margin:3px 0;font-size:13px}
+.content-area .issue[data-testid=launch-report] .issue-totals{margin:4px 0;gap:6px}
+.content-area .issue[data-testid=launch-report] .issue-totals section{padding:4px 10px}
+.content-area .issue[data-testid=launch-report] .report-tabs{margin:5px 0}
+.content-area .issue[data-testid=launch-report] .report-sales h3,.content-area .issue[data-testid=launch-report] .report-planning-grid h3{margin:3px 0;padding:3px 0}
+.content-area .issue[data-testid=launch-report] .report-planning-grid p{margin:5px 0}
+.content-area .issue[data-testid=launch-report] .report-planning-grid .btn{padding:7px 10px}
+.content-area .issue[data-testid=launch-report] .report-sales .btn{padding:7px 10px}
+.content-area .issue[data-testid=launch-report] .report-sales>section{padding-block:4px}
+}
+
+@media(max-height:820px){
+.content-area .issue[data-testid=launch-report] .report-sales .issue-sum{padding:2px 0}
+.content-area .issue[data-testid=launch-report] .report-tabs button{padding:4px}
+.content-area .issue[data-testid=launch-report] .issue-head .jacket{width:58px}
+.content-area .issue[data-testid=launch-report] .report-sales .issue-cta{padding:4px 6px}
+.content-area .issue[data-testid=launch-report] .report-planning-grid .issue-cta{margin:0;padding:6px 10px}
+.content-area .issue[data-testid=launch-report] .report-sales .sales-bars{max-height:56px}
+}

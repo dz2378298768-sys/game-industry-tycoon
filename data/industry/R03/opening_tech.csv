@@ -1,0 +1,11 @@
+﻿id,label,example_party,systems,detail,refs
+adventure,文字冒险解释器,adams,trs80,内容逻辑与读取程序分离，可为同类游戏复用。未找到向玩家公开授权的证据。,interp ai
+tape,磁带复制与分发,exchange,trs80,可将小型程序复制到磁带，包装、复制与投递分别产生成本。,ai sale
+disk,磁盘版制作,exchange,trs80,同一广告列出磁带与磁盘方案。磁盘版未必适合低内存用户。,sale
+ports,多机型移植,personal,trs80 apple_ii pet,棋类与策略游戏都有不同内存和机型要求，需分别适配。,chess che orion
+rom,可换程序卡带,fairchild,channel_f atari_vcs,发行需要物理介质，设备之间不通用。此处列技术实例，不主张跨平台专利归属。,fc archive
+vector,矢量显示,atari,us_arc,有实际商用作品。需要匹配显示设备，不能直接套给家用机。,vec ast
+fixed,固定内容专机,nintendo,tv_game_6 tv_game_15,游戏和设备一起出售，不拆出独立发行位。,nin
+cabinet,专用机台适配,sega,jp_arc,机台设计与输入、显示和场地绑定，先做样机再谈分销。,sega ari
+kit,6502 微机套件,acorn,acorn1,同类处理器不保证可直接运行另一台电脑的软件。,ac
+hand,可换卡掌机,milton,microvision,掌上游戏可以通过更换模块扩充，技术可行与外部发行权分别核查。,micro mh

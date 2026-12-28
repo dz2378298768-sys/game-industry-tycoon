@@ -25,12 +25,17 @@ export interface RefreshPoolInput {
 }
 
 /** 确定性生成一个候选人物（S5-1：1 个主学科 + 其余 0）。 */
+export function candidateName(seed:string){
+  const first=['林','石','陈','苏','叶','郭','郑','梁','韩','唐','何','姜','罗','马','乔','申']
+  const given=['青云','嘉树','安然','南星','晓岚','文卓','一帆','宁','嘉言','明远','以恒','知夏','牧','博文','可欣','晗','未央','志诚','明川','辰']
+  return first[Math.floor(hash01(seed,0,'family')*first.length)%first.length]!+given[Math.floor(hash01(seed,0,'given')*given.length)%given.length]!
+}
 function makeCandidatePerson(seed: string, day: number, regionId: string): Person {
   const u1 = hash01(seed, day, 'd03-pool-name')
   const ageYears = 22 + Math.floor(u1 * 28) // 22~49 岁
   return {
     personId: `d03-cand-${seed}`,
-    displayName: `候选人-${seed.slice(0, 6)}`,
+    displayName: candidateName(seed),
     birthDay: Math.max(0, day - ageYears * 365),
     regionId,
     skills: { personId: `d03-cand-${seed}`, level: {}, exp: {}, lastLevelUpDay: {} },

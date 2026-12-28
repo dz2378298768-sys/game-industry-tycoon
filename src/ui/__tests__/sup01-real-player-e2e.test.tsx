@@ -49,7 +49,6 @@ describe('P2 SUP-01 真实玩家路径：立项→组队→推进→交付→上
     expect(segment).not.toBeNull()
     fireEvent.click(segment)
     fireEvent.click(screen.getByTestId('lock-snapshot'))
-    fireEvent.change(screen.getByTestId('project-name'), { target: { value: 'SUP01 真机游戏' } })
     fireEvent.click(screen.getByTestId('confirm-create'))
     expect(useGameStore.getState().projects).toHaveLength(1)
     const projectId = useGameStore.getState().projects[0]!.id
@@ -86,8 +85,8 @@ describe('P2 SUP-01 真实玩家路径：立项→组队→推进→交付→上
     expect(registerSpy).toHaveBeenCalled()
     const gateInput = registerSpy.mock.calls.at(-1)![2]
     expect(gateInput.source).toBe('d02-evaluateDeliveryGate')
-    expect(gateInput.pass).toBe(true)
     expect(gateInput.reasonCodes).toEqual([])
+    expect(gateInput.pass).toBe(true)
 
     const delivered = game.getExecutionProject(projectId)!
     expect(delivered.project.state).toBe('COMPLETED')

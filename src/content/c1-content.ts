@@ -144,6 +144,8 @@ function clampIndex(values: number[], index: number): number {
 }
 
 /** 平台累计装机/保有量，按年数组插值；结束年之后 12 个月线性归零。 */
+const persistentMarket=(id:string)=>['digital_download','arcade_3d','handheld_dedicated','home_console_modern','mobile_current'].includes(id)
+
 export function platformInstallBaseUnits(platformId: string, dayIndex: number): number {
   const lifecycle = getPlatformLifecycle(platformId)
   if (!lifecycle) return 0
@@ -155,8 +157,10 @@ export function platformInstallBaseUnits(platformId: string, dayIndex: number): 
       dayIndex,
     )
   }
-  if (year > lifecycle.endYear + 1) return 0
   const endValue = lifecycle.installBaseUnits[lifecycle.installBaseUnits.length - 1] ?? 0
+  // 史料末年之后仍保留可用的数字渠道，避免沙盒进入无可发行平台的状态。
+  if (persistentMarket(platformId)) return endValue
+  if (year > lifecycle.endYear + 1) return 0
   const tailStart = gregorianToDayIndex(lifecycle.endYear + 1, 1, 1)
   const tailEnd = gregorianToDayIndex(lifecycle.endYear + 2, 1, 1)
   const progress = (dayIndex - tailStart) / Math.max(1, tailEnd - tailStart)
@@ -181,6 +185,8 @@ export function platformActivityRate(platformId: string, dayIndex: number): numb
 export function platformAvailability(platformId: string, dayIndex: number): number {
   const lifecycle = getPlatformLifecycle(platformId)
   if (!lifecycle) return 0
+  if (calendarOfDay(dayIndex).year < lifecycle.launchYear) return 0
+  if (persistentMarket(platformId)) return calendarOfDay(dayIndex).year >= lifecycle.launchYear ? 1 : 0
   const cutoff = gregorianToDayIndex(lifecycle.endYear + 2, 1, 1)
   return dayIndex >= cutoff ? 0 : 1
 }
@@ -192,7 +198,11 @@ export function platformMarketShare(platformId: string, marketId: string, dayInd
 export function platformSegmentShare(platformId: string, marketId: string, segmentId: string, dayIndex: number): number {
   const lifecycle = getPlatformLifecycle(platformId)
   const { year } = calendarOfDay(dayIndex)
-  if (!lifecycle || year < lifecycle.launchYear || year > lifecycle.endYear + 1) return 0
+  if (!lifecycle || year < lifecycle.launchYear || (!persistentMarket(platformId) && year > lifecycle.endYear + 1)) return 0
+  if(platformId==='home_console_g1' && year<1977){
+    const home=.55+.05*(year-1972)
+    return segmentId==='home_players'?home:segmentId==='arcade_enthusiasts'?1-home:0
+  }
   const exact = segmentShareIndex.get(`${platformId}:${marketId}:${segmentId}`)
   if (exact) {
     const firstYear = Math.min(...Array.from(exact.keys()))

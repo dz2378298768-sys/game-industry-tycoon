@@ -1,8 +1,24 @@
 import type { Discipline, ProjectPhase } from '@domain/enums'
 import type { Project } from '@domain/entities/project'
+import { TUNING } from '@content/tuning'
 
-export const PRODUCTION_DISCIPLINES: Discipline[] = ['design', 'programming', 'art']
+export const PRODUCTION_DISCIPLINES: Exclude<Discipline, 'qa'>[] = ['design', 'programming', 'art']
 export const ALL_DISCIPLINES: Discipline[] = ['design', 'programming', 'art', 'qa']
+type ProjectWork = Pick<Project, 'workRemainingByDiscipline' | 'workTotalByDiscipline'>
+
+/** 创办人在当前阶段内把产能分配给有剩余工作量的学科。 */
+export function founderWorkPerDay(project: Pick<Project, 'founderLed' | 'phase' | 'workRemainingByDiscipline'>): Record<Discipline, number> {
+  const active = project.founderLed
+    ? allowedDisciplinesForPhase(project.phase).filter(d => project.workRemainingByDiscipline[d] > 0)
+    : []
+  const points = active.length === 0 ? 0 : TUNING.project.founderDailyWorkPoints / active.length
+  return {
+    design: active.includes('design') ? points : 0,
+    programming: active.includes('programming') ? points : 0,
+    art: active.includes('art') ? points : 0,
+    qa: active.includes('qa') ? points : 0,
+  }
+}
 
 /**
  * 各阶段允许累计的研发学科（设计裁定，唯一来源）。
@@ -30,11 +46,11 @@ export function canAccumulateWork(phase: ProjectPhase): boolean {
  * 只处理 allowed 中的学科；其余学科的产能直接丢弃。
  * 纯函数，返回新 Project。
  */
-export function advanceProjectWork(
-  project: Project,
+export function advanceProjectWork<T extends Pick<ProjectWork, 'workRemainingByDiscipline'>>(
+  project: T,
   dailyByDiscipline: Record<Discipline, number>,
   allowed: Discipline[] = ALL_DISCIPLINES,
-): Project {
+): T {
   if (allowed.length === 0) return project
   const newRemaining: Record<Discipline, number> = {
     ...project.workRemainingByDiscipline,
@@ -51,7 +67,7 @@ export function advanceProjectWork(
 }
 
 /** 某学科完成度 0-1；总量为 0 视为已完成 */
-export function completionRatio(project: Project, d: Discipline): number {
+export function completionRatio(project: ProjectWork, d: Discipline): number {
   const total = project.workTotalByDiscipline[d]
   if (total <= 0) return 1.0
   return Math.max(0, Math.min(1, (total - project.workRemainingByDiscipline[d]) / total))
@@ -61,7 +77,7 @@ export function completionRatio(project: Project, d: Discipline): number {
  * 生产阶段的三大核心领域（design/programming/art）全部达到 threshold 才算"大体完成"。
  */
 export function allProductionDisciplinesCompleteAtLeast(
-  project: Project,
+  project: ProjectWork,
   threshold: number,
 ): boolean {
   return PRODUCTION_DISCIPLINES.every((d) => completionRatio(project, d) >= threshold)
@@ -75,6 +91,20 @@ export function minProductionCompletionRatio(project: Project): number {
 /** QA 完成度 */
 export function qaCompletionRatio(project: Project): number {
   return completionRatio(project, 'qa')
+}
+
+export function developmentStageProgress(project: Project): number {
+  // Fixed development costs accrue in proportion to completed work in both phases.
+  if(project.developmentPlan && (project.phase==='PRODUCTION'||project.phase==='QA')){
+    const {productionCostCents,testingCostCents}=project.developmentPlan
+    return Math.min(.99,project.budgetSpentCents/Math.max(1,productionCostCents+testingCostCents))
+  }
+  if (project.phase === 'PRODUCTION') {
+    return Math.min(1, minProductionCompletionRatio(project) / TUNING.project.productionCompletionThreshold)
+  }
+  if (project.phase === 'QA') return qaCompletionRatio(project)
+  if (project.phase === 'READY_TO_LAUNCH' || project.phase === 'LAUNCHED') return 1
+  return 0
 }
 
 /** QA 是否已完成 100% */

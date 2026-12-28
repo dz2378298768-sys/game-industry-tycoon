@@ -5,13 +5,14 @@ import { CreateCompany } from '@app/create-company'
 import { useGameStore } from '@ui/state/game-store'
 import { formatDay } from '@i18n'
 import { TUNING } from '@content/tuning'
+import { OPENING_DAY } from '@content/opening-scenarios'
 
 /**
  * P-01 创建公司验收（批次 07A）：
  * A-1 期初现金展示恒等账本期初交易 12_000_000 cents（INV-1 UI 抽查）
  * A-2 页面 DOM 无 $50,000/5_000_000 字面量（grep 断言）
  * A-3 无难度控件（DOM 断言）
- * 附加：起始日期 Day 0 = 2026-01-05（A-41）、覆盖警告确认（M-03 禁态）、三问引导
+ * 附加：1980 年创业日期、覆盖警告及简洁开局说明
  */
 
 const realTuningCash = TUNING.company.startingCashCents
@@ -46,32 +47,33 @@ describe('P-01 创建公司页（create-company.tsx 改造）', () => {
     expect(html).not.toContain('$50,000')
     expect(html).not.toContain('5_000_000')
     expect(html).not.toContain('5000000')
-    expect(html).not.toContain('1970')
   })
 
-  it('A-3：无难度控件；城市下拉不渲染（隐藏入口保留代码）', () => {
+  it('仅列出 1980 年开放的起步市场', () => {
     mockStore(false)
     const { container } = render(<CreateCompany />)
-    expect(container.querySelectorAll('select')).toHaveLength(0)
+    const market = screen.getByRole('combobox', { name: '起步市场' }) as HTMLSelectElement
+    expect(Array.from(market.options).map(option => option.value)).toEqual(['north_america', 'western_europe', 'japan', 'rest_of_world'])
     expect(container.textContent).not.toContain('难度')
   })
 
-  it('A-41：起始日期摘要经 formatDay 单源渲染 Day 0 = 2026-01-05，无并列年份', () => {
+  it('起始日期与模拟统一为 1980-01-01', () => {
     mockStore(false)
     const { container } = render(<CreateCompany />)
     const text = container.textContent ?? ''
-    expect(text).toContain(formatDay(0))
-    expect(formatDay(0)).toContain('2026-01-05')
+    expect(text).toContain(formatDay(OPENING_DAY, OPENING_DAY))
+    expect(formatDay(OPENING_DAY, OPENING_DAY)).toBe('1980-01-01 (Day 0)')
     expect(text).not.toContain('1978')
   })
 
-  it('三问引导文案存在（拥有什么/能做什么/下一步）', () => {
+  it('简明开局说明与企业身份匹配', () => {
     mockStore(false)
     const { container } = render(<CreateCompany />)
     const text = container.textContent ?? ''
-    expect(text).toContain('你拥有什么')
-    expect(text).toContain('你能做什么')
-    expect(text).toContain('下一步')
+    expect(text).toContain('选择发行平台与目标用户')
+    expect(text).not.toContain('你拥有什么')
+    fireEvent.click(screen.getByTestId('engine-founder'))
+    expect(screen.getByTestId('p01-guide').textContent).toContain('查看同行需求')
   })
 
   it('已有存档：覆盖警告确认（M-03 禁态），确认前提交禁用', async () => {
@@ -89,9 +91,10 @@ describe('P-01 创建公司页（create-company.tsx 改造）', () => {
     render(<CreateCompany />)
     await waitFor(() => expect(screen.queryByTestId('overwrite-warning')).toBeNull())
     fireEvent.change(screen.getByPlaceholderText('My Game Studio'), { target: { value: 'Acme' } })
+    fireEvent.change(screen.getByRole('combobox', { name: '起步市场' }), { target: { value: 'japan' } })
     fireEvent.submit(screen.getByRole('button', { name: /开始|Start/ }).closest('form')!)
-    expect(init).toHaveBeenCalledWith(42)
-    expect(createCompany).toHaveBeenCalledWith('Acme', 'san_francisco')
+    expect(init).toHaveBeenCalledWith(42, OPENING_DAY)
+    expect(createCompany).toHaveBeenCalledWith('Acme', 'san_francisco', 'japan', 'founder')
   })
 
   it('名称为空：行内红字 error.requiredField，不产生半成品实体', async () => {

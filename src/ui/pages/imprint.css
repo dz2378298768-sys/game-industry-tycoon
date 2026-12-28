@@ -1,0 +1,42 @@
+
+.app-shell .masthead-subnav .imprint-open{background:#175449;color:#ffefc7;padding:3px 9px;max-width:122px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-radius:4px}
+dialog.imprint{margin:auto;padding:0;border:0;border-radius:12px;width:min(950px,96vw);max-height:95vh;color:#142e42;background:#fff7e6;box-shadow:0 20px 80px #0008;font:15px/1.48 'Microsoft YaHei',sans-serif}
+.imprint::backdrop{background:#051d33c9}
+.imprint header,.imprint-inks,.imprint-auto{display:flex;gap:8px;align-items:center}
+.imprint header,.imprint footer{padding:12px 18px;color:#fff0be;background:#142f45}
+.imprint header b{font-size:21px}
+.imprint header span{margin-right:auto}
+.imprint button,.imprint select,.imprint input{font:600 15px/1.4 'Microsoft YaHei',sans-serif;color:#153349;padding:7px 10px;border-radius:6px;background:#fffcf3;border:1px solid #c4ad84}
+.imprint button,.imprint select{cursor:pointer}
+.imprint button[aria-pressed=true]{background:#184c51;color:#ffefc7}
+.imprint button:enabled:hover{outline:2px solid #ce8440}
+.imprint button:disabled{opacity:.5;cursor:default}
+.imprint-layout{display:grid;grid-template-columns:276px 1fr}
+.imprint-layout aside,.imprint-layout section{max-height:calc(94vh - 112px);overflow:auto;min-width:0;padding:16px 20px}
+.imprint-layout aside{background:#ecdec1;padding:14px}
+.imprint-layout section{min-height:458px}
+.imprint-art{background-image:repeating-linear-gradient(135deg,#ffdf9620 0 2px,transparent 2px 14px);border:4px double #f8d995;text-align:center;color:#fff2cc;display:flex;align-items:center;flex-direction:column;border-radius:9px;padding:14px 10px;overflow-wrap:anywhere;box-shadow:0 5px 12px #47251033}
+.imprint-art strong{font:900 24px/1.4 SimSun,serif;max-width:100%}
+.imprint-art span{max-width:100%}
+.imprint-art b{font-size:19px;letter-spacing:4px;color:#ffda80;margin-top:8px}
+.imprint-list{margin-top:12px;display:grid;gap:5px}
+.imprint-list button{text-align:left;padding:6px 12px}
+.imprint-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.imprint-two button{text-align:left;padding:9px 12px}
+.imprint small{display:block;font-size:13px;font-weight:400}
+.imprint label{font-size:14px}
+.imprint input:not([type=checkbox]),.imprint select{display:block;width:100%;min-width:0;background:white}
+.imprint-inks{margin-bottom:9px}
+.imprint-inks button{font-size:13px;padding:4px 9px}
+.imprint-inks i{display:inline-block;vertical-align:middle;border-radius:50%;width:14px;height:14px;border:1px solid white;margin-right:6px}
+.imprint-estimate,.imprint article{background:#e0efe3;border-left:4px solid #27766b;padding:10px 14px;margin:9px 0}
+.imprint article{background:#f6ead0;overflow-wrap:anywhere}
+.imprint article strong{float:right;color:#953419;font-size:13px}
+.imprint progress{width:42%;accent-color:#21655e;vertical-align:middle}
+.imprint .imprint-go{background:#a83421;color:white;margin:10px 10px 0 0;padding:8px 22px}
+.imprint h2{font-size:22px;margin:0}
+.imprint p{margin:12px 0}
+@media(max-height:770px){.imprint-layout aside,.imprint-layout section{padding:10px 14px}.imprint-two button{padding:6px 10px}.imprint-list button{padding:5px 10px}.imprint-art{padding:8px}.imprint footer{padding:9px 18px}}
+@media(max-width:1400px){.app-shell .masthead-subnav .imprint-open{max-width:88px}.app-shell .masthead-subnav{column-gap:5px}}
+
+.app-shell .edition-badge{display:inline-block;vertical-align:middle;max-width:180px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;background:#145753;color:#fff3cc;border:1px solid #ffda80;margin-right:6px;border-radius:4px;padding:1px 6px;font-size:12px;font-weight:700}

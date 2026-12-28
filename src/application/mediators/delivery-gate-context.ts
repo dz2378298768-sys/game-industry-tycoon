@@ -15,6 +15,7 @@
  */
 import { createP1Catalog, loadVocabulary } from '@content/d04-vocabulary'
 import genreSegmentAffinity from '@content/genre-segment-affinity.json'
+import simulationPlatforms from '@content/platforms.json'
 import { DEFAULT_COMPLETENESS_TUNING } from '@domain/value-objects/product-completeness-tuning'
 import { buildP1ChecklistTemplates } from '@domain/value-objects/product-completeness-checklists'
 import { evaluateDeliveryGate } from '@domain/value-objects/product-completeness-gate'
@@ -68,6 +69,26 @@ export interface RuntimeGateEvaluation {
 
 /** D02 公式版本常量（与 DEFAULT_COMPLETENESS_TUNING.formulaVersion 同源）。 */
 const D02_FORMULA_VERSION = DEFAULT_COMPLETENESS_TUNING.formulaVersion
+
+// Product targeting and sales share the simulation catalog. Keep the original
+// vocabulary IDs for legacy projects while making real player selections resolvable.
+const runtimePlatforms: readonly Platform[] = simulationPlatforms.map(platform => ({
+  platformId: platform.id,
+  code: platform.id,
+  displayName: platform.displayNameZh,
+  existence: {
+    available: true,
+    eraRange: { fromYear: platform.earliestAvailabilityYear, toYear: Number.MAX_SAFE_INTEGER },
+    regionCoverage: [],
+  },
+  inputCapabilities: [
+    platform.platformType === 'mobile' ? 'touch'
+      : ['pc', 'online'].includes(platform.platformType) ? 'keyboard_mouse' : 'gamepad',
+  ],
+  techStandards: [],
+  state: 'active',
+  source: 'historical',
+}))
 
 /** 已发布 genreId → D04 种子原型（真实内容目录之间的确定性映射，非手写结论）。 */
 const GENRE_TO_ARCHETYPE: Readonly<Record<string, string>> = {
@@ -268,7 +289,8 @@ export function evaluateRuntimeDeliveryGate(input: RuntimeGateInput): RuntimeGat
   const form = input.form ?? 'full'
   const disclosureProvided = input.disclosureProvided === true
   const { frozen, templatesById } = deriveFrozenBlueprint(input)
-  const catalog = loadVocabulary(createP1Catalog())
+  const vocabulary = loadVocabulary(createP1Catalog())
+  const catalog = { ...vocabulary, platforms: [...vocabulary.platforms, ...runtimePlatforms] }
   const marketFitAffinity = marketAffinityForGenre(project.genreId)
 
   const estimates: EstimateBundle = {
@@ -346,7 +368,7 @@ export function evaluateRuntimeDeliveryGate(input: RuntimeGateInput): RuntimeGat
     capabilities: {},
     revalidation: { pass: revalidationResult.pass },
     hrbVerdict: deriveHrbVerdict(execution),
-    productFields: { finalTitle: project.name },
+    productFields: { finalTitle: project.productName ?? project.name },
     disclosureProvided,
     archetypeClassOverride: null,
     assessedAt: dayIndex,

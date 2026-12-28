@@ -1,0 +1,12 @@
+.pubdesk aside{background:linear-gradient(135deg,#5f2c28,#192e42 75%)}
+.pubdesk .store-art {min-height:112px}
+.pubdesk .store-art .jacket{width:90px}
+.pubdesk section{min-width:0}
+.pubdesk .pub-empty{margin-top:20px;padding:22px;background:#f1ddba;border-left:4px solid #b33825}
+.pubdesk .pub-news{padding:4px 12px;margin-top:10px;border-left:4px solid #b33825;background:#f0ddba;max-height:80px;overflow:auto}
+.pubdesk .pub-table{max-height:clamp(200px,calc(100dvh - 456px),560px);overflow:auto}
+.pubdesk table{width:100%}
+.pubdesk .pub-table th{position:sticky;top:0;background:#efdbb6}
+.pubdesk aside h3{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pubdesk footer span{overflow-wrap:anywhere}
+@media(max-height:780px){.pubdesk .store-art{min-height:88px}.pubdesk .store-art .jacket{width:72px}.pubdesk .pub-news{max-height:57px}.pubdesk .platform-line{padding:6px 0}.pubdesk .service-plans button{line-height:1.5!important}}

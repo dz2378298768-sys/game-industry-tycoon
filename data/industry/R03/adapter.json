@@ -1,0 +1,480 @@
+{
+  "openingCompanies": [
+    {
+      "firm": "atari",
+      "alias": "阿塔互动",
+      "persona": "integrated_dev_publisher",
+      "cityId": "los_angeles",
+      "entryYear": 1980
+    },
+    {
+      "firm": "activision",
+      "alias": "跃视游戏",
+      "persona": "indie",
+      "cityId": "los_angeles",
+      "entryYear": 1980
+    },
+    {
+      "firm": "adams",
+      "alias": "探索文字工坊",
+      "persona": "indie",
+      "cityId": "new_york",
+      "entryYear": 1980
+    },
+    {
+      "firm": "ssi",
+      "alias": "战略模拟社",
+      "persona": "indie",
+      "cityId": "san_francisco",
+      "entryYear": 1980
+    },
+    {
+      "firm": "automated",
+      "alias": "星略模拟",
+      "persona": "genre_specialist",
+      "cityId": "san_francisco",
+      "entryYear": 1980
+    },
+    {
+      "firm": "midway",
+      "alias": "中途街机",
+      "persona": "integrated_dev_publisher",
+      "cityId": "new_york",
+      "entryYear": 1980
+    },
+    {
+      "firm": "namco",
+      "alias": "南梦工坊",
+      "persona": "genre_specialist",
+      "cityId": "tokyo",
+      "entryYear": 1980
+    },
+    {
+      "firm": "taito",
+      "alias": "泰斗电游",
+      "persona": "genre_specialist",
+      "cityId": "tokyo",
+      "entryYear": 1980
+    },
+    {
+      "firm": "sega",
+      "alias": "赛加电子",
+      "persona": "integrated_dev_publisher",
+      "cityId": "tokyo",
+      "entryYear": 1980
+    },
+    {
+      "firm": "nintendo",
+      "alias": "任游工业",
+      "persona": "integrated_dev_publisher",
+      "cityId": "tokyo",
+      "entryYear": 1980
+    }
+  ],
+  "laterCompanies": [
+    {
+      "ref": "co_enix",
+      "alias": "艾尼克出版",
+      "persona": "genre_specialist",
+      "cityId": "tokyo",
+      "entryYear": 1982,
+      "reason": "1982年采用新名称并进入游戏经营的模拟窗口"
+    },
+    {
+      "ref": "co_ea",
+      "alias": "艺电娱乐",
+      "persona": "integrated_dev_publisher",
+      "cityId": "san_francisco",
+      "entryYear": 1982
+    },
+    {
+      "ref": "co_capcom",
+      "alias": "卡普工坊",
+      "persona": "genre_specialist",
+      "cityId": "tokyo",
+      "entryYear": 1983,
+      "reason": "1983年经营业务创业节点"
+    },
+    {
+      "ref": "co_square",
+      "alias": "方格软件",
+      "persona": "genre_specialist",
+      "cityId": "tokyo",
+      "entryYear": 1986
+    },
+    {
+      "ref": "co_ubisoft",
+      "alias": "育游软件",
+      "persona": "genre_specialist",
+      "cityId": "london",
+      "entryYear": 1986
+    },
+    {
+      "ref": "co_epic",
+      "alias": "史诗互动",
+      "persona": "indie",
+      "cityId": "new_york",
+      "entryYear": 1991
+    },
+    {
+      "ref": "co_nexon",
+      "alias": "纽星网络",
+      "persona": "genre_specialist",
+      "cityId": "seoul",
+      "entryYear": 1996,
+      "reason": "1996年已知在线游戏经营节点"
+    },
+    {
+      "ref": "co_valve",
+      "alias": "阀芯软件",
+      "persona": "indie",
+      "cityId": "seattle",
+      "entryYear": 1996
+    },
+    {
+      "ref": "co_netease",
+      "alias": "网易界互动",
+      "persona": "genre_specialist",
+      "cityId": "seoul",
+      "entryYear": 2001,
+      "reason": "2001年自研在线游戏节点；城市暂用现有东亚市场模型"
+    },
+    {
+      "ref": "co_cdpr",
+      "alias": "红色计划工作室",
+      "persona": "genre_specialist",
+      "cityId": "london",
+      "entryYear": 2002,
+      "reason": "2002年工作室节点；城市暂用现有欧洲市场模型"
+    },
+    {
+      "ref": "co_tencent",
+      "alias": "腾讯游戏工坊",
+      "persona": "integrated_dev_publisher",
+      "cityId": "seoul",
+      "entryYear": 2003,
+      "reason": "2003年游戏业务节点；城市暂用现有东亚市场模型"
+    }
+  ],
+  "openingProducts": [
+    {
+      "title": "Asteroids",
+      "system": "us_arc",
+      "party": "atari",
+      "alias": "碎星回旋",
+      "genre": "shooter",
+      "region": "north_america",
+      "priceCents": 29
+    },
+    {
+      "title": "Lunar Lander",
+      "system": "us_arc",
+      "party": "atari",
+      "alias": "月面降落",
+      "genre": "simulation",
+      "region": "north_america",
+      "priceCents": 28
+    },
+    {
+      "title": "Space Invaders",
+      "system": "us_arc",
+      "party": "midway",
+      "alias": "星际入侵",
+      "genre": "shooter",
+      "region": "north_america",
+      "priceCents": 28
+    },
+    {
+      "title": "Combat",
+      "system": "atari_vcs",
+      "party": "atari",
+      "alias": "装甲对决",
+      "genre": "action",
+      "region": "north_america",
+      "priceCents": 1995
+    },
+    {
+      "title": "Indy 500",
+      "system": "atari_vcs",
+      "party": "atari",
+      "alias": "五百里赛道",
+      "genre": "racing",
+      "region": "north_america",
+      "priceCents": 1995
+    },
+    {
+      "title": "Adventureland",
+      "system": "trs80",
+      "party": "adams",
+      "alias": "奇境探险",
+      "genre": "adventure",
+      "region": "north_america",
+      "priceCents": 1495
+    },
+    {
+      "title": "Starfleet Orion",
+      "system": "trs80",
+      "party": "automated",
+      "alias": "猎户舰队",
+      "genre": "strategy",
+      "region": "north_america",
+      "priceCents": 1995
+    },
+    {
+      "title": "Space Invaders",
+      "system": "jp_arc",
+      "party": "taito",
+      "alias": "星际入侵",
+      "genre": "shooter",
+      "region": "japan",
+      "priceCents": 28
+    },
+    {
+      "title": "Head On",
+      "system": "jp_arc",
+      "party": "sega",
+      "alias": "正面竞速",
+      "genre": "racing",
+      "region": "japan",
+      "priceCents": 28
+    },
+    {
+      "title": "Monaco GP",
+      "system": "jp_arc",
+      "party": "sega",
+      "alias": "公国大奖赛",
+      "genre": "racing",
+      "region": "japan",
+      "priceCents": 28
+    },
+    {
+      "title": "Lunar Rescue",
+      "system": "jp_arc",
+      "party": "taito",
+      "alias": "月球救援",
+      "genre": "shooter",
+      "region": "japan",
+      "priceCents": 28
+    },
+    {
+      "title": "Gee Bee",
+      "system": "jp_arc",
+      "party": "namco",
+      "alias": "反弹蜂群",
+      "genre": "action",
+      "region": "japan",
+      "priceCents": 28
+    },
+    {
+      "title": "Breakout",
+      "system": "us_arc",
+      "party": "atari",
+      "alias": "砖墙挑战",
+      "genre": "action",
+      "region": "north_america",
+      "priceCents": 28,
+      "competitionOnly": true
+    }
+  ],
+  "devices": [
+    {
+      "ref": "us_arc",
+      "bucket": "arcade_classic",
+      "access": "negotiated"
+    },
+    {
+      "ref": "jp_arc",
+      "bucket": "arcade_classic",
+      "access": "negotiated"
+    },
+    {
+      "ref": "atari_vcs",
+      "bucket": "home_console_g2",
+      "access": "negotiated"
+    },
+    {
+      "ref": "channel_f",
+      "bucket": "home_console_g2",
+      "access": "uncertain"
+    },
+    {
+      "ref": "odyssey2",
+      "bucket": "home_console_g2",
+      "access": "negotiated"
+    },
+    {
+      "ref": "videopac",
+      "bucket": "home_console_g2",
+      "access": "uncertain"
+    },
+    {
+      "ref": "intellivision",
+      "bucket": "home_console_g2",
+      "access": "trial"
+    },
+    {
+      "ref": "trs80",
+      "bucket": "pc_pre_ibm",
+      "access": "software"
+    },
+    {
+      "ref": "apple_ii",
+      "bucket": "pc_pre_ibm",
+      "access": "software"
+    },
+    {
+      "ref": "pet",
+      "bucket": "pc_pre_ibm",
+      "access": "software"
+    },
+    {
+      "ref": "pc8001",
+      "bucket": "pc_pre_ibm",
+      "access": "uncertain"
+    },
+    {
+      "ref": "acorn1",
+      "bucket": "pc_pre_ibm",
+      "access": "kit"
+    },
+    {
+      "ref": "pin",
+      "bucket": "pinball",
+      "access": "other"
+    },
+    {
+      "ref": "tv_game_6",
+      "access": "fixed"
+    },
+    {
+      "ref": "tv_game_15",
+      "access": "fixed"
+    },
+    {
+      "ref": "microvision",
+      "access": "uncertain"
+    }
+  ],
+  "laterDevices": [
+    {
+      "ref": "pl_ibm_pc",
+      "bucket": "pc_ibm_compatible"
+    },
+    {
+      "ref": "pl_famicom",
+      "bucket": "home_console_g3"
+    },
+    {
+      "ref": "pl_sg1000",
+      "bucket": "home_console_g3"
+    },
+    {
+      "ref": "pl_snes",
+      "bucket": "home_console_g3"
+    },
+    {
+      "ref": "pl_ps1",
+      "bucket": "home_console_g4"
+    },
+    {
+      "ref": "pl_n64",
+      "bucket": "home_console_g4"
+    },
+    {
+      "ref": "pl_ps2",
+      "bucket": "home_console_g4"
+    },
+    {
+      "ref": "pl_gc",
+      "bucket": "home_console_g4"
+    },
+    {
+      "ref": "pl_xbox",
+      "bucket": "home_console_g4"
+    },
+    {
+      "ref": "pl_steam",
+      "bucket": "digital_download"
+    },
+    {
+      "ref": "pl_x360",
+      "bucket": "home_console_g5"
+    },
+    {
+      "ref": "pl_wii",
+      "bucket": "home_console_g5"
+    },
+    {
+      "ref": "pl_ps3",
+      "bucket": "home_console_g5"
+    },
+    {
+      "ref": "pl_appstore",
+      "bucket": "mobile_g1"
+    },
+    {
+      "ref": "pl_gb",
+      "bucket": "handheld_dedicated"
+    },
+    {
+      "ref": "pl_gba",
+      "bucket": "handheld_dedicated"
+    },
+    {
+      "ref": "pl_ds",
+      "bucket": "handheld_dedicated"
+    },
+    {
+      "ref": "pl_psp",
+      "bucket": "handheld_dedicated"
+    },
+    {
+      "ref": "pl_3ds",
+      "bucket": "handheld_dedicated"
+    },
+    {
+      "ref": "pl_wiiu",
+      "bucket": "home_console_modern"
+    },
+    {
+      "ref": "pl_ps4",
+      "bucket": "home_console_modern"
+    },
+    {
+      "ref": "pl_xone",
+      "bucket": "home_console_modern"
+    },
+    {
+      "ref": "pl_switch",
+      "bucket": "home_console_modern"
+    },
+    {
+      "ref": "pl_ps5",
+      "bucket": "home_console_modern"
+    },
+    {
+      "ref": "pl_xseriesx",
+      "bucket": "home_console_modern"
+    },
+    {
+      "ref": "pl_xseriess",
+      "bucket": "home_console_modern"
+    },
+    {
+      "ref": "pl_switch2",
+      "bucket": "home_console_modern"
+    },
+    {
+      "ref": "tech_system22",
+      "bucket": "arcade_3d"
+    },
+    {
+      "ref": "tech_system11",
+      "bucket": "arcade_3d"
+    },
+    {
+      "ref": "tech_system246",
+      "bucket": "arcade_3d"
+    }
+  ]
+}

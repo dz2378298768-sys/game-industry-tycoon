@@ -1,0 +1,32 @@
+.opening-future-role[aria-pressed]{border:1px solid #b9a588;background:#fff6e2;color:#122f48;cursor:pointer;font:inherit;padding:9px 12px}
+.opening-future-role[aria-pressed=true],.opening-future-role:hover{background:#122f48;color:#fff1d3;border-color:#122f48}
+.network .issue-head{display:flex;justify-content:space-between;align-items:center;gap:18px}
+.network .issue-head>div:last-child{text-align:right;flex-shrink:0}
+.network .issue-head h2,.network .panel h2{margin:0 0 6px}
+.network-grid{display:grid;grid-template-columns:minmax(270px, .85fr) minmax(430px,1.65fr);gap:14px}
+.network-grid .panel{margin:0;padding:16px;min-width:0}
+.network-grid .flex-gap,.network-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:8px 0}
+.network-grid label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin:7px 0}
+.network-grid select,.network-grid input{max-width:100%;min-width:0;padding:6px;color:#112f4c;background:#fff5de;border:1px solid #baab90;font:inherit}
+.network-grid .flex-gap input{width:84px}
+.network-grid .flex-gap select{max-width:55%}
+.network-grid p,.network .issue-head p{margin:8px 0;line-height:1.5}
+.network-numbers{display:grid;grid-template-columns:repeat(4,1fr);background:#15344f;color:#ffedca;gap:8px;padding:12px}
+.network-numbers b{display:block;font-size:17px;color:white;margin-top:4px}
+.network-log{padding:8px 12px;border-left:4px solid #ae2918;background:#ead6b1}
+.network-actions{background:#edd9b2;padding:10px 14px}
+.network-actions span{flex:1}
+.network .btn{padding:8px 12px}
+@media(max-width:850px){.network-grid{grid-template-columns:1fr}.network-numbers{grid-template-columns:repeat(2,1fr)}}
+@media(max-height:800px){.network.folio{font-size:14px}.network-grid .panel{padding:10px}.network .issue-head{padding:6px 0;margin-bottom:8px}.network h1{font-size:25px}.network h2{font-size:18px}.network .btn{font-size:14px;padding:6px 9px}}
+
+@media(min-width:1000px) and (max-height:800px){
+.content-area:has(.network){padding-top:5px;padding-bottom:5px}
+.network .issue-head{padding:2px 0}.network .issue-head h1,.network .issue-head p{margin:1px 0}
+.network .issue-head>div:last-child{display:flex;align-items:center;gap:10px}
+.network .network-actions{padding:5px 10px;margin:5px 0}
+.network .network-grid .flex-gap{margin:4px 0}
+.network .network-numbers{padding:8px}
+.network .network-grid p{margin:5px 0}
+.network .network-grid label{margin:3px 0}
+}

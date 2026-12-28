@@ -1,0 +1,26 @@
+﻿kind,local_id,history_id
+firms,atari,co_atari
+firms,activision,co_activision
+firms,namco,co_namco
+firms,taito,co_taito
+firms,sega,co_sega
+firms,nintendo,co_nintendo
+firms,konami,co_konami
+firms,capcom,co_capcom
+firms,enix,co_enix
+systems,trs80,pl_trs80
+systems,apple_ii,pl_apple_ii
+systems,pet,pl_pet
+systems,atari_vcs,pl_atari_vcs
+systems,channel_f,pl_channel_f
+systems,tv_game_6,pl_tv_game_6
+systems,tv_game_15,pl_tv_game_15
+systems,odyssey2,pl_odyssey2
+systems,intellivision,pl_intellivision
+systems,microvision,pl_microvision
+works,Pong,gm_pong
+works,Space Invaders,gm_space_invaders
+works,Gee Bee,gm_geebee
+works,Galaxian,gm_galaxian
+tech_example,rom,tech_rom_cartridge
+tech_example,kit,tech_6502

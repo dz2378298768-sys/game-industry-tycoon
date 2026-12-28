@@ -1,0 +1,17 @@
+﻿date_ref,region,party,systems,label,amount,unit,kind,detail,refs
+1979-03,美国,exchange,trs80,16K 磁带方案,14.95,USD,广告列价,与磁盘内容组合可能不同，不能视作同一产品纯介质价差。,sale
+1979-03,美国,exchange,trs80,32K 磁盘方案,24.95,USD,广告列价,广告提到两款冒险。总收入仍需扣除渠道和介质费用。,sale
+1979-05,美国,softside,trs80,程序投稿,,,公开征稿,材料列出一次刊载权、买断、按磁带销售计酬。未披露统一费率或保证收稿。,deal
+1979-06,美国,personal,apple_ii pet,Microchess 2.0,19.95,USD,公开报价,配置为 16K Apple 与 8K PET。报价不等于实际成交均价。,che
+1979-09,日本,nec,pc8001,PC-8001 主机,168000,JPY,上市标价,硬件一次性零售价。,nec
+1979-12-01,美国,robinson,us_arc,Asteroids 经销展示,,,现场反馈,经销方称反响强烈，样本限于南加州，未给出销量。,show
+1979-12-01,美国,,us_arc,Breakout 机台,795,USD,分类广告,单台要价，设备状况和成交结果不明，不能当成新机统一售价。,ad
+1979-12-01,美国,robinson,pin,弹珠台仍在竞争,,,经销反馈,Stern 和 Bally 产品获当地经销商关注，说明机位有其他用途。,show
+1979,美国,atari,atari_vcs,厂商目录,30,款,目录样本,这是同一本目录内的游戏数量，不能等同于当前销量。,cat
+1979,美国,,atari_vcs,Sears 目录,31,款,目录样本,与厂商目录可能重合，不能将两本目录直接相加。,sears
+1979-03,英国,acorn,acorn1,Acorn System 1 套件,70,GBP,上市标价,需自行组装。,ac
+1979-03,英国,acorn,acorn1,Acorn System 1 成品,81,GBP,上市标价,成品与散件分列，不能相加。,ac
+1979-12,美国,mattel,intellivision,弗雷斯诺试销,12,家（约）,试销范围,百货商店约数，并非零售销量。,fresno
+1979-08,美国,automated,pet trs80 apple_ii,Starfleet Orion,19.95,USD,广告列价,顾客指定机型。含磁带与规则材料，不能将三版当成每位顾客各买一份。,orion orion2
+1979-03,美国,hayden,trs80,Sargon 程序清单书,14.95,USD,广告列价,需自行按硬件适配和运行。,chess
+1979-03,美国,hayden,trs80,Sargon 磁带方案,19.95,USD,广告列价,按广告订购栏记录，正文与订购栏的机型等级表述不一致，暂不指定等级。,chess

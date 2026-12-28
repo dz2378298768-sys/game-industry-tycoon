@@ -134,17 +134,20 @@ describe('M2-I 负余额结算加固', () => {
   })
 
   it('I05 store 边界：推进异常转 toast，不抛给调用方', () => {
-    const advanceSimulation = vi.fn(() => {
+    const game = createGameWorld(42)
+    game.createCompany({ name: 'Test Studio', cityId: 'san_francisco' })
+    const advanceSimulation = vi.spyOn(game, 'advanceSimulation').mockImplementation(() => {
       throw new Error('SALES_POSTING_FAILED: bulk posting failed')
     })
     const toast = vi.fn()
     useGameStore.setState({
-      game: { advanceSimulation } as unknown as GameWorld,
+      game,
       toast,
       refresh: () => undefined,
     })
     expect(() => useGameStore.getState().advanceDays(1)).not.toThrow()
     expect(advanceSimulation).toHaveBeenCalledWith(1)
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('SALES_POSTING_FAILED'), 'error')
+    expect(useGameStore.getState().speed).toBe('paused')
   })
 })

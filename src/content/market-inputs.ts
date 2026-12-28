@@ -66,15 +66,23 @@ export const INITIAL_AWARENESS = Object.freeze({
 export function seedInitialAwareness(
   brand: number,
   dayIndex: number,
+  marketId?: string,
 ): Record<string, number> {
   const year = yearOfDay(dayIndex)
   const raw = INITIAL_AWARENESS.base + (brand / 100) * (INITIAL_AWARENESS.perBrandPoint * 100)
   const value = Math.min(INITIAL_AWARENESS.max, Math.max(INITIAL_AWARENESS.min, raw))
   const out: Record<string, number> = {}
-  for (const [marketId, profile] of Object.entries(MARKET_PROFILE)) {
-    if (profile.launchYear <= year) out[marketId] = Number(value.toFixed(4))
+  for (const [id, profile] of Object.entries(MARKET_PROFILE)) {
+    if ((marketId === undefined || marketId === id) && profile.launchYear <= year) {
+      out[id] = Number(value.toFixed(4))
+    }
   }
   return out
+}
+
+export function isMarketOpen(marketId: string, dayIndex: number): boolean {
+  const profile = MARKET_PROFILE[marketId]
+  return profile !== undefined && profile.launchYear <= yearOfDay(dayIndex)
 }
 
 export function buildMarketInput(

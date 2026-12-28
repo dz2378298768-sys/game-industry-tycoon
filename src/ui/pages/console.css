@@ -1,0 +1,29 @@
+.machine-tabs,.machine-line,.parts{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.machine-tabs{margin:0 0 12px;border-bottom:2px solid #18334c;padding-bottom:8px}
+.machine-tabs button:last-child{margin-left:auto}
+.machine-tabs button,.console-desk button:not(.btn){background:#fff4da;border:1px solid #b9a27e;color:#112e46;font:inherit;padding:7px 12px;cursor:pointer}
+.machine-tabs button[aria-pressed=true],.console-desk button[aria-pressed=true]:not(.btn){color:#fff6dd;background:#173b57;border-color:#153652}
+.machine-tabs button:hover,.console-desk button:not(.btn):hover{border-color:#a52a19;color:#a52a19;background:#ffe4aa}
+.console-desk{display:grid;grid-template-columns:minmax(275px,31%) 1fr;gap:0 20px;line-height:1.45;max-width:1400px;margin:auto}
+.console-desk aside{background:linear-gradient(145deg,#163c58,#10283f);color:#f8e7c8;padding:20px;border-top:5px solid #b13422}
+.console-desk aside>div{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid #476277}
+.console-desk aside>div b{color:#ffd892}
+.console-desk aside>select,.console-desk aside>input{width:100%;background:none;font-size:21px;font-weight:bold;color:white;border:0;border-bottom:1px solid #647d91;padding:7px 0}
+.console-desk aside>input::placeholder{color:#e0d6c1}
+.console-desk aside option{color:#14334b}
+.console-desk svg{display:block;width:100%;max-height:160px;margin:10px auto}
+.console-desk section{min-width:0}
+.console-desk p{margin:10px 0}
+.console-desk h2{margin:0 0 10px}
+.console-desk progress{width:100%;height:18px;accent-color:#ac2f1c}
+.parts,.machine-line{padding:10px 0;border-bottom:1px solid #bca988}
+.parts b{width:100px}
+.parts button{flex:1;max-width:32%}
+.machine-line input,.machine-line select{width:90px;border:1px solid #bda681;background:#fff5df;color:#103049;padding:6px;font:inherit}
+.machine-line select{width:auto;max-width:240px}
+.machine-line input::placeholder{color:#103049}
+.machine-feed{height:clamp(116px,calc(100dvh - 596px),330px);overflow:auto;background:#fff3d8;padding:10px 14px}
+.machine-feed div{padding:5px 0;border-bottom:1px solid #e7d5b5}
+.console-desk footer{grid-column:1/-1;padding:8px 12px;background:#e9d5ac;border-left:4px solid #a92919}
+@media(max-height:820px){.machine-tabs,.console-desk{font-size:14px}.machine-tabs{margin-bottom:7px}.console-desk aside{padding:12px 16px}.console-desk svg{max-height:112px;margin:5px auto}.parts,.machine-line{padding:6px 0}.machine-tabs button,.console-desk button:not(.btn){padding:5px 9px}.console-desk p{margin:7px 0}.console-desk footer{padding:5px 10px}}
+@media(max-width:900px){.console-desk{grid-template-columns:1fr}.machine-tabs button:last-child{margin:0}}

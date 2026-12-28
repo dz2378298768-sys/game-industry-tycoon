@@ -70,6 +70,7 @@ export interface DailyTickInput {
   activeEmploymentIds: ReadonlySet<string>
   /** 是否存在在产项目（怠工压力的前提 §6.6）。 */
   anyProjectInProduction: boolean
+  playerOffice?:{id:string;working:boolean}
   /** 当日该公司解雇人数 / 团队人数（RULE-12 外溢，按公司给）。 */
   layoffSpillRatioByCompany?: ReadonlyMap<string, number>
   /** 市场月薪基准（欠薪诱因 §6.7）。 */
@@ -614,7 +615,7 @@ export class PersonnelService {
 
       // (5) 士气单一递推（§6.6）：Δ 由当日观测组成；无事件日按 (1−rate) 回归
       const moraleInput: MoraleDayInput = zeroMoraleInput()
-      moraleInput.idle = !input.activeEmploymentIds.has(employment.employmentId) && input.anyProjectInProduction
+      moraleInput.idle = !input.activeEmploymentIds.has(employment.employmentId) && (input.playerOffice?.id===employment.companyId?input.playerOffice.working:input.anyProjectInProduction)
       const spill = input.layoffSpillRatioByCompany?.get(employment.companyId)
       if (spill !== undefined) moraleInput.layoffSpillRatio = spill
       const delta = moraleInput

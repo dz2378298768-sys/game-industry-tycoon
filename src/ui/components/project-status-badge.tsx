@@ -52,7 +52,7 @@ export const ProjectStatusBadge: React.FC<Props> = ({ project, showPausedDays = 
       <span className={badgeClass} style={style} data-project-status={kind} title={exhaustedTitle}>
         <span aria-hidden="true">{STATUS_ICON[kind]}</span> {t(labelKey)}
       </span>
-      {showPausedDays && paused && (
+      {showPausedDays && paused && !project.developmentPlan && (
         <span className="muted" style={{ fontSize: 11, marginLeft: 6 }}>
           {t('project.status.pausedDays').replace('{n}', String(pausedDays))}
         </span>

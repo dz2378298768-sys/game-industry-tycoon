@@ -1,0 +1,30 @@
+.app-shell .issue{max-width:1080px;margin:0 auto;padding-bottom:40px;font-variant-numeric:tabular-nums}
+.issue-head,.issue-cta,.press-row,.issue-sum{display:flex;align-items:center;gap:18px}
+.issue-head{border-bottom:4px double var(--ink);padding:12px 0}
+.issue-head .jacket{flex:none;width:120px}
+.issue-head h1{font-size:clamp(24px,3vw,43px);margin:3px 0 0;letter-spacing:.02em;overflow-wrap:anywhere}
+.issue-head p,.issue p{line-height:1.65;margin:6px 0 10px}
+.press-sheet{background:#fff8e6;color:#192b3e;border-bottom:1px solid #ad9675;padding:18px;display:grid;grid-template-columns:148px 1fr;align-items:center;gap:24px}
+.seal{background:#a32c21;color:#ffefc8;display:grid;text-align:center;align-content:center;aspect-ratio:1;border:4px double #ffe1a4;outline:2px solid #a32c21;border-radius:50%;transform:rotate(-5deg);animation:imprint .38s ease-out}
+@keyframes imprint{from{opacity:0;transform:scale(1.09) rotate(7deg)}}
+@media(prefers-reduced-motion:reduce){.seal{animation:none}}
+.issue .seal strong{color:#fff7da;font:900 50px/1 Georgia,serif}
+.app-shell .issue .seal small,.seal span{color:inherit;font-size:13px}
+.press-row{border-bottom:1px dotted #b9a78a;padding:10px 0;font-size:15px;line-height:1.55}
+.press-row b{min-width:138px;color:#92261f}
+.press-axes,.issue-totals{display:flex;gap:12px;flex-wrap:wrap}
+.issue-totals{margin:16px 0;padding:14px 0;border-block:1px solid #b29f82}
+.issue-totals>section{flex:1 1 155px}
+.issue-totals strong{display:block;color:#99261a;font-size:clamp(20px,2.2vw,32px);overflow-wrap:anywhere}
+.issue-cta,.issue-sum{justify-content:space-between;flex-wrap:wrap;padding:10px 0}
+.issue-cta{padding:14px;background:#ead5ac;margin:14px 0}
+.issue-sum{border-bottom:1px dotted #a9987d}
+.issue .spread{align-items:start}
+.issue details,.history-book details{padding:9px 0}
+.issue summary,.history-book summary{color:#7a311a;font-weight:bold;cursor:pointer}
+.history-book{margin:18px 0;padding:12px 16px;border-left:4px solid #a33223;background:#fff7dd}
+.history-book ol{padding-inline-start:20px}
+.history-book li{margin:9px 0;line-height:1.6;overflow-wrap:anywhere}
+.planning{border-block:3px double var(--rule);padding:10px 0}
+.planning .flex-gap{flex-wrap:wrap}
+@media(max-width:720px){.issue .press-sheet{grid-template-columns:1fr;gap:6px}.issue-head .jacket{width:74px}.seal{width:120px;justify-self:center}.press-row{align-items:flex-start;flex-direction:column;gap:5px}.issue .spread{display:block}.issue-head{gap:8px}.issue .issue-totals strong{font-size:21px}}

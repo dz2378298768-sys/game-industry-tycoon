@@ -1,0 +1,132 @@
+﻿id,title,url,rights_note
+VG_SALES,"Gregory Smith, Video Games Sales v1",https://doi.org/10.5281/zenodo.5898311,CC BY 4.0 (Zenodo record)
+VG_MIRROR,CodingwithO/VideoGameSales vgsales.csv,https://github.com/CodingwithO/VideoGameSales/blob/master/vgsales.csv,See original dataset; mirror license not independently checked
+RAWG_SAMPLE,nathanyjones/rawg-video-game-dataset,https://github.com/nathanyjones/rawg-video-game-dataset/blob/main/game_dataset.csv,Redistribution license not confirmed; research use only pending review
+DEV_LIST,List of video game developers,https://en.wikipedia.org/wiki/List_of_video_game_developers,"Wikipedia text CC BY-SA; extracted factual fields, attribution retained"
+CONSOLE_ECON,allenb34/console-economics: consoles.csv,https://github.com/allenb34/console-economics/blob/main/data/consoles.csv,License not checked; research reference
+NINTENDO_IR_202609,Nintendo Dedicated Video Game Sales Units,https://www.nintendo.co.jp/ir/en/finance/hard_soft/index.html?is_listing=false,Public factual figures
+RELEASE_CAL_2026,Game Informer 2026 Video Game Release Schedule,https://gameinformer.com/2026,Public factual calendar entries
+TGA_LIST,The Game Award for Game of the Year,https://en.wikipedia.org/wiki/The_Game_Award_for_Game_of_the_Year,Wikipedia text CC BY-SA; factual fields only
+KHRONOS_HISTORY,Khronos at 25: Shaping Visual Computing with Open Standards,https://www.khronos.org/blog/the-khronos-group-celebrates-25-years-shaping-the-future-through-open-standards,Public factual milestones
+KHRONOS_ARB,OpenGL ARB to Pass Control of OpenGL Specification to Khronos Group,https://www.khronos.org/news/press/opengl_arb_to_pass_control_of_opengl_specification_to_khronos_group,Public factual milestones
+KHRONOS_ES32,Khronos expands scope of 3D open standard ecosystem,https://www.khronos.org/news/press/khronos-expands-scope-of-3d-open-standard-ecosystem,Public factual milestones
+KHRONOS_VULKAN,Khronos Releases Vulkan 1.0 Specification,https://www.khronos.org/news/press/khronos-releases-vulkan-1-0-specification?sf20977155=1,Public factual milestones
+MS_DX,Graphics APIs in earlier versions of Windows,https://learn.microsoft.com/en-us/windows/win32/direct3darticles/graphics-apis-in-windows-vista,Public factual milestones
+MS_DXINSTALL,DirectX Installation for Game Developers,https://learn.microsoft.com/en-us/windows/desktop/DxTechArts/directx-setup-for-game-developers,Public factual milestones
+MS_DX_DATES,DirectX release timeline,https://en.wikipedia.org/wiki/DirectX,Factual dates; Wikipedia attribution
+ENGINES_LIST,Games Maven game engine directory,https://gamesmaven.io/engines,Public factual listings; license not checked
+GAMEDB,GameDB public-domain game catalog,https://jasonsperske.github.io/game-db/data/,CC0 1.0
+R01_NIN_H,Nintendo company history,https://www.nintendo.co.jp/corporate/en/history/index.html,Not re-audited in R02
+R01_NIN_US,Nintendo of America company history,https://press.nintendo.com/CompanyHistory,Not re-audited in R02
+R01_NIN_S,"Nintendo worldwide consolidated lifetime sales, 2026-09-30",https://www.nintendo.co.jp/ir/en/finance/hard_soft/index.html,Not re-audited in R02
+R01_ATA,Atari history,https://atari.com/pages/history,Not re-audited in R02
+R01_CHM_G,"Computer History Museum, Graphics & Games",https://www.computerhistory.org/timeline/graphics-games/,Not re-audited in R02
+R01_CHM_77,"Computer History Museum, 1977",https://www.computerhistory.org/timeline/1977/,Not re-audited in R02
+R01_CHM_81,"Computer History Museum, 1981",https://www.computerhistory.org/timeline/1981/,Not re-audited in R02
+R01_CHM_75,"Computer History Museum, 1975",https://www.computerhistory.org/timeline/1975/,Not re-audited in R02
+R01_CHM_CPU,"Computer History Museum, 1971 microprocessor",https://www.computerhistory.org/siliconengine/microprocessor-integrates-cpu-function-onto-a-single-chip/,Not re-audited in R02
+R01_TAI,Taito company history,https://www.taito.co.jp/en/corporate/about/history/,Not re-audited in R02
+R01_NAM,"Bandai Namco, Namco history",https://www.bandainamco.co.jp/en/about/history/namco.html,Not re-audited in R02
+R01_SEG,Sega corporate timeline,https://www.sega.jp/history/companyTimeline/en/,Not re-audited in R02
+R01_SG1000,Sega SG-1000 product archive,https://www.sega.jp/history/hard/sg1000/,Not re-audited in R02
+R01_ACT,Activision Blizzard corporate history,https://www.activisionblizzard.com/who-we-are,Not re-audited in R02
+R01_ACT_G,"Guinness, independent developer and distributor",https://www.guinnessworldrecords.com/world-records/384691-first-independent-software-developer-and-distributor,Not re-audited in R02
+R01_KON,Konami corporate history,https://www.konami.com/corporate/en/history/,Not re-audited in R02
+R01_KON_D,Konami corporate data,https://www.konami.com/corporate/en/data/index.html,Not re-audited in R02
+R01_CAP,Capcom company overview,https://www.capcom.co.jp/ir/english/company/info.html,Not re-audited in R02
+R01_EA,EA Japan corporate history,https://www.ea.com/ja-jp/jp-history,Not re-audited in R02
+R01_UBI,Ubisoft Our Story,https://www.ubisoft.com/en-us/company/about-us/our-story,Not re-audited in R02
+R01_SE,Square Enix corporate history,https://www.hd.square-enix.com/eng/company/history.html,Not re-audited in R02
+R01_SE_DQ,Square Enix recruitment company overview,https://www.jp.square-enix.com/recruit/fresh/company/data.html,Not re-audited in R02
+R01_EPIC,Epic Games About,https://www.epicgames.com/site/about?lang=en,Not re-audited in R02
+R01_VAL_H,Valve company history,https://www.valvesoftware.com/en/about/history,Not re-audited in R02
+R01_VAL_F,Valve company press information,https://www.valvesoftware.com/en/press,Not re-audited in R02
+R01_CDP,CD Projekt group history,https://www.cdprojekt.com/en/capital-group/history/,Not re-audited in R02
+R01_NEX,Nexon About,https://www.nexon.co.jp/en/about/,Not re-audited in R02
+R01_TENC,Tencent corporate profile,https://www.tencent.com/who-we-are/,Not re-audited in R02
+R01_TENC_G,Tencent Games,https://www.tencent.com/products/tencent-games/,Not re-audited in R02
+R01_NET,NetEase 20-F 2024 XBRL viewer,https://ir.netease.com/node/14456/xbrl-viewer,Not re-audited in R02
+R01_NET_G,NetEase first proprietary online game announcement,https://ir.netease.com/index.php/news-releases/news-release-details/neteasecom-launches-proprietary-online-game,Not re-audited in R02
+R01_FAIR,"The Strong collection, Fairchild Channel F",https://artsandculture.google.com/asset/fairchild-channel-f-video-game-console-fairchild-camera-and-instrument-corp/ugH7JN3NiEb81A?hl=en,Not re-audited in R02
+R01_MEDIA,"Museum of Obsolete Media, console media",https://obsoletemedia.org/data/video-game-console-media/,Not re-audited in R02
+R01_PS1,"PlayStation history, PS1",https://www.playstation.com/en-us/playstation-history/1994-ps-one/,Not re-audited in R02
+R01_PS2,"PlayStation history, PS2 and PSP",https://www.playstation.com/en-us/playstation-history/2000-ps2-psp/,Not re-audited in R02
+R01_PS3,"PlayStation history, PS3 and Vita",https://www.playstation.com/en-us/playstation-history/2007-ps3-ps-vita/,Not re-audited in R02
+R01_PS4,"PlayStation history, PS4",https://www.playstation.com/en-us/playstation-history/2013-ps4-ps-vr/,Not re-audited in R02
+R01_PS5,"PlayStation history, PS5",https://www.playstation.com/en-us/playstation-history/2020-ps5-ps-vr2/,Not re-audited in R02
+R01_SIE,SIE Business Data & Sales,https://sonyinteractive.com/en/our-company/business-data-sales/,Not re-audited in R02
+R01_XBOX,Xbox 25th anniversary history,https://www.xbox.com/en-us/xbox-25th-anniversary,Not re-audited in R02
+R01_XB01,Xbox Wire 20 years of Xbox,https://news.xbox.com/en-us/2021/05/13/celebrating-20-years-of-xbox/,Not re-audited in R02
+R01_APPLE,Apple App Store turns 10,https://www.apple.com/newsroom/2018/07/app-store-turns-10/,Not re-audited in R02
+R01_STR_P,"The Strong, Pong",https://www.museumofplay.org/games/pong/,Not re-audited in R02
+R01_STR_S,"The Strong, Space Invaders",https://www.museumofplay.org/games/space-invaders/,Not re-audited in R02
+R01_STR_PA,"The Strong, Pac-Man",https://www.museumofplay.org/games/pac-man/,Not re-audited in R02
+R01_STR_T,"The Strong, Tetris",https://www.museumofplay.org/games/tetris/,Not re-audited in R02
+R01_STR_D,"The Strong, Doom",https://www.museumofplay.org/games/doom/,Not re-audited in R02
+R01_STR_W,"The Strong, World of Warcraft",https://www.museumofplay.org/games/world-of-warcraft/,Not re-audited in R02
+R01_STR_H,The Strong video game timeline,https://www.museumofplay.org/video-game-history-timeline/,Not re-audited in R02
+R01_UE98,"Epic, Tim Sweeney AIAS Hall of Fame announcement",https://www.unrealengine.com/blog/academy-of-interactive-arts-sciences-inducts-epic-games-tim-sweeney-to-its,Not re-audited in R02
+R01_UE14,Epic UE4 launch announcement,https://www.unrealengine.com/blog/epic-games-releases-unreal-engine-4-for-all?lang=en-US,Not re-audited in R02
+R01_UE15,Epic UE4 free announcement,https://www.unrealengine.com/blog/ue4-is-free?lang=en-US,Not re-audited in R02
+R01_UE20,Epic UE5 first look and 2020 royalty change,https://www.unrealengine.com/blog/a-first-look-at-unreal-engine-5,Not re-audited in R02
+R01_UNI05,Unity 2011 anniversary press release,https://unity.com/news/unity-technologies-celebrates-six-years-continual-leadership-and-innovation,Not re-audited in R02
+R01_UNI08,Unity iPhone announcement,https://unity.com/cn/news/unity-coming-iphone,Not re-audited in R02
+R01_UNI24,Unity cancels Runtime Fee,https://unity.com/blog/unity-is-canceling-the-runtime-fee,Not re-audited in R02
+R01_XB20,Xbox Series X/S release announcement,https://news.xbox.com/en-us/2020/11/10/power-your-dreams-xbox-series-x-and-xbox-series-s-available-now/,Not re-audited in R02
+R01_MC,Minecraft official game overview,https://www.minecraft.net/en-us/about-minecraft,Not re-audited in R02
+R01_GTA5,Rockstar GTA V release announcement,https://www.rockstargames.com/de/newswire/article/o349k552518949/grand-theft-auto-v-now-available.html,Not re-audited in R02
+R01_ZELDA17,Nintendo UK Breath of the Wild release,https://www.nintendo.com/en-gb/News/2017/March/Out-now-Nintendo-Switch-The-Legend-of-Zelda-Breath-of-the-Wild-1-2-Switch-and-Snipperclips-Cut-it-out-together--1204071.html,Not re-audited in R02
+R01_ELDEN,Bandai Namco US Elden Ring release announcement,https://www.bandainamcoent.com/news/elden-ring-now-available-adventure-arrives-for-the-brave,Not re-audited in R02
+R01_BG3,Larian Studios game FAQ,https://larian.com/support/faqs/general-information_46,Not re-audited in R02
+R01_MKW,Nintendo Mario Kart World JP history,https://www.nintendo.com/jp/character/mario/en/history/kart_world/index.html,Not re-audited in R02
+R01_SIMS,"The Strong, The Sims",https://www.museumofplay.org/games/the-sims/,Not re-audited in R02
+archive,Atari档案·区域发行编年,https://www.atariarchive.org/atari-vcs-game-release-dates/,来源索引，保留原站标注
+atari,Atari公司史,https://atari.com/pages/history,来源索引，保留原站标注
+cat,Atari当年目录,https://www.atarimania.com/machines/atari-2600/catalogs/80,来源索引，保留原站标注
+sears,Sears当年目录,https://www.atarimania.com/machines/atari-2600/catalogs/575,来源索引，保留原站标注
+pc,计算机历史博物馆,https://www.computerhistory.org/revolution/story/298,来源索引，保留原站标注
+pet,PET馆藏,https://www.computerhistory.org/timeline/computers/,来源索引，保留原站标注
+sale,SoftSide·1979年3月广告,https://www.atarimania.com/mags/pdf/SoftSide_Vol_1_No_06.pdf#page=49,来源索引，保留原站标注
+deal,SoftSide·1979年5月投稿条款,https://www.atarimania.com/mags/pdf/SoftSide_Vol_1_No_08.pdf#page=3,来源索引，保留原站标注
+ai,斯特朗·Scott Adams档案,https://www.museumofplay.org/blog/scott-adams-adventure-international-collection-documents-early-commercial-computer-gaming/,来源索引，保留原站标注
+interp,Scott Adams访谈,https://www.gamedeveloper.com/business/dev-interview-scott-adams,来源索引，保留原站标注
+chess,BYTE·1979年3月广告,https://vintageapple.org/byte/pdf/197903_Byte_Magazine_Vol_04-03_Plain_Text.pdf#page=181,来源索引，保留原站标注
+che,BYTE·1979年6月报价,https://vintageapple.org/byte/pdf/197906_Byte_Magazine_Vol_04-06_Artificial_Intelligence.pdf#page=268,来源索引，保留原站标注
+per,计算机历史博物馆·棋类软件,https://www.computerhistory.org/chess/early-microcomputer-chess/,来源索引，保留原站标注
+ssi,斯特朗·SSI档案,https://www.museumofplay.org/app/uploads/2021/09/Finding-Aid-to-Joel-Billings-Strategic-Simulations-Inc.-SSI-papers_052115.pdf#page=2,来源索引，保留原站标注
+ast,斯特朗·Asteroids,https://www.museumofplay.org/games/asteroids/,来源索引，保留原站标注
+vec,斯特朗·矢量显示,https://www.museumofplay.org/blog/gone-but-not-forgotten-vector-games/,来源索引，保留原站标注
+show,Cash Box·1979年12月1日第50页,https://retrocdn.net/images/5/5d/CashBox_US_1979-12-01.pdf#page=50,来源索引，保留原站标注
+ad,Cash Box·1979年12月1日第51页,https://retrocdn.net/images/5/5d/CashBox_US_1979-12-01.pdf#page=51,来源索引，保留原站标注
+tai,太东作品档案,https://www.taito.co.jp/egret2mini/title,来源索引，保留原站标注
+nam,南梦宫公司史,https://www.bandainamcoent.co.jp/corporate/history/namco/,来源索引，保留原站标注
+sega,世嘉街机史,https://www.sega.jp/history/arcade/index.html,来源索引，保留原站标注
+nin,任天堂公司史,https://www.nintendo.co.jp/corporate/en/history/index.html,来源索引，保留原站标注
+kon,科乐美公司史,https://www.konami.com/corporate/en/history/index.html,来源索引，保留原站标注
+nec,NEC百年史,https://www.nec.com/en/global/about/history/pdf/history-100.pdf#page=242,来源索引，保留原站标注
+act,斯特朗·卡带产业史,https://www.museumofplay.org/blog/jerry-lawson-video-soft-and-the-history-of-the-first-black-owned-video-game-development-company/,来源索引，保留原站标注
+af,斯特朗·动视,https://www.museumofplay.org/blog/displaying-your-high-score-with-activision-patches/,来源索引，保留原站标注
+fc,斯特朗·Channel F,https://www.museumofplay.org/blog/collection-documents-the-career-of-video-game-pioneer-jerry-lawson/,来源索引，保留原站标注
+pac,吃豆人官方史,https://pacman.com/en/history/,来源索引，保留原站标注
+ball,任天堂访谈,https://www.nintendo.com/en-gb/Iwata-Asks/Iwata-Asks-Game-Watch/Iwata-Asks-Game-Watch/2-Using-a-Calculator-Chip/2-Using-a-Calculator-Chip-223003.html,来源索引，保留原站标注
+zx,英国计算机史中心,https://www.computinghistory.org.uk/det/5445/Sinclair-launches-the-ZX80/,来源索引，保留原站标注
+ms,斯特朗·Sierra馆藏,https://museumofplay.org/app/uploads/2021/09/Finding-Aid-to-Ken-and-Roberta-Williams-Sierra-On-Line-collection_062119.pdf#page=2,来源索引，保留原站标注
+vg,Zenodo销量原表,https://zenodo.org/records/5898311,来源索引，保留原站标注
+db,GameDB美国目录,https://jasonsperske.github.io/game-db/data/v1/games.json,来源索引，保留原站标注
+tga,TGA官方名单,https://thegameawards.com/winners/game-of-the-year,来源索引，保留原站标注
+ari,世嘉行业回顾,https://www.sega.jp/history/arcade/topics/5962/,来源索引，保留原站标注
+ats,Atari作品页,https://www.atari.com/pages/combat,来源索引，保留原站标注
+ninir,任天堂硬软件销量,https://www.nintendo.co.jp/ir/en/finance/hard_soft/index.html?is_listing=false,来源索引，保留原站标注
+fresno,Intellivision 试销记录,https://www.intellivision.us/intvlibrary/Intellivision_Book.pdf#page=135,来源索引，保留原站标注
+od,Odyssey² 发行编年,https://www.atariarchive.org/magnavox-odyssey2-game-release-dates/,来源索引，保留原站标注
+micro,斯特朗·掌机史料,https://www.museumofplay.org/blog/playthings-magazine-documents-the-history-of-electronic-games/,来源索引，保留原站标注
+mh,斯特朗·游戏史年表,https://www.museumofplay.org/video-game-history-timeline/,来源索引，保留原站标注
+ac,英国计算机史中心·Acorn,https://www.computinghistory.org.uk/det/5850/Acorn%20releases%20the%20Acorn%20System%201,来源索引，保留原站标注
+tv,英国计算机史中心·Videopac,https://www.computinghistory.org.uk/det/2788/Philips-Videopac-G7000/,来源索引，保留原站标注
+irm,卡普空公司史,https://www.capcom.co.jp/ir/english/data/oar/2018/value/history.html,来源索引，保留原站标注
+eid,Square Enix 集团历史,https://www.hd.square-enix.com/eng/company/history.html,来源索引，保留原站标注
+pong,亨利福特博物馆,https://www.thehenryford.org/collections/explore/artifact/293415,来源索引，保留原站标注
+warner,华纳年报研究图 4,https://sh.diva-portal.org/smash/get/diva2%3A15847/FULLTEXT01.pdf#page=189,来源索引，保留原站标注
+orion,BYTE·1979年8月广告,https://www.worldradiohistory.com/Archive-Byte/70s/Byte-1979-08.pdf#page=186,来源索引，保留原站标注
+orion2,COMPUTE!·1979年广告,https://www.commodore.ca/gallery/magazines/compute/Compute-001.pdf#page=64,来源索引，保留原站标注
+brick,维多利亚博物馆·苹果磁带,https://collections.museumsvictoria.com.au/items/1555816,来源索引，保留原站标注

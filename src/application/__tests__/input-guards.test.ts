@@ -236,4 +236,19 @@ describe('PROJ_BUDGET_CAPACITY_EXCEEDS_CASH 校验对象 = 承诺额（ADJ-30 §
       .reduce((s, c) => s + c.amountCents, 0)
     expect(sum).toBe(6_120_000)
   })
+
+  it('拒绝同时开发第二款游戏，且不会登记第二笔项目承诺', () => {
+    const { gw } = studio(104, 0)
+    const params = { genreId: 'action', hrb: 0.45, budgetCapacityCents: 2_000_000 }
+    expect(gw.createExecutionProject({ ...params, name: 'First' }).success).toBe(true)
+    const companyId = gw.getPlayerCompany()!.id
+    const ledger = gw.finance.getLedger()
+    const commitments = ledger.getCommitments(companyId).length
+
+    const second = gw.createExecutionProject({ ...params, name: 'Second' })
+
+    expect(second).toMatchObject({ success: false, errorCode: 'PRJ_ACTIVE_PROJECT_EXISTS' })
+    expect(gw.world.projects.filter(project => project.companyId === companyId)).toHaveLength(1)
+    expect(ledger.getCommitments(companyId)).toHaveLength(commitments)
+  })
 })

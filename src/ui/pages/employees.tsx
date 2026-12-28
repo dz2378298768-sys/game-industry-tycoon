@@ -64,7 +64,7 @@ export const Employees: React.FC = () => {
           </div>
           <div className="kpi-card">
             <div className="label">{t('employee.kpi.realizedSalary')}</div>
-            <div className="value">{formatMoney(realizedSalaryCents)}</div>
+            <div className="value">{formatMoney(Math.abs(realizedSalaryCents))}</div>
           </div>
         </div>
         {/* 固定口径说明（ADJ-09；R7 封堵套利：不出现"离职当月不计薪"类文案） */}
@@ -113,7 +113,7 @@ export const Employees: React.FC = () => {
                   {/* 成长事件行：OPEN-PROJ-5 未接线 → fail-closed 降级缺失态，不伪造 */}
                   <td className="muted" style={{ fontSize: 11 }}>{t('employee.growth.pending')}</td>
                   <td>
-                    <span className="badge active">{emp.status}</span>
+                    <span className="badge active">{emp.status==='hired'?'在职':emp.status}</span>
                   </td>
                   <td>
                     <button className="btn btn-danger btn-small" onClick={() => handleFire(emp.id)}>

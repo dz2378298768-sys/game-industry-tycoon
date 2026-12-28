@@ -1,0 +1,33 @@
+﻿origin,key,disposition,reason
+R01,co_nintendo,关联，按开局层角色与可见性,nintendo
+R01,co_namco,关联，按开局层角色与可见性,namco
+R01,co_taito,关联，按开局层角色与可见性,taito
+R01,co_sega,关联，按开局层角色与可见性,sega
+R01,co_atari,关联，按开局层角色与可见性,atari
+R01,co_activision,关联，按开局层角色与可见性,activision
+R01,co_konami,关联，按开局层角色与可见性,konami
+R01,co_capcom,关联，按开局层角色与可见性,capcom
+R01,co_enix,关联，按开局层角色与可见性,enix
+R01,gm_pong,关联，按开局层角色与可见性,Pong
+R01,gm_space_invaders,关联，按开局层角色与可见性,Space Invaders
+R01,gm_geebee,关联，按开局层角色与可见性,Gee Bee
+R01,gm_galaxian,关联，按开局层角色与可见性,Galaxian
+R01,pl_odyssey,仅历史,早期独立产品，不能沿用 Odyssey² 渠道
+R01,pl_channel_f,关联，按开局层角色与可见性,channel_f
+R01,pl_atari_vcs,关联，按开局层角色与可见性,atari_vcs
+R01,pl_apple_ii,关联，按开局层角色与可见性,apple_ii
+R01,pl_pet,关联，按开局层角色与可见性,pet
+R01,pl_trs80,关联，按开局层角色与可见性,trs80
+R01,pl_tv_game_6,关联，按开局层角色与可见性,tv_game_6
+R01,pl_tv_game_15,关联，按开局层角色与可见性,tv_game_15
+R01,pl_odyssey2,关联，按开局层角色与可见性,odyssey2
+R01,pl_intellivision,关联，按开局层角色与可见性,intellivision
+R01,pl_microvision,关联，按开局层角色与可见性,microvision
+R01,tech_4004,仅历史,元件历史，缺开局相关产品映射
+R01,tech_6502,关联，按开局层角色与可见性,kit
+R01,tech_rom_cartridge,关联，按开局层角色与可见性,rom
+R01,tech_6507_vcs,仅历史,随 VCS 平台研究，未作为独立商品
+developer_candidates,Don Bluth Entertainment,待核,仅有候选年份，不能推定元旦已成立或接受委托
+developer_candidates,Epyx,待核,仅有候选年份，不能推定元旦已成立或接受委托
+developer_candidates,Jaleco,待核,仅有候选年份，不能推定元旦已成立或接受委托
+developer_candidates,Success,待核,仅有候选年份，不能推定元旦已成立或接受委托

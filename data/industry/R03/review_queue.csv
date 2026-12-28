@@ -1,0 +1,574 @@
+﻿origin,source_key,issue,handling
+sales_reference,106,地区和相差超过1万份,保留原年，禁止推导开局和当年销量
+sales_reference,177,地区和相差超过1万份,保留原年，禁止推导开局和当年销量
+sales_reference,180,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,259,美国年冲突,保留原年，禁止推导开局和当年销量
+sales_reference,378,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,432,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,471,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,545,美国年冲突,保留原年，禁止推导开局和当年销量
+sales_reference,608,年份缺失；补充美国月份,保留原年，禁止推导开局和当年销量
+sales_reference,625,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,650,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,653,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,713,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,784,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,942,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,1128,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,1135,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,1305,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,1383,地区和相差超过1万份,保留原年，禁止推导开局和当年销量
+sales_reference,1413,地区和相差超过1万份,保留原年，禁止推导开局和当年销量
+sales_reference,1435,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,1500,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,1515,年份缺失；补充美国月份,保留原年，禁止推导开局和当年销量
+sales_reference,1550,地区和相差超过1万份,保留原年，禁止推导开局和当年销量
+sales_reference,1587,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,1651,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,1664,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,1699,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,1768,美国年冲突,保留原年，禁止推导开局和当年销量
+sales_reference,1839,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,1971,美国年冲突,保留原年，禁止推导开局和当年销量
+sales_reference,1992,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,2021,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,2076,地区和相差超过1万份,保留原年，禁止推导开局和当年销量
+sales_reference,2088,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,2115,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,2116,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2136,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,2147,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,2175,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2224,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2238,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2288,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2297,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2330,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2417,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,2424,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,2486,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2493,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2499,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2530,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,2546,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2588,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,2671,仅下半年,保留原年，禁止推导开局和当年销量
+sales_reference,2778,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2788,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2831,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,2840,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,2949,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,3032,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,3051,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,3143,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,3161,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,3168,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,3196,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,3219,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,3234,地区和相差超过1万份,保留原年，禁止推导开局和当年销量
+sales_reference,3240,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,3348,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,3423,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,3470,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,3503,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,3704,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,3717,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,3755,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,3768,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,3882,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,3954,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,4027,美国年冲突,保留原年，禁止推导开局和当年销量
+sales_reference,4123,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,4147,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,4153,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,4201,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,4234,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,4332,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,4380,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,4382,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,4471,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,4474,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,4528,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,4538,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,4593,地区和相差超过1万份,保留原年，禁止推导开局和当年销量
+sales_reference,4637,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,4685,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,4793,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,4799,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,4860,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,4867,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,4936,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5063,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5080,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5164,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5173,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,5197,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,5198,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5242,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5304,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,5368,美国年冲突,保留原年，禁止推导开局和当年销量
+sales_reference,5510,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5620,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,5627,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,5649,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,5659,年份缺失；补充美国月份,保留原年，禁止推导开局和当年销量
+sales_reference,5671,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,5771,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5800,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5828,地区和相差超过1万份,保留原年，禁止推导开局和当年销量
+sales_reference,5840,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5863,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,5872,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5903,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,5915,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,5959,末端稀疏年份,保留原年，禁止推导开局和当年销量
+sales_reference,6023,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6044,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6127,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6155,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6197,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6213,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6274,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6278,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6285,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6316,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6318,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6319,仅下半年,保留原年，禁止推导开局和当年销量
+sales_reference,6321,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6403,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6409,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6439,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6498,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6564,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6649,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6650,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6779,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6808,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6834,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6851,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6898,同名待辨,保留原年，禁止推导开局和当年销量
+sales_reference,6921,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,6928,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6939,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6968,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,6970,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7037,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7183,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,7210,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7215,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,7255,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7316,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7353,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7371,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,7372,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,7374,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7384,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7408,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,7425,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,7472,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7523,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7617,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,7650,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,7722,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,7910,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,7938,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7948,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,7955,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,7988,地区和相差超过1万份,保留原年，禁止推导开局和当年销量
+sales_reference,8046,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8088,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8138,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8159,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8169,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8206,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8225,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8315,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8332,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8336,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,8343,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8370,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8378,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,8441,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,8505,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8507,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8555,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,8622,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8709,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8762,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,8772,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8827,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8846,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8850,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8898,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8901,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,8931,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,8977,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9083,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9153,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9173,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9204,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9207,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9253,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9312,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,9394,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,9477,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,9519,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9524,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9669,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9694,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,9744,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,9751,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9771,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9817,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9822,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9823,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9842,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9870,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9884,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,9983,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,9999,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10047,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,10196,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10244,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10274,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10359,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10364,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,10384,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10467,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,10496,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10556,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10561,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10692,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,10735,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10760,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10794,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,10831,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,10981,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,10999,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,11078,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,11109,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,11110,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,11144,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,11277,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,11325,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,11333,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,11378,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,11411,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,11457,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,11528,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,11545,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,11575,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,11602,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,11757,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,11800,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,11891,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,11923,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,11940,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,11978,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,12017,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12029,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12030,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,12061,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12129,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12131,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,12137,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12186,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12214,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12240,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,12250,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,12300,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12309,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12489,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12519,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12533,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12535,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12628,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,12668,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12711,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,12751,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12809,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,12827,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,12881,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12900,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12917,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,12924,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,12931,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13057,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,13071,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13113,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13145,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13158,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,13280,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13473,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13479,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,13587,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13644,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13667,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,13674,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13677,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,13711,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13735,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13738,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13759,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13812,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13822,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13872,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13932,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13964,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,13985,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14032,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14048,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14057,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,14058,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14089,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14100,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14111,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14158,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14162,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,14183,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14252,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14257,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14276,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14296,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14299,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14314,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14315,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14355,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14374,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14380,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14393,末端稀疏年份,保留原年，禁止推导开局和当年销量
+sales_reference,14407,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14476,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14525,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14564,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14579,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14586,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,14620,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14643,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14679,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14699,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14701,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14763,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14777,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14847,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14848,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14852,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14858,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14879,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,14928,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14937,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,14945,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15000,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,15001,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15002,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,15059,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15066,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15160,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15166,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15180,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15187,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15200,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15211,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15264,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15270,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15276,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15319,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,15326,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15328,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15338,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15347,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15351,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15356,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15454,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15479,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15551,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15567,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15582,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15609,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15655,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15700,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,15720,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,15741,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15742,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,15791,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15814,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,15839,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15868,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15879,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,15881,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,15903,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,15918,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16005,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16060,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,16061,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,16068,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16149,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16174,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16194,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16197,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16201,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16203,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16211,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16232,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16238,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16244,末端稀疏年份,保留原年，禁止推导开局和当年销量
+sales_reference,16249,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,16289,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16310,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16330,年份缺失,保留原年，禁止推导开局和当年销量
+sales_reference,16369,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16370,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16427,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16430,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16441,末端稀疏年份,保留原年，禁止推导开局和当年销量
+sales_reference,16463,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16496,年份缺失；发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16497,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16535,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16546,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16548,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16556,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,16584,发行商未知,保留原年，禁止推导开局和当年销量
+sales_reference,"[604, 16130]",同平台同名,按版本复核，保留各行
+sales_reference,"[1175, 1532]",同平台同名,按版本复核，保留各行
+sales_reference,"[1717, 4147]",同平台同名,按版本复核，保留各行
+sales_reference,"[5902, 11678]",同平台同名,按版本复核，保留各行
+sales_reference,"[15000, 15002]",同平台同名,按版本复核，保留各行
+regional_links,Nintendo/GB/us/Donkey_Kong_Land,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Dr._Mario,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Extra_Bases,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/F-1_Race,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Final_Fantasy_Legend_III,跨来源差 2 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Golf,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Harvest_Moon_GB,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Kirby's_Block_Ball,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Kirby's_Pinball_Land,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Mega_Man_II,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Tamagotchi,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/The_Final_Fantasy_Legend,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/The_Legend_of_Zelda_Link's_Awakening,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Wario_Land_II,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Yoshi,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/GB/us/Yoshi's_Cookie,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/1942,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Adventure_Island,跨来源差 2 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Balloon_Fight,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Baseball,跨来源差 2 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Bomberman,跨来源差 4 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Bomberman_II,跨来源差 2 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Castlevania,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Castlevania_II_Simon's_Quest,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Castlevania_III_Dracula's_Curse,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Clu_Clu_Land,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Donkey_Kong_Jr,跨来源差 3 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Dragon_Quest,跨来源差 3 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Dragon_Quest_IV_Chapters_of_the_Chosen,跨来源差 2 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Dragon_Warrior_II,跨来源差 3 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Dragon_Warrior_III,跨来源差 4 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Duck_Hunt,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Excitebike,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Final_Fantasy,跨来源差 3 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Golf,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Hogan's_Alley,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Kid_Icarus,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Lode_Runner,跨来源差 3 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Mario_Bros,跨来源差 3 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Mega_Man_2,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Mega_Man_4,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Mega_Man_6,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Metroid,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Pac-Man,跨来源差 9 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Pinball,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Popeye,跨来源差 3 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Rad_Racer,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Star_Soldier,跨来源差 3 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Super_Mario_Bros._3,跨来源差 2 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Teenage_Mutant_Ninja_Turtles_III_The_Manhattan_Project,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Teenage_Mutant_Ninja_Turtles_Tournament_Fighters,跨来源差 2 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Tennis,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Tetris,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/The_Legend_of_Zelda,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/World_Class_Track_Meet,跨来源差 2 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Xevious,跨来源差 4 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Yoshi,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Yoshi's_Cookie,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/NES/us/Zelda_II_The_Adventure_of_Link,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Breath_of_Fire_II,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Capcom's_Soccer_Shootout,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/EarthBound,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/F-Zero,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Fatal_Fury_2,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Fatal_Fury_Special,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Final_Fight,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Illusion_of_Gaia,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/International_Superstar_Soccer,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Kirby's_Dream_Course,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Lagoon,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Lethal_Enforcers,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Mega_Man_Soccer,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Mega_Man_X,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Mega_Man_X2,跨来源差 2 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Mega_Man_X3,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Mortal_Kombat_3,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Mortal_Kombat_II,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Ninja_Warriors,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Pilotwings,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Romance_of_the_Three_Kingdoms_II,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Romance_of_the_Three_Kingdoms_III__Dragon_of_Destiny,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Romance_of_the_Three_Kingdoms_IV__Wall_of_Fire,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/SimCity_2000,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Space_Invaders,跨来源差 3 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Stunt_Race_FX,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Super_Bomberman,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Super_Mario_World,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Super_Scope_6,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Super_Soccer,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Teenage_Mutant_Ninja_Turtles_Tournament_Fighters,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/Tetris_Attack,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/The_Legend_of_the_Mystical_Ninja,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/The_Legend_of_Zelda__A_Link_to_the_Past,跨来源差 1 年,独立保留美国日期
+regional_links,Nintendo/SNES/us/World_League_Soccer,跨来源差 1 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/Beyond_Oasis,跨来源差 1 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/Dynamite_Headdy,跨来源差 1 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/Ecco_The_Tides_of_Time,跨来源差 1 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/Gunstar_Heroes,跨来源差 1 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/Mortal_Kombat,跨来源差 1 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/Mortal_Kombat_3,跨来源差 1 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/NBA_Jam,跨来源差 2 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/Shining_Force_II,跨来源差 1 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/Street_Fighter_II'_Special_Champion_Edition,跨来源差 1 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/Streets_of_Rage,跨来源差 1 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/Streets_of_Rage_3,跨来源差 1 年,独立保留美国日期
+regional_links,SEGA/Genesis/us/Super_Street_Fighter_II,跨来源差 1 年,独立保留美国日期
+vg_sales_sample,50,欧洲与日本对调,采用原表 EU 337、JP 308 万份，原包保留
+r01_games,gm_pong,作品缺平台关联,不自动生成发行版本
+r01_games,gm_space_invaders,作品缺平台关联,不自动生成发行版本
+r01_games,gm_geebee,作品缺平台关联,不自动生成发行版本
+r01_games,gm_galaxian,作品缺平台关联,不自动生成发行版本
+r01_games,gm_pacman,作品缺平台关联,不自动生成发行版本
+r01_games,gm_donkeykong,作品缺平台关联,不自动生成发行版本
+r01_games,gm_pole_position,作品缺平台关联,不自动生成发行版本
+r01_games,gm_xevious,作品缺平台关联,不自动生成发行版本
+r01_games,gm_mule,作品缺平台关联,不自动生成发行版本
+r01_games,gm_tetris,作品缺平台关联,不自动生成发行版本
+r01_games,gm_tower_druaga,作品缺平台关联,不自动生成发行版本
+r01_games,gm_dragonquest,作品缺平台关联,不自动生成发行版本
+r01_games,gm_doom,作品缺平台关联,不自动生成发行版本
+r01_games,gm_ridge,作品缺平台关联,不自动生成发行版本
+r01_games,gm_tekken,作品缺平台关联,不自动生成发行版本
+r01_games,gm_kingdom,作品缺平台关联,不自动生成发行版本
+r01_games,gm_half_life,作品缺平台关联,不自动生成发行版本
+r01_games,gm_unreal,作品缺平台关联,不自动生成发行版本
+r01_games,gm_ffxi,作品缺平台关联,不自动生成发行版本
+r01_games,gm_wow,作品缺平台关联,不自动生成发行版本
+r01_games,gm_witcher2,作品缺平台关联,不自动生成发行版本
+r01_games,gm_simcity,作品缺平台关联,不自动生成发行版本
+r01_games,gm_sims,作品缺平台关联,不自动生成发行版本
+r01_games,gm_minecraft,作品缺平台关联,不自动生成发行版本
+r01_games,gm_gtav,作品缺平台关联,不自动生成发行版本
+r01_games,gm_witcher3,作品缺平台关联,不自动生成发行版本
+r01_games,gm_botw,作品缺平台关联,不自动生成发行版本
+r01_games,gm_cyberpunk,作品缺平台关联,不自动生成发行版本
+r01_games,gm_eldenring,作品缺平台关联,不自动生成发行版本
+r01_games,gm_bg3,作品缺平台关联,不自动生成发行版本
+game_award_observations,2026,仅收录部分候选,不做负样本，参照 TGA 官方最终名单

@@ -42,6 +42,7 @@ export function Shelf({products,go,busy}:{products:Product[];go:(r:string,id?:st
     {games.map(g=><div className="staff-row" key={g.id}>
       <span><strong>#{games.filter(x=>unit(x)===unit(g)).indexOf(g)+1}</strong>　<b>{g.name}</b>　{themeOf(g.themeId)?.name}{content.genres.find(x=>x.id===g.genreId)?.displayNameZh} · {counts.get(g.id)!.toLocaleString()} {unit(g)}</span>
       <div><button className="folio-link" onClick={()=>go('projectDetail',g.sourceProjectId)}>看报告</button>
+      <button className="folio-link" onClick={()=>go('productDetail',g.id)}>作品回顾 · 移植</button>
       {!busy && <button className="btn btn-secondary btn-small" onClick={()=>go('sequel',g.id)}>制作续作</button>}</div>
     </div>)}
   </section>

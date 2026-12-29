@@ -34,6 +34,14 @@ export interface DemandProductInput {
   launchMarketId?: string
   /** D-18：本作发行的全部市场；缺省时按 launchMarketId 单市场处理 */
   releaseMarketIds?: string[]
+  /** 3.14：各平台版本各自的上市日（移植版从移植完成日起算首发热度）；缺省取 launchDay */
+  platformLaunchDays?: Record<string, number>
+  /** 3.14：各平台的参考价（同一作品在不同设备的参照价不同） */
+  referencePriceByPlatform?: Record<string, number>
+  /** 3.14：各平台独立的市场触达（街机/主机/电脑普及率不同） */
+  scenarioReachByPlatform?: Record<string, number>
+  /** 3.14：各平台版本的成交价（移植版在目标平台按当地价格出售）；缺省取 effectivePriceCents */
+  effectivePriceByPlatform?: Record<string, number>
   audienceSegmentIds: string[]
   awarenessByScope: Record<string, number>
   quality01: number
@@ -324,21 +332,24 @@ export function buildDailyDemand(params: {
     for (const product of params.products) {
       if (!productSupportsScope(product, scope)) continue
       const purchaseIntent = computePurchaseIntent(product, scope.segmentId, scope.platformId)
-      const value = computeValue(product.referencePriceCents, product.effectivePriceCents)
+      const launchDay = product.platformLaunchDays?.[scope.platformId] ?? product.launchDay
+      const referencePrice = product.referencePriceByPlatform?.[scope.platformId] ?? product.referencePriceCents
+      const effectivePrice = product.effectivePriceByPlatform?.[scope.platformId] ?? product.effectivePriceCents
+      const value = computeValue(referencePrice, effectivePrice)
       const awareness = product.awarenessByScope[key]
       if (awareness === undefined) continue
       const awareness01 = computeAwareness01({
         awareness,
         launchAwarenessFloor: product.launchAwarenessFloor ?? 0,
         dayIndex: params.dayIndex,
-        launchDay: product.launchDay,
+        launchDay,
         tuning,
       })
       // Designed games sell only to players who have heard of them. Interest fades after release.
-      const age = Math.max(0, params.dayIndex-product.launchDay)
+      const age = Math.max(0, params.dayIndex-launchDay)
       // A small proprietary library is visible directly to owners on the launch catalogue.
       const reach = scope.consoleCatalog ? Math.max(.55,awareness01)*Math.pow(.5,age/75) : product.modelReach ? Math.min(1, awareness01 * 2.2 * purchaseIntent / .7) * Math.pow(0.5, age / 60) : 1
-      const premium = Math.max(0, product.effectivePriceCents / Math.max(1,product.referencePriceCents)-1)
+      const premium = Math.max(0, effectivePrice / Math.max(1,referencePrice)-1)
       const tolerance = product.marketModel
         ? clamp((product.quality01-.55)*.35+product.brand01*.14+(profile.interest*profile.power-1)*.5+(product.distinctiveness??0)*purchaseIntent*profile.interest,0,1.6)
         : clamp((product.quality01-.55)*.65 + product.brand01*.25,0,.4)
@@ -349,8 +360,8 @@ export function buildDailyDemand(params: {
       const remaining=remainingDemand(profile,product.tradedByScope?.[key]??0)
       const opportunity=product.marketModel
         ? remaining*scope.activityRate*profile.visibility*profile.power*profile.interest*
-          (scope.consoleCatalog?.028:profile.visits?1:Math.min(.028,.005*4400/Math.max(250,product.referencePriceCents)))*
-          (product.scenarioReach??1)
+          (scope.consoleCatalog?.028:profile.visits?1:Math.min(.028,.005*4400/Math.max(250,referencePrice)))*
+          (product.scenarioReachByPlatform?.[scope.platformId] ?? product.scenarioReach ?? 1)
         : audienceUnits
       const poolUnits = Math.min(product.marketModel?remaining:audienceUnits,opportunity * reach * clamp(purchaseIntent * priceConversion * qualityConversion, 0, 1))
       if (poolUnits <= 0) continue

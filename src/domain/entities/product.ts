@@ -19,6 +19,10 @@ export interface Product {
   launchMarketId?: string
   /** D-18：本作实际发行的市场与当地渠道。缺省时视为只在 launchMarketId 销售。 */
   releaseMarkets?: import('@content/distribution').ReleaseMarket[]
+  /** 3.14：本作已完成的移植平台版本；首发平台仍记在 supportedPlatformIds[0] 与 technicalPlan 上 */
+  portedPlatforms?: import('@content/ports').PortedPlatform[]
+  /** 3.14：移植平台各自的挂牌价（分平台定价；首发平台仍用 launchPriceCents / pricePerUnitCents） */
+  platformPricesCents?: Record<string, number>
   publisher?:import('@content/industry-network').Deal
   storefront?:import('@content/industry-network').Deal
   partnerRate?:number

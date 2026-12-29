@@ -160,6 +160,7 @@ interface GameStore {
   startDevelopment(projectId: string): ActionResult
   launchProject(projectId: string, launchPriceCents?: number, launchPlatformId?: string,region?:string,publisherId?:string,markets?:string[]): ActionResult
   buildDistribution(market: string): ActionResult
+  portProduct(productId: string, platformId: string): ActionResult
   replaceRetiredProjectPlatform(projectId: string, platformId: string): ActionResult
   toggleProjectPause(projectId: string): ActionResult
   topUpBudget(projectId: string, amountCents: number, reason: string): BudgetActionResult
@@ -465,6 +466,16 @@ export const useGameStore = create<GameStore>((set, get) => ({
     return built ? { success: true, message } : { success: false, message }
   },
 
+  portProduct(productId, platformId) {
+    const gw = get().game
+    if (!gw) return { success: false, message: t('error.noCompany') }
+    const result = gw.portProduct(productId, platformId)
+    get().refresh()
+    const message = result.success ? (result.message ?? '移植已开工') : localizeError(result.errorCode, result.message ?? '暂时无法移植。')
+    get().toast(message, result.success ? 'success' : 'error')
+    return result.success ? { success: true, message } : { success: false, message }
+  },
+
   setDeliveryLaunchPlan(projectId, plan) {
     set((state) => ({ deliveryLaunchPlans: { ...state.deliveryLaunchPlans, [projectId]: plan } }))
   },
@@ -712,7 +723,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
         const stocked=new Set(player?.organization?.ventures?.filter(v=>v.kind==='hardware'&&v.stock>0).map(v=>v.id))
         const previousDay = gw.calendar.currentDayIndex
         const launchable = new Set(projects.filter(p => canReleaseProject(p, previousDay)).map(p => p.id))
+        const pendingPorts = player?.ports ?? []
         gw.advanceSimulation(1)
+        const afterPorts = gw.world.companies.find(c => c.isPlayer)?.ports ?? []
+        for (const job of pendingPorts.filter(job => !afterPorts.some(next => next.id === job.id))) {
+          const name = gw.world.products.find(p => p.id === job.productId)?.name ?? '作品'
+          get().toast('《' + name + '》已完成移植，开始在 ' + job.deviceLabel + ' 销售。', 'success')
+        }
         if(studying && gw.getPlayerCompany()?.technologies?.includes(studying.id) && get().locale==='zh-CN'){
           get().toast('已掌握'+studying.tech+'，下次立项可加入「'+studying.feature+'」。','success')
         }

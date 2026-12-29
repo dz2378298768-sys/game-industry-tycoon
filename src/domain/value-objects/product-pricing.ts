@@ -73,6 +73,23 @@ export function effectivePriceCents(product: PricedProduct): number | null {
   return discounted > 0 ? discounted : null
 }
 
+/**
+ * 3.14：某平台版本的成交价。先取该平台挂牌价（移植版默认用目标平台参考价），
+ * 缺省回落到全作品挂牌价/上市价；折扣率仍由全作品共用。
+ */
+export function platformEffectivePriceCents(
+  product: PricedProduct & { platformPricesCents?: Record<string, number> },
+  platformId: string,
+): number | null {
+  const platformPrice = product.platformPricesCents?.[platformId]
+  if (platformPrice === undefined) return effectivePriceCents(product)
+  if (!Number.isInteger(platformPrice) || platformPrice <= 0) return null
+  const rate = product.discountRatePercent ?? 0
+  if (!Number.isInteger(rate) || rate < 0 || rate > DISCOUNT_MAX_PERCENT) return null
+  const discounted = Math.round((platformPrice * (100 - rate)) / 100)
+  return discounted > 0 ? discounted : null
+}
+
 /** 改价冷却：距上次变更不足 7 天则不允许（缺省视为从未变更）。 */
 export function isPriceChangeAllowed(
   lastPriceChangeDay: number | undefined,

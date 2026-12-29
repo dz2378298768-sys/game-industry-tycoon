@@ -104,7 +104,6 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
   const [toolsView,openTools]=useState('')
   const [machine,chooseMachine]=useState('')
   const [shop,chooseShop]=useState(prefillShop??'')
-  const [port,setPort]=useState(false)
   const [presentation,setPresentation]=useState<Presentation>('2d')
   const selectedDevice=devices.find(d=>d.id===deviceId)??defaultDevice(platformId||marketPlatform,dayIndex,company?.startingMarketId)
   const machines=selectedDevice&&company?supply(company,'hardware',selectedDevice.id,dayIndex):[]
@@ -113,7 +112,7 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
   const selectedEngine=versions.find(v=>v.id===engineId)??versions[0]
   const visualOptions=modern&&selectedDevice&&selectedEngine?presentationChoices(selectedDevice,selectedEngine):[]
   const visual=visualOptions.includes(presentation)?presentation:visualOptions[0]
-  const stack=modern&&company&&selectedDevice&&selectedEngine?technicalPlan(company,selectedDevice,selectedEngine,port?predecessor?.id:undefined,visual):undefined
+  const stack=modern&&company&&selectedDevice&&selectedEngine?technicalPlan(company,selectedDevice,selectedEngine,undefined,visual):undefined
   const hw=machines.find(v=>v.id===machine),service=shops.find(v=>v.id===shop)
   if(stack&&hw)stack.machineTier=hw.tier
   if(stack&&service){stack.serviceTier=service.tier;stack.store=service.id}
@@ -194,7 +193,7 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
       name: gameName,
       productName: gameName,
       ...(machines.some(v=>v.id===machine)?{machine}:{}),...(shops.some(v=>v.id===shop)?{store:shop}:{}),
-      ...(stack?{deviceId:stack.deviceId,engineChoiceId:stack.engine.id,...(visual?{presentation:visual}:{}),...(port&&predecessor?{portFrom:predecessor.id}:{})}:{}),
+      ...(stack?{deviceId:stack.deviceId,engineChoiceId:stack.engine.id,...(visual?{presentation:visual}:{})}:{}),
       founderLed,
       fixedDevelopmentCosts,extensions:extras,
       startImmediately: founderLed,
@@ -242,7 +241,6 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
       stash(remember());setGenreId(v.genre);setTheme(v.theme);setDesignOptionIds([...v.options]);setProductName(v.title);setTech(v.tech??'');tell('已载入设计，请核对设备与授权。')
     }
     const change=(i:number,k:number)=>{
-      if(port)return
       stash(remember());tell('');setDesignOptionIds(designOptionIds.map((o,j)=>j===i?DESIGN_SLOTS[i]+(k?'-advanced':'-basic'):o))
     }
     const save=()=>{
@@ -278,18 +276,18 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
         {company.loan && <small>　剩余 {company.loan.installments.filter(i => i.paidDay === undefined).length} 期旧债待还</small>}
       </div>}
       <div className="studio-line"><h2>{!canOperate(company,'game')?'制作内部验证原型':predecessor?'《'+predecessor.name+'》的下一作':fromMarket?'构思新作':'想做一款什么游戏？'}</h2>
-      <div>{!port&&<>
+      <div><>
         {predecessor?.designOptionIds&&<button onClick={()=>restore({title:productName,genre:predecessor.genreId,options:predecessor.designOptionIds!,theme:predecessor.themeId??themeId,tech:predecessor.techId??''})}>沿用上作</button>}
         {undo&&<button onClick={()=>restore(undo)}>撤销</button>}
         {saved&&saved.prior===predecessor?.id&&<button onClick={()=>restore(saved)}>载入构思</button>}
         <button onClick={save}>保留构思</button>
-      </>}<button aria-pressed={more} onClick={()=>expand(!more)}>{more?'返回玩法':'设备、引擎与扩展 ▸'}</button></div></div>
+      </><button aria-pressed={more} onClick={()=>expand(!more)}>{more?'返回玩法':'设备、引擎与扩展 ▸'}</button></div></div>
       <div className="workbench">
         <div>
           <div className="studio-pick">
           <label>游戏名<input id="new-game-name" data-testid="product-name" value={productName} placeholder={suggested} onChange={e=>setProductName(e.target.value)}/></label>
-          <label>游戏类型<select aria-label="游戏类型" disabled={port} value={genreId} onChange={e=>{stash(remember());setGenreId(e.target.value);tell('')}}>{releaseGenres.map(g=><option key={g.id} value={g.id}>{g.displayNameZh}</option>)}</select></label>
-          <label>题材<select disabled={port} aria-label="选择已解锁的题材" value={themeId} onChange={e=>{stash(remember());setTheme(e.target.value);tell('')}}>{themes.map(x=><option key={x.id} value={x.id}>{x.name}{origin(x.id)!==x.id?' · 进阶':''}</option>)}</select></label>
+          <label>游戏类型<select aria-label="游戏类型" value={genreId} onChange={e=>{stash(remember());setGenreId(e.target.value);tell('')}}>{releaseGenres.map(g=><option key={g.id} value={g.id}>{g.displayNameZh}</option>)}</select></label>
+          <label>题材<select aria-label="选择已解锁的题材" value={themeId} onChange={e=>{stash(remember());setTheme(e.target.value);tell('')}}>{themes.map(x=><option key={x.id} value={x.id}>{x.name}{origin(x.id)!==x.id?' · 进阶':''}</option>)}</select></label>
           </div>
           {notice&&<small role="status">{notice}</small>}
           {!more&&<>
@@ -300,18 +298,18 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
           <h3>{b.scene.problem}</h3>
           {([0,1,3] as const).map(i=><div key={i} className="choices308">
             {i!==0&&<strong>{i===1?'一局的目标':b.danger+'，如何取舍？'}</strong>}
-            {([0,1] as const).map(k=><button key={k} disabled={port} data-testid={'pick-'+i+'-'+k} aria-pressed={designOptionIds[i]===DESIGN_SLOTS[i]+(k?'-advanced':'-basic')} onClick={()=>change(i,k)}>
+            {([0,1] as const).map(k=><button key={k} data-testid={'pick-'+i+'-'+k} aria-pressed={designOptionIds[i]===DESIGN_SLOTS[i]+(k?'-advanced':'-basic')} onClick={()=>change(i,k)}>
              <b>{i===3?(k?'冒险 · '+genreDesign.innovation[1]:'稳妥应对'):genreDesign[DESIGN_SLOTS[i]][k]}</b>
              <span>{(i===0?b.scene.actions:i===1?b.scene.goals:b.pair)[k]}</span>
             </button>)}
           </div>)}
-          <div className="studio-focus"><b>体验重点</b>{genreDesign.focus.map((label,i)=><button key={label} disabled={port} aria-pressed={designOptionIds[2]==='focus-'+(i?'advanced':'basic')} onClick={()=>change(2,i)}>{label}</button>)}<small>{b.focus}</small></div>
-          {mark&&mark.genre===genreId&&!port&&<button onClick={()=>change(0,mark.core.endsWith('advanced')?1:0)}>带入《{mark.title}》的招牌 · {genreDesign.core[mark.core.endsWith('advanced')?1:0]}</button>}
+          <div className="studio-focus"><b>体验重点</b>{genreDesign.focus.map((label,i)=><button key={label} aria-pressed={designOptionIds[2]==='focus-'+(i?'advanced':'basic')} onClick={()=>change(2,i)}>{label}</button>)}<small>{b.focus}</small></div>
+          {mark&&mark.genre===genreId&&<button onClick={()=>change(0,mark.core.endsWith('advanced')?1:0)}>带入《{mark.title}》的招牌 · {genreDesign.core[mark.core.endsWith('advanced')?1:0]}</button>}
           </>}
           <div hidden={!more}>
           {direction!==undefined&&<p>{paths.game[direction]![0]} · {paths.game[direction]![1]}</p>}
           {tools.length>0 && <div className="tech-use">
-            <label>{modern?'加入已掌握玩法':'用上研究成果'}<select disabled={port} value={techId} onChange={e=>setTech(e.target.value)}>
+            <label>{modern?'加入已掌握玩法':'用上研究成果'}<select value={techId} onChange={e=>setTech(e.target.value)}>
               <option value="">不加新机制 · 按原计划开发</option>
               {tools.map(id=>{const item=discovery(id);return item && <option key={id} value={id}>{!company?.technologies?.includes(id)?'引擎 · ':''}{id===genreId?'强化'+item.name:draft.label.split(' · ')[1]+' × '+item.name} · {item.feature}</option>})}
             </select></label>
@@ -325,8 +323,8 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
             {scope.issue&&company?.studioEstablished&&<button className="folio-link" onClick={()=>onNavigate('hire')}>去招聘</button>}
           </details>
           {modern&&stack&&selectedDevice&&<section className="stack-choice"><b>技术与平台方案</b>
-            {predecessor?.technicalPlan&&<label className="stack-port"><input type="checkbox" checked={port} onChange={e=>{setPort(e.target.checked);if(e.target.checked){setGenreId(predecessor.genreId);setTheme(predecessor.themeId??themeId);setDesignOptionIds(predecessor.designOptionIds??defaultDesignOptions());setTech(predecessor.techId??'');setProductName(predecessor.name+' · 移植版');const next=devices.find(d=>d.id!==predecessor.technicalPlan!.deviceId);if(next){setDeviceId(next.id);setEngineId('')}}}}/>移植原作 · 更换设备并复用原设计</label>}
-            <label>目标设备<select aria-label="目标设备" value={selectedDevice.id} onChange={e=>{const d=devices.find(x=>x.id===e.target.value)!;setDeviceId(d.id);setEngineId('');const seg=d.bucket.startsWith('home_console')?'home_players':d.bucket.startsWith('arcade')?'arcade_enthusiasts':d.bucket.startsWith('mobile')?'mobile_gamers':'pc_gamers';if(segments.some(s=>s.id===seg))setSegmentIds([seg])}}>{devices.filter(d=>!port||d.id!==predecessor?.technicalPlan?.deviceId).map(d=><option key={d.id} value={d.id}>{d.label} · {deviceAccessLabel(d)}</option>)}</select></label>
+            {predecessor?.technicalPlan&&<p className="stack-port-note"><small>想把《{predecessor.name}》移植到新设备？请到作品回顾页发起移植：完成后原作在新平台继续销售，不另开项目、不占正作编号。</small><button className="folio-link" onClick={()=>onNavigate('productDetail',predecessor.id)}>去作品回顾页移植 →</button></p>}
+            <label>目标设备<select aria-label="目标设备" value={selectedDevice.id} onChange={e=>{const d=devices.find(x=>x.id===e.target.value)!;setDeviceId(d.id);setEngineId('');const seg=d.bucket.startsWith('home_console')?'home_players':d.bucket.startsWith('arcade')?'arcade_enthusiasts':d.bucket.startsWith('mobile')?'mobile_gamers':'pc_gamers';if(segments.some(s=>s.id===seg))setSegmentIds([seg])}}>{devices.map(d=><option key={d.id} value={d.id}>{d.label} · {deviceAccessLabel(d)}</option>)}</select></label>
             {!!machines.length&&<label>游戏硬件<select aria-label="游戏硬件" value={machine} onChange={e=>chooseMachine(e.target.value)}><option value="">标准设备</option>{machines.map(v=><option key={v.id} value={v.id}>{v.name} · {["入门","标准","旗舰"][v.tier]} · 装机 {v.users}</option>)}</select></label>}
             {!!shops.length&&<label>游戏平台<select aria-label="游戏平台" value={shop} onChange={e=>chooseShop(e.target.value)}><option value="">公共平台</option>{shops.map(v=><option key={v.id} value={v.id}>{v.name} · 自营免平台费</option>)}</select></label>}
             <label>运行方案<select aria-label="运行方案" value={selectedEngine?.id??''} onChange={e=>setEngineId(e.target.value)}>{versions.map(v=><option key={v.id} value={v.id}>{v.label}{v.origin==='license'?' · 已授权':''}</option>)}</select></label>
@@ -346,8 +344,8 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
           <p className="blurb308">{draft.setting} · {b.move}{b.goal}。{b.rule}。</p>
           {stack?<p><b>{stack.deviceLabel}</b> · {stack.engine.label}</p>:<PlatformReference platformId={effectivePlatformId} dayIndex={dayIndex} go={onNavigate}/>}
           <div className="big-figure">{formatMoney(projectCostCents)}　约 {developmentPlan.estimatedDays} 天</div>
-          {baseline&&!port&&<small>同等制作条件下沿用原设计　{formatMoney(developmentBaselineCents(baseline))} · {baseline.estimatedDays} 天</small>}
-          {predecessor&&!port&&<p>{changes.length?'改动 · '+changes.join('，'):'保留原玩法'}{predecessor.themeId!==themeId?' · 更换题材':''}{(predecessor.techId??'')!==techId?' · 研究项变化':''}</p>}
+          {baseline&&<small>同等制作条件下沿用原设计　{formatMoney(developmentBaselineCents(baseline))} · {baseline.estimatedDays} 天</small>}
+          {predecessor&&<p>{changes.length?'改动 · '+changes.join('，'):'保留原玩法'}{predecessor.themeId!==themeId?' · 更换题材':''}{(predecessor.techId??'')!==techId?' · 研究项变化':''}</p>}
           <p>{scope.size} · 预计 {formatDay(estimatedReleaseDay)} 完成，最快次日结算 · 开发费后余 {formatMoney(cashAfterReserveCents)}</p>
           {endingPlatform && <p className="negative">{t('development.platformEnding')}</p>}
           {(budgetIssue||error||isBankrupt) && <p role="alert">{error||budgetIssue||t('finance.bankrupt.blocked.create')}</p>}
@@ -356,9 +354,9 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
           <button className="btn" data-testid="confirm-create" disabled={!current||!effectivePlatformId||!segmentIds.length||!!budgetIssue||isBankrupt} onClick={handleConfirm}>开始开发 →</button>
           <button className="btn btn-secondary" onClick={()=>onNavigate('overview')}>回工作室</button>
           {matched&&<small>两作沿用「{selectedDesignLabels[0]}」 · 这次要保留这份手感吗？</small>}
-          {predecessor&&!port&&company?.nextConcept?.source===predecessor.id&&<small data-testid="concept-evidence">已带入复盘构思{company.nextConcept.reason?' · '+company.nextConcept.reason:''}{company.nextConcept.evidence?' · '+company.nextConcept.evidence:''}。可自由改动，点「沿用上作」还原。</small>}
-          <p className="prompt308">{port?'新设备能收回适配投入吗？':question(genreId,themeId,designOptionIds,predecessor)}</p>
-          {last.length>0&&<details open={last.length>=2}><summary>我们试过什么</summary>{last.map(x=><p key={x.id}>{!port&&x.id!==predecessor?.id&&x.genreId===genreId&&x.designOptionIds?.length===4&&<button type="button" onClick={()=>{stash(remember());setDesignOptionIds([...x.designOptionIds!]);tell("已取回玩法，系列关系保持不变。")}}>取回玩法</button>}《{x.name}》 · {names(x.genreId,x.designOptionIds??[]).slice(0,2).join(' / ')} · 口碑 {wordOfMouth(x)??'待观察'}</p>)}</details>}
+          {predecessor&&company?.nextConcept?.source===predecessor.id&&<small data-testid="concept-evidence">已带入复盘构思{company.nextConcept.reason?' · '+company.nextConcept.reason:''}{company.nextConcept.evidence?' · '+company.nextConcept.evidence:''}。可自由改动，点「沿用上作」还原。</small>}
+          <p className="prompt308">{question(genreId,themeId,designOptionIds,predecessor)}</p>
+          {last.length>0&&<details open={last.length>=2}><summary>我们试过什么</summary>{last.map(x=><p key={x.id}>{x.id!==predecessor?.id&&x.genreId===genreId&&x.designOptionIds?.length===4&&<button type="button" onClick={()=>{stash(remember());setDesignOptionIds([...x.designOptionIds!]);tell("已取回玩法，系列关系保持不变。")}}>取回玩法</button>}《{x.name}》 · {names(x.genreId,x.designOptionIds??[]).slice(0,2).join(' / ')} · 口碑 {wordOfMouth(x)??'待观察'}</p>)}</details>}
           {evidence&&<details><summary>参考《{evidence.name}》的玩家反馈</summary><p>{formatDay(evidence.launchDay)} 上市　{dayIndex-evidence.launchDay>365?'已超过一年，偏好可能变化。':''}</p>{responseGroups(evidence).filter(x=>segmentIds.includes(x.id)).map(x=><p key={x.key}>{x.name} · {x.comment}</p>)}</details>}
           <details><summary>制作与市场风险</summary>
           <p>{segments.filter(s=>segmentIds.includes(s.id)).map(segmentName).join('、')}　{signals?.fatigue?'相似作品密集，留意题材疲劳。':''}{signals?.repeat?'与上一作相似，老玩家可能观望。':''}</p>

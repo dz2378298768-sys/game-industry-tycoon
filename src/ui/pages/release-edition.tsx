@@ -13,6 +13,7 @@ import {proceeds} from '@content/following'
 import {decisionLabel} from '@content/development-decisions'
 import {priceAppeal} from '@content/price-appeal'
 import {PARTNER_SHARE} from '@content/distribution'
+import {portedPlatformsOf} from '@content/ports'
 import {nextWorks} from '@content/next-work'
 import {FollowingDesk} from './following-desk'
 import {Jacket} from './game-jacket'
@@ -123,12 +124,15 @@ export function ReleaseEdition({g,go,recap:reviewPage=false}:{g:Product;go:Go;re
  const delay=age<7?7-age:7
  const releaseMarkets=g.releaseMarkets?.length?g.releaseMarkets:(g.launchMarketId?[{marketId:g.launchMarketId,channel:'own' as const,rate:g.partnerRate??0}]:[])
  const marketName=(id:string)=>regions.find(r=>r.id===id)?.displayNameZh??id
+ const platformName=(id:string)=>content.platforms.find(p=>p.id===id)?.displayNameZh??id
+ const platformVersions=portedPlatformsOf(g)
+ const platformLabel=platformVersions.length>1?platformVersions.map(v=>v.deviceLabel||platformName(v.platformId)).join(' / '):(g.technicalPlan?.deviceLabel??platform?.displayNameZh)
  const regionLabel=releaseMarkets.map(m=>marketName(m.marketId)).join(' / ')
  const hasPartner=releaseMarkets.some(m=>m.channel==='partner')
  return <article className="folio issue" data-planning={recap&&reportView==='plan'} data-testid="launch-report">
   <header className="issue-head">
     <Jacket id={g.themeId} title={g.name}/>
-    <div><small>{recap?'经营复盘':age===0?'首发特刊':age===1?'首日快报':'发售第 '+age+' 天'}　 /　{formatDay(g.launchDay)}　·　{g.technicalPlan?.deviceLabel??platform?.displayNameZh}　·　{regionLabel}　·　{cash(g.launchPriceCents??0)} / {unit}</small>
+    <div><small>{recap?'经营复盘':age===0?'首发特刊':age===1?'首日快报':'发售第 '+age+' 天'}　 /　{formatDay(g.launchDay)}　·　{platformLabel}　·　{regionLabel}　·　{cash(g.launchPriceCents??0)} / {unit}</small>
     <h1>《{g.name}》</h1><Signature kind="game" target={g.id}/>
     <p>{labels.filter(x=>x!=='无').join('　·　')}{g.technicalPlan?' · '+g.technicalPlan.engine.label:''}</p></div>
   </header>
@@ -161,6 +165,15 @@ export function ReleaseEdition({g,go,recap:reviewPage=false}:{g:Product;go:Go;re
         const units=rowsOf.reduce((s,r)=>s+r.grossUnits,0)
         const revenue=rowsOf.reduce((s,r)=>s+r.grossRevenueCents,0)
         return <p key={m.marketId}>{marketName(m.marketId)} · {m.channel==='own'?'自有渠道':m.channel==='partner'?'当地发行商合作 '+Math.round(PARTNER_SHARE*100)+'%':'签约发行商'} · {print(units)} {unit} · 销售额 {cash(revenue)}</p>
+      })}
+    </div>}
+    {platformVersions.length>1&&<div className="platform-split" data-testid="platform-split">
+      <b>分平台成交</b>
+      {platformVersions.map(v=>{
+        const rowsOf=rows.filter(r=>r.platformId===v.platformId)
+        const units=rowsOf.reduce((s,r)=>s+r.grossUnits,0)
+        const revenue=rowsOf.reduce((s,r)=>s+r.grossRevenueCents,0)
+        return <p key={v.platformId}>{v.ported?'移植版 · ':''}{v.deviceLabel||platformName(v.platformId)} · {v.ported?'移植上线':'上市'} {formatDay(v.launchDay)} · {print(units)} {tradeUnit(v.platformId)} · 销售额 {cash(revenue)}</p>
       })}
     </div>}
     {segments.map(s=><p key={s.key}><b>{s.name} · {print(s.count)} {unit} · {s.satisfaction} 分</b><br/>{s.comment}</p>)}

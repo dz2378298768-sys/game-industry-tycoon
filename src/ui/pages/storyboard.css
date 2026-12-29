@@ -91,3 +91,13 @@
 .market-split{margin:6px 0;padding:4px 10px;border-left:4px solid #d69a35;background:#fff6df}
 .market-split b{display:block;margin-bottom:2px}
 .market-split p{margin:2px 0}
+
+/* 3.14 多平台发行与移植 · 分平台成交与移植台 */
+.platform-split{margin:6px 0;padding:4px 10px;border-left:4px solid #d69a35;background:#fff6df}
+.platform-split b{display:block;margin-bottom:2px}
+.platform-split p{margin:2px 0}
+.port-desk .port-rows{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.port-desk .port-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 8px;border:1px solid rgba(0,0,0,.15);border-radius:4px}
+.port-desk .port-row p{margin:2px 0;font-size:12px}
+.port-desk [data-testid="port-pending"]{padding:4px 8px;border-left:3px solid #ba4128;background:#fff3d8}
+.port-desk .stack-port-note{margin:4px 0}

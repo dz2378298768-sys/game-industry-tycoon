@@ -48,7 +48,7 @@ import {
   isSegmentAvailable,
 } from '@content/queries'
 import type { Product } from '@domain/entities/product'
-import { effectivePriceCents } from '@domain/value-objects'
+import { effectivePriceCents, platformEffectivePriceCents } from '@domain/value-objects'
 import { stableProductKey } from './sales-formulas'
 import type { SalesRecord } from '@domain/entities/sales-record'
 import { makeSalesRecordId } from '@domain/entities/sales-record'
@@ -96,6 +96,15 @@ function salePriceCents(product: Product): number | null {
   return Math.max(1, Math.round(base * (1 - rate / 100)))
 }
 
+
+/** 3.14：某平台版本的成交价（移植版按目标平台挂牌价，缺省回落首发平台价）。 */
+function salePriceForPlatform(product: Product, platformId: string): number | null {
+  const base = platformEffectivePriceCents(product, platformId)
+  if (base === null) return null
+  const rate = product.clearanceDiscountRatePercent ?? 0
+  if (rate <= 0) return base
+  return Math.max(1, Math.round(base * (1 - rate / 100)))
+}
 
 export interface MarketSimulationDeps {
   finance: FinanceService
@@ -306,6 +315,7 @@ export class MarketSimulationService {
     const brandById = new Map(world.companies.map((company) => [company.id, company.brand+((company.trust??50)-50)*.25]))
     const productById = new Map(launched.map((product) => [product.id, product]))
     const modern=world.companies.some(c=>c.isPlayer&&c.openingScenario)
+    const stackWorld=world.companies.some(c=>c.isPlayer&&c.stackVersion===2)
     const seller=world.companies.find(c=>c.isPlayer&&c.openingScenario&&c.studioEstablished)
     const team=seller&&studioWork(seller,world.employees,launched,dayIndex)
     const innovator=world.companies.find(c=>c.isPlayer)
@@ -327,10 +337,15 @@ export class MarketSimulationService {
         })
         continue
       }
-      const input = this.demandProduct(product, dayIndex, priceCents, brandById.get(product.companyId) ?? 10)
+      const platformPrices: Record<string, number> = {}
+      for (const platformId of product.supportedPlatformIds) {
+        const price = salePriceForPlatform(product, platformId)
+        if (price !== null) platformPrices[platformId] = price
+      }
+      const input = this.demandProduct(product, dayIndex, priceCents, brandById.get(product.companyId) ?? 10, platformPrices)
       if (input) {
         if(modern) this.applyMarket(input,product,launched)
-        if(world.companies.some(c=>c.isPlayer&&c.stackVersion===2))input.scenarioReach=product.technicalPlan?.consoleOwner?1:stackDistributionReach(dayIndex,product.supportedPlatformIds[0])
+        if(stackWorld)input.scenarioReach=product.technicalPlan?.consoleOwner?1:1
         const pub=availableDeal(product.publisher,dayIndex),shop=storeFor(product)
         const links=product.technicalPlan?.networkLabel?ventures(world.companies.find(c=>c.id===product.companyId)).filter(v=>!v.closed&&(v.id===product.technicalPlan?.store||v.id===product.technicalPlan?.machine)):[]
         if(pub||shop||links.length)input.scenarioReach=(input.scenarioReach??1)*(1+(pub?.boost??0)+Math.min(.35,Math.max(0,...links.filter(v=>v.kind==='hardware').map(v=>v.users))/2000))
@@ -352,6 +367,11 @@ export class MarketSimulationService {
         if(innovator&&history?.issues.length){
           const effect=coverage(innovator,product,dayIndex,shop?.id,pub?.venture)
           input.scenarioReach=(input.scenarioReach??1)*momentum(history.issues[0],product.genreId)*effect
+        }
+        // 3.14：每个平台用自己的普及触达（主机 8.5% 起步 / 电脑 18% / 街机 42%），不再统一按首发平台算
+        if(stackWorld&&!product.technicalPlan?.consoleOwner){
+          const multiplier=input.scenarioReach??1
+          input.scenarioReachByPlatform=Object.fromEntries(product.supportedPlatformIds.map(id=>[id,multiplier*stackDistributionReach(dayIndex,id)]))
         }
         demandProducts.push(input)
       }
@@ -426,7 +446,7 @@ export class MarketSimulationService {
       if (!product) continue
       const platform = getPlatform(aggregate.platformId)
       if (!platform) continue
-      const priceCents = salePriceCents(product)
+      const priceCents = salePriceForPlatform(product, aggregate.platformId)
       if (priceCents === null) continue
       const recordId = makeSalesRecordId(product.id, dayIndex, aggregate.marketId, aggregate.platformId)
       if (product.salesByPeriod.some((record) => record.id === recordId)) continue
@@ -528,9 +548,10 @@ export class MarketSimulationService {
     input.tradedByScope=counts
   }
 
-  private demandProduct(product: Product, dayIndex: number, priceCents: number, brand: number): DemandProductInput | null {
+  private demandProduct(product: Product, dayIndex: number, priceCents: number, brand: number, platformPrices?: Record<string, number>): DemandProductInput | null {
     const segments = product.audienceSegmentIds.filter(id => isSegmentAvailable(id, dayIndex))
-    const platforms = product.supportedPlatformIds.filter(id => isPlatformAvailable(id, dayIndex))
+    const availablePlatforms = product.supportedPlatformIds.filter(id => isPlatformAvailable(id, dayIndex))
+    const platforms = platformPrices ? availablePlatforms.filter(id => platformPrices[id] !== undefined) : availablePlatforms
     if (segments.length === 0 || platforms.length === 0) return null
     const affinity = Object.fromEntries(segments.map(id => [id, audienceFit(product.genreId, id, product.audienceModel ? product.designOptionIds : undefined,product.reception,product.techId,product.sceneVersion?product.themeId:undefined)]))
     const genreMatch = Object.values(affinity).reduce((sum, value) => sum + value, 0) / segments.length
@@ -540,11 +561,18 @@ export class MarketSimulationService {
       ...(product.launchMarketId ? { launchMarketId: product.launchMarketId } : {}),
       ...(releaseMarkets ? { releaseMarketIds: releaseMarkets } : {}),
       supportedPlatformIds: platforms, audienceSegmentIds: segments,
+      platformLaunchDays: Object.fromEntries(platforms.map((id) => [
+        id,
+        id === product.supportedPlatformIds[0] ? product.launchDay : (product.portedPlatforms?.find((entry) => entry.platformId === id)?.launchDay ?? product.launchDay),
+      ])),
+      referencePriceByPlatform: Object.fromEntries(platforms.map((id) => [id, referencePriceCents(product.genreId, id, segments[0]!)])),
       awarenessByScope: awarenessByScopeOf(product),
       quality01: Math.max(0, Math.min(1, product.finalQualityScore / 100)),
       brand01: Math.max(0, Math.min(1, brand / 100)),
       referencePriceCents: referencePriceCents(product.genreId, platforms[0]!, segments[0]!),
-      effectivePriceCents: priceCents, genreAffinityBySegment: affinity,
+      effectivePriceCents: priceCents,
+      ...(platformPrices ? { effectivePriceByPlatform: Object.fromEntries(platforms.map((id) => [id, platformPrices[id] ?? priceCents])) } : {}),
+      genreAffinityBySegment: affinity,
       launchAwarenessFloor: computeLaunchAwarenessFloor({ storeVisibility: 1, genreMatch, finalQualityScore: product.finalQualityScore }),
       launchDay: product.launchDay,
       clearanceAvailability: product.clearanceDiscountRatePercent ? 0.7 : 1,
@@ -582,9 +610,10 @@ export class MarketSimulationService {
       if (product.status !== 'active' || product.lifecycleStage === 'retired' || product.launchDay > dayIndex) return []
       const price = salePriceCents(product)
       if (price === null) return []
-      const input = this.demandProduct(product, dayIndex, price, brandById.get(product.companyId) ?? 10)
+      const platformPrice = salePriceForPlatform(product, params.platformId)
+      const input = this.demandProduct(product, dayIndex, price, brandById.get(product.companyId) ?? 10, platformPrice === null ? undefined : {[params.platformId]: platformPrice})
       if(input && company.openingScenario)this.applyMarket(input,product,world.products)
-      if(input&&company.stackVersion===2)input.scenarioReach=product.technicalPlan?.consoleOwner?1:stackDistributionReach(dayIndex,product.supportedPlatformIds[0])
+      if(input&&company.stackVersion===2)input.scenarioReach=product.technicalPlan?.consoleOwner?1:stackDistributionReach(dayIndex,product.supportedPlatformIds.includes(params.platformId)?params.platformId:product.supportedPlatformIds[0])
       return input ? [input] : []
     })
     const scopeIds = scopes.map(scopeKeyOf)

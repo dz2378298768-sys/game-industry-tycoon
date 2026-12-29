@@ -2,6 +2,7 @@ import {score} from '@ui/state/schedule'
 import {tradeUnit} from '@content/audience-economy'
 import React from 'react'
 import {Jacket} from './game-jacket'
+import {PortDesk} from './port-desk'
 import {formatDay} from '@ui/state/game-store'
 import { useGameStore, t, formatMoney, getI18nLocale } from '@ui/state/game-store'
 import { displayPriceCents } from '@ui/components/product-metrics'
@@ -188,7 +189,9 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
     <div className="lo-weeks">{!salesByWeek.length&&<p>首笔成交后将在这里记录。</p>}
     {salesByWeek.map(w=><div key={w.startDay}><span>{date(Math.max(w.startDay,product.launchDay))} — {date(Math.min(dayIndex,w.endDay))}</span><b>{w.units.toLocaleString()} {tradeUnit(product.supportedPlatformIds[0]??'')}</b><span>流水 {formatMoney(w.gross)}</span><span>净收入 {formatMoney(w.net)}</span></div>)}</div>
     <details><summary>退款记录（{postedRefunds.length} 笔已退）</summary>{refundsByWeek.map(w=><p key={w.week}>{date(w.startDay)} 当周　{formatMoney(w.amountCents)}</p>)}</details>
-    </article></div></section>
+    </article></div>
+    <PortDesk product={product}/>
+    </section>
   }
 
   return (

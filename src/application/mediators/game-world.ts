@@ -1,5 +1,6 @@
 import {syncHistoryLog} from '@content/industry-history'
-import {CHANNEL_BUILD_COST_CENTS,CHANNEL_BUILD_DAYS,releaseMarketEntry} from '@content/distribution'
+import {CHANNEL_BUILD_COST_CENTS,CHANNEL_BUILD_DAYS,productMarketIds,releaseMarketEntry} from '@content/distribution'
+import {PORT_AWARENESS_SPILL,portBase,portQuote,portTargets,type PortOrder} from '@content/ports'
 import {projectWork} from '@content/project-work'
 import {triggerDecision,applyDecision} from '@content/development-decisions'
 import {trendChoice} from '@content/industry-history'
@@ -1282,6 +1283,92 @@ export class GameWorld {
     this.syncCash(c)
     c.distribution={...c.distribution,[market]:this.dayIndex+CHANNEL_BUILD_DAYS}
     return true
+  }
+
+  /**
+   * 3.14 移植：把已上市作品付费移植到另一台仍在运营的设备。
+   * 不另开项目、不占正作编号；预付适配费，到期日当天在新平台上线并继续与原平台并行销售。
+   */
+  portProduct(productId: string, platformId: string): CommandOutcome<PortOrder> {
+    const company = this.getPlayerCompany()
+    if (!company?.openingScenario || company.status !== 'active') return {success:false,errorCode:'NO_COMPANY',message:'当前公司无法进行移植。'}
+    if (!canOperate(company,'game') && !activeDepartments(company).some(d=>d.type==='game_production')) {
+      return {success:false,message:'需要先能经营游戏业务，才能把作品移植到其他设备。'}
+    }
+    const product = this.world.products.find(p => p.id === productId && p.companyId === company.id)
+    if (!product) return {success:false,errorCode:'PRD_NOT_FOUND',message:'只能移植自己已发售的作品。'}
+    if (product.status !== 'active' || product.lifecycleStage === 'retired') return {success:false,message:'停售的作品不能再移植。'}
+    if (product.technicalPlan?.consoleOwner) return {success:false,message:'自有主机独占作品只在本机销售，不移植到其他设备。'}
+    if (company.ports?.some(job => job.productId === product.id)) return {success:false,message:'这部作品已有一项移植正在进行，请等它完成。'}
+    const target = portTargets(product, deviceTargets(this.dayIndex, company.startingMarketId, this.getRawPlayerCompany()), this.dayIndex)
+      .find(device => device.id === platformId || device.bucket === platformId)
+    if (!target) return {success:false,errorCode:'PRJ_PLATFORM_UNAVAILABLE',message:'该平台已是本作发行平台，或当前无法适配。'}
+    const project = this.world.projects.find(p => p.id === product.sourceProjectId && p.companyId === company.id)
+    const base = portBase(product, project)
+    const quote = portQuote({product, target, day: this.dayIndex, baseCostCents: base.costCents, baseDays: base.days})
+    if (platformAvailability(target.bucket, quote.readyDay) <= 0) {
+      return {success:false,errorCode:'PRJ_PLATFORM_UNAVAILABLE',message:'这台设备会在移植完成前退市，请换一台仍在运营的设备。'}
+    }
+    const cash = this.getFinancialOverview()?.availableCashCents ?? 0
+    if (cash < quote.costCents) {
+      return {success:false,errorCode:'PRJ_BUDGET_CAPACITY_EXCEEDS_CASH',message:`移植需要 $${(quote.costCents/100).toLocaleString()}，可用现金 $${(cash/100).toLocaleString()} 不足。`}
+    }
+    const key = 'port:' + product.id + ':' + target.bucket
+    const payment = this.finance.postTransaction({idempotencyKey:key,referenceId:product.id,companyId:company.id,day:this.dayIndex,category:'project_expense',amountCents:-quote.costCents,description:'移植《'+product.name+'》到 '+target.label})
+    if (!payment.success) return {success:false,message:'移植费用未支付。'}
+    this.syncCash(company)
+    const job: PortOrder = {id:key,productId:product.id,platformId:target.bucket,deviceId:target.id,deviceLabel:target.label,costCents:quote.costCents,days:quote.days,startDay:this.dayIndex,readyDay:quote.readyDay}
+    company.ports = [...(company.ports ?? []), job]
+    company.version++
+    company.updatedAt = this.dayIndex
+    return {success:true,result:job,message:`已预付 $${(quote.costCents/100).toLocaleString()}，预计 ${quote.days} 天后在 ${target.label} 上线。`}
+  }
+
+  /** 3.14：到期移植完工——同一作品新增平台版本，并为新平台的每个市场×受众播种首发认知度。 */
+  private completePorts(day: number): void {
+    const owner = this.getRawPlayerCompany()
+    if (!owner?.ports?.length) return
+    const done = owner.ports.filter(job => job.readyDay <= day)
+    if (!done.length) return
+    const remaining = owner.ports.filter(job => job.readyDay > day)
+    const products = this.world.products.map(product => {
+      const jobs = done.filter(job => job.productId === product.id)
+      if (!jobs.length) return product
+      const supportedPlatformIds = [...product.supportedPlatformIds]
+      const portedPlatforms = [...(product.portedPlatforms ?? [])]
+      const platformPricesCents = {...(product.platformPricesCents ?? {})}
+      const awarenessByScope = awarenessByScopeOf(product)
+      const awarenessByMarket = {...product.awarenessByMarket}
+      const derived = productMarketIds(product) ?? Object.keys(product.awarenessByMarket)
+      const markets = derived.length ? derived : [owner.startingMarketId ?? 'north_america']
+      let changed = false
+      for (const job of jobs) {
+        if (supportedPlatformIds.includes(job.platformId)) continue
+        changed = true
+        supportedPlatformIds.push(job.platformId)
+        portedPlatforms.push({platformId: job.platformId, deviceId: job.deviceId, deviceLabel: job.deviceLabel, launchDay: day, costCents: job.costCents})
+        // 新平台版本按目标平台的参考价挂牌，不沿用原平台（如街机按局计费）的价格
+        if (platformPricesCents[job.platformId] === undefined) {
+          const listPrice = referencePriceCents(product.genreId, job.platformId, product.audienceSegmentIds[0] ?? '')
+          if (listPrice > 0) platformPricesCents[job.platformId] = listPrice
+        }
+        for (const market of markets) {
+          const brandSeed = seedInitialAwareness(owner.brand, day, market)[market] ?? 0
+          const spill = Math.max(brandSeed, (product.awarenessByMarket[market] ?? 0) * PORT_AWARENESS_SPILL)
+          for (const segmentId of product.audienceSegmentIds) {
+            awarenessByScope[`${market}:${job.platformId}:${segmentId}`] = spill / Math.max(1, product.audienceSegmentIds.length)
+          }
+          awarenessByMarket[market] = Math.max(awarenessByMarket[market] ?? 0, spill)
+        }
+      }
+      if (!changed) return product
+      return {...product, supportedPlatformIds, portedPlatforms, platformPricesCents, awarenessByScope, awarenessByMarket, version: product.version + 1, updatedAt: day}
+    })
+    this.world = {
+      ...this.world,
+      products,
+      companies: this.world.companies.map(company => company.id === owner.id ? {...company, ports: remaining, version: company.version + 1, updatedAt: day} : company),
+    }
   }
 
   estimateOpeningSales(genreId: string, platformId: string, segmentIds: string[], estimate?: { excludeProductId?:string;marketId?:string;releaseDay: number; projectedQuality: number; techId?:string; themeId?: string; predecessorProductId?:string; designOptionIds?: string[]; priceCents?: number;deviceId?:string;publisherId?:string;network?:TechnicalPlan }) {
@@ -3851,6 +3938,7 @@ export class GameWorld {
           if (g.day === 1) this.runAiMonthly(this.calendar.currentDayIndex)
         }
         this.followPublishing(this.calendar.currentDayIndex)
+        this.completePorts(this.calendar.currentDayIndex)
         this.world = this.scheduler.executeDay(this.world, this.calendar.currentDayIndex)
         this.settleNetwork()
         this.advanceDepartmentTasks()

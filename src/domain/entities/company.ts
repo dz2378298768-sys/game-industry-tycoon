@@ -27,6 +27,8 @@ export interface Company {
   industryRef?: string
   engineLab?: import('@content/engine-business').EngineLab
   distribution?:Record<string,number>
+  /** 3.14：进行中的移植工作（预付费用，到期日当天在新平台上线） */
+  ports?:import('@content/ports').PortOrder[]
   id: string
   name: string
   foundingDay: number              // dayIndex

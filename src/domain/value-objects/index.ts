@@ -48,6 +48,7 @@ export {
   resolveLifecycleStage,
   lifecycleStageRank,
   effectivePriceCents,
+  platformEffectivePriceCents,
   isPriceChangeAllowed,
   resolveDiscount,
 } from './product-pricing'

@@ -10,12 +10,13 @@
 
 ---
 
-## 当前基线（2026-12-29 · 3.13 开发中，覆盖下方 §0 历史记录）
+## 当前基线（2026-12-29 · 3.14 已落地，覆盖下方 §0 历史记录）
 
-- **当前试玩版**：3.10 创作与复盘 + 3.11 创作决策 + 3.12 旧路径收口与组织托管 + 3.13 跨市场发行（D-18）；中文 PC 桌面版为唯一交付界面，顶栏不再提供 English 切换。
+- **当前试玩版**：3.10 创作与复盘 + 3.11 创作决策 + 3.12 旧路径收口与组织托管 + 3.13 跨市场发行（D-18）+ 3.14 多平台发行与移植；中文 PC 桌面版为唯一交付界面，顶栏不再提供 English 切换。
 - **当前设计权威**：《游戏总体设计纲领》v1.0、《Game Industry Tycoon｜权威设计决策文档》v2.71.81；入口见 `docs/project/README.md`。
-- **工程基线（真实退出码核验）**：`npm ci`、`npm run typecheck`、`npm test`（164 测试文件 / 1,619 用例）、`npm run lint:check`（0 errors / 12 warnings）、`npm run build` 全为 0；`lint:check` 配置已放行中文文案中的全角空格。生产包仍有 >500 kB 分包告警，最慢单测约 190 s。
+- **工程基线（真实退出码核验）**：`npm ci`、`npm run typecheck`、`npm test`（165 测试文件 / 1,625 用例）、`npm run lint:check`（0 errors / 12 warnings）、`npm run build` 全为 0；`lint:check` 配置已放行中文文案中的全角空格。生产包仍有 >500 kB 分包告警，最慢单测约 190 s。
 - **跨市场发行（D-18）**：`Product.releaseMarkets` 记录各发行市场与渠道分成；`launchProject(..., markets)` 可多选市场；自有渠道 0 分成、当地发行商 15%、签约发行商按合约；市场页「发行渠道」可自建渠道（$4,500 / 30 天），开发页多选市场并逐市场估算，复盘页显示分市场成交；旧档缺省仍只按 `launchMarketId` 单市场结算（见 `cross-market-distribution.test.ts`、`docs/project/3.13 跨市场发行试玩与实测.md`）。
+- **多平台发行与移植（3.14）**：已上市作品可在作品回顾页 `PortDesk` 付费移植到其他在营设备（费 = 原作开发费 22%、工期 = 原作工期 30% 夹 14–75 天、`portability` 引擎再减 20%，规则在 `src/content/ports.ts`）；不另开项目、不占正作编号。`Company.ports` 存进行中工单，`Product.portedPlatforms` / `platformPricesCents` 存已完成平台版本与各平台挂牌价；社区模拟按平台独立上市日、参考价、成交价与普及触达结算；复盘页「分平台成交」按局/份分别列账。入口只保留作品回顾页一条（旧立项页「移植原作」旁路已删）；见 `multi-platform-port.test.ts`、`docs/project/3.14 多平台发行与移植试玩与实测.md`。
 - **存档**：动作与推进时间后 2.5 s 防抖自动保存，切标签或关页面时立即冲刷；开始页「继续上次存档」为主路径。
 - **P0-7 旧路径边界**：`createProject / topUpBudget / descopeProject / delayLaunch` 与 `hrb / budgetCapacityCents` 旧向导仅服务无 `openingScenario`、无 `developmentPlan` 的旧存档；新档统一走 `projectWork + developmentPlan` 现代创作工作台，领域层已拒绝现代项目调用旧命令（见 `legacy-path-boundary.test.ts`）。
 - **下方 §0–§13**：2026-11-19 的 M1.x 历史协作记录（32 测试文件、M2 冻结、四角色流程等），仅作史料，不代表当前状态；不要据此误判测试规模或脚本是否存在。

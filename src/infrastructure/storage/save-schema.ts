@@ -72,6 +72,30 @@ const costAllocationSchema = z
   })
   .passthrough()
 
+const portOrderSchema = z
+  .object({
+    id: z.string().min(1),
+    productId: z.string().min(1),
+    platformId: z.string().min(1),
+    deviceId: z.string().min(1),
+    deviceLabel: z.string(),
+    costCents: z.number().int().nonnegative(),
+    days: z.number().int().positive(),
+    startDay: z.number().int().nonnegative(),
+    readyDay: z.number().int().nonnegative(),
+  })
+  .passthrough()
+
+const portedPlatformSchema = z
+  .object({
+    platformId: z.string().min(1),
+    deviceId: z.string().min(1),
+    deviceLabel: z.string(),
+    launchDay: z.number().int().nonnegative(),
+    costCents: z.number().int().nonnegative(),
+  })
+  .passthrough()
+
 const companySchema = z
   .object({
     id: z.string().min(1),
@@ -95,6 +119,7 @@ const companySchema = z
     innovations:z.array(innovationSchema).optional(),
     organization:organizationSchema.optional(),
     studioEstablished: z.boolean().optional(),
+    ports: z.array(portOrderSchema).optional(),
     loan: z.object({
       id: z.string().min(1),
       principalCents: z.number().int().positive(),
@@ -326,6 +351,8 @@ const productSchema = z
     technicalPlan:technicalPlanSchema.optional(),
     publisher:dealSchema.optional(),storefront:dealSchema.optional(),partnerRate:z.number().optional(),
     releaseMarkets: z.array(releaseMarketSchema).optional(),
+    portedPlatforms: z.array(portedPlatformSchema).optional(),
+    platformPricesCents: z.record(z.string(), z.number().int().positive()).optional(),
     industryRef:z.string().optional(),
     id: z.string().min(1),
     sourceProjectId: z.string().min(1),

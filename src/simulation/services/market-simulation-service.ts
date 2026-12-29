@@ -1,4 +1,5 @@
 import {recentOriginals} from '@content/series-history'
+import {productMarketIds,servesMarket,marketRateFor} from '@content/distribution'
 import {inheritedTrust,backing} from '@content/following'
 import {capitalReach} from '@content/capital'
 import {rivalReach} from '@content/rivalry'
@@ -437,8 +438,8 @@ export class MarketSimulationService {
       if(channel)coupons.set(channel.id,(coupons.get(channel.id)??0)-channel.rebate)
       // Only orders outside the independent store pay the default distribution fee.
       const publicGross=(aggregate.units-(channel?.units??0))*priceCents
-      const otherRate=(product.partnerRate??0)+(availableDeal(product.publisher,dayIndex)?.rate??0)
-      const allocations=modern?allocate(product,dayIndex,aggregate.units,priceCents,fee.rate,channel):undefined
+      const otherRate=(marketRateFor(product,aggregate.marketId)??product.partnerRate??0)+(availableDeal(product.publisher,dayIndex)?.rate??0)
+      const allocations=modern?allocate(product,dayIndex,aggregate.units,priceCents,fee.rate,channel,marketRateFor(product,aggregate.marketId)??product.partnerRate):undefined
       const platformFeeCents=allocations?allocations.reduce((sum,a)=>sum+a.amount,0):(channel?.fee??0)+Math.round(publicGross*(product.technicalPlan?.store||product.technicalPlan?.consoleOwner?0:fee.rate)+grossRevenueCents*otherRate)
       const refundRate = computeRefundRate(product.defectLevel, this.tuning)
       const record: SalesRecord = {
@@ -477,7 +478,7 @@ export class MarketSimulationService {
       if (!records || records.length === 0) return product
       const productScopes = scopes.filter(
         (scope) =>
-          (product.launchMarketId === undefined || product.launchMarketId === scope.marketId) &&
+          servesMarket(product, scope.marketId) &&
           product.supportedPlatformIds.includes(scope.platformId) &&
           product.audienceSegmentIds.includes(scope.segmentId),
       )
@@ -533,9 +534,11 @@ export class MarketSimulationService {
     if (segments.length === 0 || platforms.length === 0) return null
     const affinity = Object.fromEntries(segments.map(id => [id, audienceFit(product.genreId, id, product.audienceModel ? product.designOptionIds : undefined,product.reception,product.techId,product.sceneVersion?product.themeId:undefined)]))
     const genreMatch = Object.values(affinity).reduce((sum, value) => sum + value, 0) / segments.length
+    const releaseMarkets=productMarketIds(product)
     return {
       modelReach: product.audienceModel===1, productId: product.id, companyId: product.companyId, status: 'active',
       ...(product.launchMarketId ? { launchMarketId: product.launchMarketId } : {}),
+      ...(releaseMarkets ? { releaseMarketIds: releaseMarkets } : {}),
       supportedPlatformIds: platforms, audienceSegmentIds: segments,
       awarenessByScope: awarenessByScopeOf(product),
       quality01: Math.max(0, Math.min(1, product.finalQualityScore / 100)),
@@ -653,8 +656,9 @@ export class MarketSimulationService {
       return []
     }
 
+    const allowedMarkets=productMarketIds(product)
     const markets = Object.keys(product.awarenessByMarket)
-      .filter(id => product.launchMarketId === undefined || product.launchMarketId === id)
+      .filter(id => allowedMarkets === undefined || allowedMarkets.includes(id))
       .sort()
     if (markets.length === 0) return []
 

@@ -3,6 +3,7 @@ import {weekEnd,openingUnits} from '@content/industry-history'
 import {tradeUnit as playUnit} from '@content/audience-economy'
 import regions from '@content/market_regions.json'
 import { isMarketOpen } from '@content/market-inputs'
+import {CHANNEL_BUILD_COST_CENTS,CHANNEL_BUILD_DAYS,marketChannel} from '@content/distribution'
 import {prototypeChoice} from '@content/production-scope'
 import {pendingDecision,decisionLabel} from '@content/development-decisions'
 import {canOperate} from '@content/organization'
@@ -36,7 +37,7 @@ export function DevelopmentDesk({ projectId, onNavigate, onSettings }: Props) {
   const project = store.projects.find(item => item.id === projectId)
   const [publisher,setPublisher]=React.useState('')
   const partners=store.game?.distributionPartners()??[]
-  const [territory,setTerritory]=React.useState('')
+  const [markets,setMarkets]=React.useState<string[]|null>(null)
   const [customPrice,setCustomPrice]=React.useState('')
   const [priceTier, setPriceTier] = React.useState('medium')
   const [selection,selectPlatform]=React.useState('')
@@ -83,16 +84,42 @@ export function DevelopmentDesk({ projectId, onNavigate, onSettings }: Props) {
   const priceTiers = P1_UI_TUNING.delivery.pricingTiers
   const unit=tradeUnit(chosen)
   const chosenPrice = priceTier==='custom' ? Math.round(Number(customPrice)*100) : Math.round(basePrice * (priceTiers.find(tier => tier.id === priceTier)?.factor ?? 1))
-  const region=territory||store.company?.startingMarketId||''
-  const distribution=store.company?.distribution?.[region]
-  const partner=region!==store.company?.startingMarketId&&(distribution??Infinity)>store.dayIndex
-  const forecast = ready && chosen && chosenPrice>0 && chosenPrice<=1000000 ? store.game?.estimateOpeningSales(project.genreId,chosen,project.audienceSegmentIds,{
-    ...(region?{marketId:region}:{}),releaseDay:store.dayIndex, projectedQuality:computeFinalQualityScore(computeDefectLevel(project)), priceCents:chosenPrice,...(project.technicalPlan?{deviceId:project.technicalPlan.deviceId,network:project.technicalPlan}:{}),...(publisher?{publisherId:publisher}:{}),
-    ...(project.techId ? {techId:project.techId} : {}),
-    ...(project.themeId ? {themeId:project.themeId} : {}),
-    ...(project.predecessorProductId ? {predecessorProductId:project.predecessorProductId} : {}),
-    ...(plan && project.designOptionIds ? {designOptionIds:project.designOptionIds} : {}),
-  }) : null
+  const startingMarket=store.company?.startingMarketId??''
+  const openMarkets=regions.filter(r=>r.id===startingMarket||isMarketOpen(r.id,store.dayIndex))
+  const selectedMarkets=(markets??[startingMarket]).filter(id=>id===startingMarket||openMarkets.some(r=>r.id===id))
+  const primary=selectedMarkets.includes(startingMarket)?startingMarket:(selectedMarkets[0]??startingMarket)
+  const channelOf=(id:string)=>{
+    const deviceRate=project.technicalPlan?lookupDevice(project.technicalPlan.deviceId,store.dayIndex,id,store.company??undefined)?.channelRate??project.technicalPlan.channelRate:0
+    return store.company?marketChannel(store.company,id,store.dayIndex,deviceRate):null
+  }
+  const marketAvailable=(id:string)=>{
+    if(id===startingMarket)return true
+    if(project.technicalPlan?.consoleOwner)return false
+    if(!store.company?.studioEstablished||!isMarketOpen(id,store.dayIndex))return false
+    if(project.technicalPlan&&!lookupDevice(project.technicalPlan.deviceId,store.dayIndex,id,store.company??undefined))return false
+    return true
+  }
+  const toggleMarket=(id:string)=>{
+    const current=selectedMarkets
+    if(current.includes(id)){if(current.length>1)setMarkets(current.filter(m=>m!==id))}
+    else setMarkets([...current,id])
+  }
+  const marketEstimates=ready&&chosen&&chosenPrice>0&&chosenPrice<=1000000
+    ? selectedMarkets.map(id=>({id,quote:store.game?.estimateOpeningSales(project.genreId,chosen,project.audienceSegmentIds,{
+        marketId:id,releaseDay:store.dayIndex, projectedQuality:computeFinalQualityScore(computeDefectLevel(project)), priceCents:chosenPrice,...(project.technicalPlan?{deviceId:project.technicalPlan.deviceId,network:project.technicalPlan}:{}),...(publisher?{publisherId:publisher}:{}),
+        ...(project.techId ? {techId:project.techId} : {}),
+        ...(project.themeId ? {themeId:project.themeId} : {}),
+        ...(project.predecessorProductId ? {predecessorProductId:project.predecessorProductId} : {}),
+        ...(plan && project.designOptionIds ? {designOptionIds:project.designOptionIds} : {}),
+      })??null}))
+    : []
+  const quotes=marketEstimates.map(x=>x.quote).filter((q):q is NonNullable<typeof q>=>!!q)
+  const forecast = quotes.length?{
+    ...quotes[0]!,
+    low:quotes.reduce((s,q)=>s+q.low,0),
+    high:quotes.reduce((s,q)=>s+q.high,0),
+    audience:quotes.reduce((s,q)=>s+q.audience,0),
+  }:null
   const idea=brief(project.genreId,project.themeId??'robots',project.designOptionIds??[])
   const topUpCents = Math.round(Number(topUp) * 100)
 
@@ -145,15 +172,28 @@ export function DevelopmentDesk({ projectId, onNavigate, onSettings }: Props) {
       </div>
 
       {ready && !retiredPlatform && !project.isPaused && <section className="launch-choice">
-        {zh&&plan&&region&&<div>
-          <label>发行方式<select aria-label="发行方式" value={publisher} onChange={e=>setPublisher(e.target.value)}><option value="">{partner?'当地渠道 · 15%':'自主发行 · 无代理费'}</option>{partners.map((p,i)=><option key={p.id} value={p.id}>{p.name} · {['基础','重点','全力'][i]}推广 · {[16,23,30][i]}%</option>)}</select></label>
-          {publisher&&<p>签约 180 天，发行商负责推广，按总流水分成，替代当地代理费。设备渠道费另计。</p>}
-          <h3>首发市场 · {regions.find(r=>r.id===region)?.displayNameZh}</h3>
-          {project.technicalPlan?.consoleOwner?<p>本机目前在起始地区上市。</p>:store.company?.studioEstablished?<details><summary>{publisher?'已选签约发行商':partner?'当地发行商合作 · 另分销售额的 15%':'自有渠道 · 无额外分成'}　更换市场</summary>
-            <label>本作选择一个市场<select aria-label="首发市场" value={region} onChange={e=>setTerritory(e.target.value)}>{regions.filter(r=>isMarketOpen(r.id,store.dayIndex)).map(r=><option key={r.id} value={r.id}>{r.displayNameZh}</option>)}</select></label>
-            {!publisher&&partner&&<p>可直接委托当地发行商，本作合约持续到停售。{distribution===undefined?'也可自建渠道，等待 30 天后再发售。自有渠道可供以后作品使用。':'自建渠道将在 '+(distribution-store.dayIndex)+' 天后可用。'}</p>}
-            {!publisher&&partner&&distribution===undefined&&<button className="btn btn-secondary" disabled={(store.financial?.availableCashCents??0)<450000} onClick={()=>{if(store.game?.buildDistribution(region))store.refresh()}}>支付 $4,500 自建渠道 · 30 天</button>}
-          </details>:<small>从起步市场发行。成立工作室后可拓展其他市场。</small>}
+        {zh&&plan&&startingMarket&&<div>
+          <label>发行方式<select aria-label="发行方式" value={publisher} onChange={e=>setPublisher(e.target.value)}><option value="">{publisher?'':'自主发行 · 无代理费'}</option>{partners.map((p,i)=><option key={p.id} value={p.id}>{p.name} · {['基础','重点','全力'][i]}推广 · {[16,23,30][i]}%</option>)}</select></label>
+          {publisher&&<p>签约 180 天，发行商负责推广，按总流水分成，适用于所有所选市场。设备渠道费另计。</p>}
+          <h3>发行市场 · 可多选</h3>
+          {project.technicalPlan?.consoleOwner?<p>本机目前在起始地区上市。</p>:store.company?.studioEstablished?<div className="market-choices" data-testid="market-choices">
+            {openMarkets.map(r=>{
+              const picked=selectedMarkets.includes(r.id)
+              const available=marketAvailable(r.id)
+              const channel=channelOf(r.id)
+              const quote=marketEstimates.find(x=>x.id===r.id)?.quote
+              const building=channel?.buildReadyDay!==undefined&&channel.buildReadyDay>store.dayIndex
+              return <div key={r.id} className="market-choice" data-testid={'market-'+r.id} data-picked={picked}>
+                <button className="btn btn-secondary btn-small" aria-pressed={picked} disabled={!available} onClick={()=>toggleMarket(r.id)}>{picked?'✓ ':''}{r.displayNameZh}{r.id===startingMarket?' · 起步市场':''}</button>
+                <small>{!available
+                  ? (r.id!==startingMarket&&!isMarketOpen(r.id,store.dayIndex)?'尚未开放':project.technicalPlan?.consoleOwner?'原创主机仅在本土销售':project.technicalPlan&&!lookupDevice(project.technicalPlan.deviceId,store.dayIndex,r.id,store.company??undefined)?'目标设备在该市场不可用':'成立工作室后可拓展')
+                  : publisher?'签约发行商 · 按合约分成':channel?.ownReady?'自有渠道 · 无代理分成'
+                  : '当地发行商合作 · 分成交 '+Math.round((channel?.rate??0)*100)+'%'+(building?' · 自建渠道还需 '+(channel!.buildReadyDay!-store.dayIndex)+' 天':'')}</small>
+                {available&&!publisher&&channel&&!channel.ownReady&&!building&&<button className="btn btn-secondary btn-small" data-testid={'build-channel-'+r.id} disabled={(store.financial?.availableCashCents??0)<CHANNEL_BUILD_COST_CENTS} onClick={()=>store.buildDistribution(r.id)}>支付 ${(CHANNEL_BUILD_COST_CENTS/100).toLocaleString()} 自建渠道 · {CHANNEL_BUILD_DAYS} 天</button>}
+                {picked&&quote&&<small>首日约 {quote.low}–{quote.high} {unit} · 目标群体约 {quote.audience?.toLocaleString()} 人</small>}
+              </div>
+            })}
+          </div>:<small>从起步市场发行。成立工作室后可拓展其他市场。</small>}
         </div>}
         <h3>{zh?'首发平台':'Launch platform'}</h3>{project.technicalPlan&&<p><b>{project.technicalPlan.deviceLabel}</b> · {project.technicalPlan.networkLabel?project.technicalPlan.networkLabel+" · ":""} {project.technicalPlan.engine.label} · {project.technicalPlan.presentation??'2d'} · 设备渠道额外分成 {Math.round(project.technicalPlan.channelRate*100)}%</p>}
         {retiredPlatform && <p role="alert">{t('development.platformRetired')}{project.technicalPlan?' · 更换设备需支付 $750 适配费，将使用新设备基础方案。':''}</p>}
@@ -184,7 +224,7 @@ export function DevelopmentDesk({ projectId, onNavigate, onSettings }: Props) {
             {zh && forecast && forecast.netUnit>0 && <div role="status">累计售出 {Math.ceil(project.budgetSpentCents/forecast.netUnit)} {unit}可收回开发成本（未计退款）</div>}
             {chosen && !forecast && <span role="status">{zh?'暂无匹配的市场数据，可能没有销量。':'No matching demand data. Sales may be zero.'}</span>}
             {awaitingConsole?<button className="btn" onClick={()=>document.querySelector<HTMLButtonElement>('.agenda-open')?.click()}>主机未上市 · 打开日程投产</button>:!canOperate(store.company,'game')?<button className="btn" onClick={()=>onNavigate('organization')}>原型测试完成 · 申请商业游戏业务</button>:<button className="btn" disabled={!actions.launch.enabled || !chosen || (priceTier==='custom' && !forecast) || (!!plan && !forecast && zh)} onClick={() => {
-              if (store.launchProject(project.id, chosenPrice, chosen,territory||undefined,publisher||undefined).success) {
+              if (store.launchProject(project.id, chosenPrice, chosen,primary,publisher||undefined,selectedMarkets).success) {
                 store.setSpeed('paused')
                 if(zh && plan && !store.company?.openingScenario) store.advanceDays(1)
               }

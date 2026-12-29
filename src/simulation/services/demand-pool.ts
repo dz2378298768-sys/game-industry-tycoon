@@ -32,6 +32,8 @@ export interface DemandProductInput {
   status: 'active' | 'retired'
   supportedPlatformIds: string[]
   launchMarketId?: string
+  /** D-18：本作发行的全部市场；缺省时按 launchMarketId 单市场处理 */
+  releaseMarketIds?: string[]
   audienceSegmentIds: string[]
   awarenessByScope: Record<string, number>
   quality01: number
@@ -208,9 +210,10 @@ function computeFit(product: DemandProductInput, scope: DemandScopeInput): numbe
 }
 
 function productSupportsScope(product: DemandProductInput, scope: DemandScopeInput): boolean {
+  const markets = product.releaseMarketIds ?? (product.launchMarketId === undefined ? undefined : [product.launchMarketId])
   return (
     product.status === 'active' &&
-    (product.launchMarketId === undefined || product.launchMarketId === scope.marketId) &&
+    (markets === undefined || markets.includes(scope.marketId)) &&
     product.supportedPlatformIds.includes(scope.platformId) &&
     product.audienceSegmentIds.includes(scope.segmentId)
   )

@@ -12,6 +12,7 @@ import {useGameStore,formatDay,t} from '@ui/state/game-store'
 import {proceeds} from '@content/following'
 import {decisionLabel} from '@content/development-decisions'
 import {priceAppeal} from '@content/price-appeal'
+import {PARTNER_SHARE} from '@content/distribution'
 import {nextWorks} from '@content/next-work'
 import {FollowingDesk} from './following-desk'
 import {Jacket} from './game-jacket'
@@ -120,14 +121,18 @@ export function ReleaseEdition({g,go,recap:reviewPage=false}:{g:Product;go:Go;re
  const payback=cost&&net>0?Math.floor(net/cost*100):0
  const backUnits=profit!==undefined&&profit<0&&net>0?Math.ceil(-profit*total/net):0
  const delay=age<7?7-age:7
+ const releaseMarkets=g.releaseMarkets?.length?g.releaseMarkets:(g.launchMarketId?[{marketId:g.launchMarketId,channel:'own' as const,rate:g.partnerRate??0}]:[])
+ const marketName=(id:string)=>regions.find(r=>r.id===id)?.displayNameZh??id
+ const regionLabel=releaseMarkets.map(m=>marketName(m.marketId)).join(' / ')
+ const hasPartner=releaseMarkets.some(m=>m.channel==='partner')
  return <article className="folio issue" data-planning={recap&&reportView==='plan'} data-testid="launch-report">
   <header className="issue-head">
     <Jacket id={g.themeId} title={g.name}/>
-    <div><small>{recap?'经营复盘':age===0?'首发特刊':age===1?'首日快报':'发售第 '+age+' 天'}　 /　{formatDay(g.launchDay)}　·　{g.technicalPlan?.deviceLabel??platform?.displayNameZh}　·　{regions.find(r=>r.id===g.launchMarketId)?.displayNameZh}　·　{cash(g.launchPriceCents??0)} / {unit}</small>
+    <div><small>{recap?'经营复盘':age===0?'首发特刊':age===1?'首日快报':'发售第 '+age+' 天'}　 /　{formatDay(g.launchDay)}　·　{g.technicalPlan?.deviceLabel??platform?.displayNameZh}　·　{regionLabel}　·　{cash(g.launchPriceCents??0)} / {unit}</small>
     <h1>《{g.name}》</h1><Signature kind="game" target={g.id}/>
     <p>{labels.filter(x=>x!=='无').join('　·　')}{g.technicalPlan?' · '+g.technicalPlan.engine.label:''}</p></div>
   </header>
-  {g.technicalPlan&&<p>{g.technicalPlan.networkLabel??g.technicalPlan.channelLabel} · {g.publisher?g.publisher.name+' 代理发行，累计分成 '+cash(g.salesByPeriod.filter(r=>r.dayIndex<=g.publisher!.until).reduce((a,r)=>a+Math.floor(r.grossRevenueCents*g.publisher!.rate),0)):((g.partnerRate??0)>g.technicalPlan.channelRate?'当地代理':'自主发行')}</p>}
+  {g.technicalPlan&&<p>{g.technicalPlan.networkLabel??g.technicalPlan.channelLabel} · {g.publisher?g.publisher.name+' 代理发行，累计分成 '+cash(g.salesByPeriod.filter(r=>r.dayIndex<=g.publisher!.until).reduce((a,r)=>a+Math.floor(r.grossRevenueCents*g.publisher!.rate),0)):releaseMarkets.length>1||hasPartner?releaseMarkets.map(m=>marketName(m.marketId)+' '+(m.channel==='own'?'自有渠道':m.channel==='partner'?'当地发行商 '+Math.round(PARTNER_SHARE*100)+'%':'签约发行')).join(' / '):((g.partnerRate??0)>g.technicalPlan.channelRate?'当地代理':'自主发行')}</p>}
   {!age&&<Press g={g}/>}
   {project?.developmentPlan?.direction&&<p>自创模式 · {project?.developmentPlan?.direction==='open'?'测试时保留自由设定，评测更能体现创新。':'测试时加入预设，上手体验体现在玩法评价中。'}</p>}
   {dayIndex>=weekEnd(g)&&<p>上市首周 {print(openingUnits(g))} {unit}
@@ -149,6 +154,15 @@ export function ReleaseEdition({g,go,recap:reviewPage=false}:{g:Product;go:Go;re
     <h3>市场怎样回应了你的选择？</h3>
     <p>首日 {print(first)} {unit}{forecast?'，预计 '+print(forecast.low)+'–'+print(forecast.high)+' '+unit+'，'+verdict+'。':''}
     {parentFirst!==undefined&&parent && comparable&& !!parent.press===!!g.press && tradeUnit(parent.supportedPlatformIds[0]!)===unit?'前作首日 '+print(parentFirst)+' '+unit+'（'+(first>parentFirst?'多 '+print(first-parentFirst):first<parentFirst?'少 '+print(parentFirst-first):'持平')+'）。':''}</p>
+    {releaseMarkets.length>1&&<div className="market-split" data-testid="market-split">
+      <b>分市场成交</b>
+      {releaseMarkets.map(m=>{
+        const rowsOf=rows.filter(r=>r.marketId===m.marketId)
+        const units=rowsOf.reduce((s,r)=>s+r.grossUnits,0)
+        const revenue=rowsOf.reduce((s,r)=>s+r.grossRevenueCents,0)
+        return <p key={m.marketId}>{marketName(m.marketId)} · {m.channel==='own'?'自有渠道':m.channel==='partner'?'当地发行商合作 '+Math.round(PARTNER_SHARE*100)+'%':'签约发行商'} · {print(units)} {unit} · 销售额 {cash(revenue)}</p>
+      })}
+    </div>}
     {segments.map(s=><p key={s.key}><b>{s.name} · {print(s.count)} {unit} · {s.satisfaction} 分</b><br/>{s.comment}</p>)}
     {!segments.length&&<p>{total?'这部旧作缺少分群反馈。':'还没有购买记录，暂时无法判断口碑。'}</p>}
     {forecast&&<p>{forecast.competitors?'上市时有 '+forecast.competitors+' 款竞品争夺目标受众。':'上市时未发现直接竞品。'}{g.reception?.repeat?(g.reception.repeat===5?'两代内再次使用这套设计，玩家感到重复。':g.reception.repeat===12?'与前作完全相同，重复感降低了购买意愿。':'核心玩法和题材沿用前作，部分玩家觉得变化不够。'):''}{g.reception?.fatigue?'相似题材密集，市场出现疲劳。':''}</p>}
@@ -160,7 +174,7 @@ export function ReleaseEdition({g,go,recap:reviewPage=false}:{g:Product;go:Go;re
     {age<7?<button className="btn" onClick={()=>advance(delay)}>先看首周成绩（推进 {delay} 天）</button>:<button className="btn" onClick={()=>active?go('projectDetail',active.id):(setExpandedId(g.id),setReportView('plan'))}>{active?'回到在研项目':'经营复盘 · 规划下一作'}</button>}</div>}
   </section>
   <section><h3>从销售到公司现金　<button className="folio-link" onClick={()=>go('finance')}>查公司收支 →</button></h3>
-  {([['销售额',turnover],[g.partnerRate||g.publisher?'渠道与发行分成':'平台分成',-fees],['退款净支出',-refunds],['作品到账',net],[improvement?'开发与改进费':'开发费',cost==null?undefined:-cost],['公司账上现金',company?.cashBalanceCents]] as const).map(([label,v])=><div key={label} className="issue-sum"><span>{label}</span><b>{v==null?'未记录':cash(v)}</b></div>)}
+  {([['销售额',turnover],[g.partnerRate||g.publisher||hasPartner?'渠道与发行分成':'平台分成',-fees],['退款净支出',-refunds],['作品到账',net],[improvement?'开发与改进费':'开发费',cost==null?undefined:-cost],['公司账上现金',company?.cashBalanceCents]] as const).map(([label,v])=><div key={label} className="issue-sum"><span>{label}</span><b>{v==null?'未记录':cash(v)}</b></div>)}
   <p>作品收益未扣公司固定开支、研究和渠道建设费。{age>=7&&g.audienceImpact!==undefined?'首周曝光带来 '+g.audienceImpact+' 点品牌知名度。':''}</p>
   {age>=7&&<div data-testid="price-appeal"><b>{priceAppeal(g).willing}</b><p>{priceAppeal(g).note}</p><small>按定价、品质与差异化的分群模型推演，不是逐笔成交归因。</small></div>}
   </section></div>}

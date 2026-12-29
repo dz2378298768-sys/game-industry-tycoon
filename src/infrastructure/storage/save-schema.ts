@@ -315,11 +315,17 @@ const refundBatchSchema = z
   })
 
 import {dealSchema} from '@content/industry-network'
+const releaseMarketSchema = z.object({
+  marketId: z.string().min(1),
+  channel: z.enum(['own', 'partner', 'publisher']),
+  rate: z.number().min(0).max(1),
+})
 const productSchema = z
   .object({
     decisionLog: z.array(decisionLogSchema).optional(),
     technicalPlan:technicalPlanSchema.optional(),
     publisher:dealSchema.optional(),storefront:dealSchema.optional(),partnerRate:z.number().optional(),
+    releaseMarkets: z.array(releaseMarketSchema).optional(),
     industryRef:z.string().optional(),
     id: z.string().min(1),
     sourceProjectId: z.string().min(1),

@@ -1,4 +1,5 @@
 import {syncHistoryLog} from '@content/industry-history'
+import {CHANNEL_BUILD_COST_CENTS,CHANNEL_BUILD_DAYS,releaseMarketEntry} from '@content/distribution'
 import {projectWork} from '@content/project-work'
 import {triggerDecision,applyDecision} from '@content/development-decisions'
 import {trendChoice} from '@content/industry-history'
@@ -1273,13 +1274,13 @@ export class GameWorld {
   buildDistribution(market:string){
     const c=this.getPlayerCompany()
     if(!c?.studioEstablished||!c.openingScenario||!isMarketOpen(market,this.dayIndex)||c.startingMarketId===market||c.distribution?.[market]!==undefined)return false
-    if((this.getFinancialOverview()?.availableCashCents??0)<450000)return false
+    if((this.getFinancialOverview()?.availableCashCents??0)<CHANNEL_BUILD_COST_CENTS)return false
     const ref='channel:'+market
     const payment=this.finance.postTransaction({idempotencyKey:ref,referenceId:ref,companyId:c.id,day:this.dayIndex,
-      category:'marketing',amountCents:-450000,description:'自建发行渠道'})
+      category:'marketing',amountCents:-CHANNEL_BUILD_COST_CENTS,description:'自建发行渠道'})
     if(!payment.success)return false
     this.syncCash(c)
-    c.distribution={...c.distribution,[market]:this.dayIndex+30}
+    c.distribution={...c.distribution,[market]:this.dayIndex+CHANNEL_BUILD_DAYS}
     return true
   }
 
@@ -2750,7 +2751,7 @@ export class GameWorld {
     return { success: true, result: result.result }
   }
 
-  launchProject(projectId: string, launchPriceCents?: number, launchPlatformId?: string, region?:string,publisherId?:string): CommandOutcome<Product> {
+  launchProject(projectId: string, launchPriceCents?: number, launchPlatformId?: string, region?:string,publisherId?:string,markets?:string[]): CommandOutcome<Product> {
     // 破产后仍可上市（DESIGN-OI-21 §2.2 / T-FIX-2）：不考虑 status 取玩家公司
     const company = this.getRawPlayerCompany()
     if (!company) return { success: false, errorCode: 'NO_COMPANY', message: '公司未找到' }
@@ -2758,12 +2759,17 @@ export class GameWorld {
 
     const provider=this.distributionPartners().find(c=>c.id===publisherId)
     if(publisherId&&!provider)return {success:false,message:'发行商已退出市场。'}
-    const market=region??company.startingMarketId
-    if(region&&region!==company.startingMarketId&&(!company.studioEstablished||!isMarketOpen(region,this.dayIndex)))return {success:false,errorCode:'PRJ_REGION_UNAVAILABLE'}
     const before = this.world.projects.find((p) => p.id === projectId)
-    if(before?.technicalPlan?.consoleOwner===company.id&&ventures(company).some(v=>v.id===before.technicalPlan?.deviceId&&v.console?.released===undefined))return {success:false,message:'请先在联合首发中生产首批主机，再发售游戏。'}
-    if(before?.technicalPlan?.consoleOwner&&market!==company.startingMarketId)return {success:false,message:'原创主机当前只在本土市场销售。'}
-    if(before?.technicalPlan&&((launchPlatformId&&launchPlatformId!==before.technicalPlan.bucket)||!targetDevice(before.technicalPlan.deviceId,this.dayIndex,market,this.getRawPlayerCompany())))return {success:false,errorCode:'PRJ_PLATFORM_UNAVAILABLE',message:'当前作品已锁定目标设备，需完成适配才能更换发行平台。'}
+    const market=region??markets?.[0]??company.startingMarketId
+    // D-18：一次发行可覆盖多个市场，每个市场按本公司可用渠道单独计分成。
+    const requestedMarkets=[...new Set([market,...(markets??[])].filter((id): id is string => typeof id==='string'&&id.length>0))]
+    for(const target of requestedMarkets){
+      if(target!==company.startingMarketId&&(!company.studioEstablished||!isMarketOpen(target,this.dayIndex)))return {success:false,errorCode:'PRJ_REGION_UNAVAILABLE',message:'该市场尚未开放，或需要先成立工作室。'}
+      if(before?.technicalPlan?.consoleOwner&&target!==company.startingMarketId)return {success:false,message:'原创主机当前只在本土市场销售。'}
+      if(before?.technicalPlan&&!targetDevice(before.technicalPlan.deviceId,this.dayIndex,target,company))return {success:false,errorCode:'PRJ_PLATFORM_UNAVAILABLE',message:'当前作品已锁定目标设备，需完成适配才能覆盖这个市场。'}
+    }
+    if(before?.technicalPlan?.consoleOwner&&ventures(company).some(v=>v.id===before.technicalPlan?.deviceId&&v.console?.released===undefined))return {success:false,message:'请先在联合首发中生产首批主机，再发售游戏。'}
+    if(before?.technicalPlan&&(launchPlatformId&&launchPlatformId!==before.technicalPlan.bucket))return {success:false,errorCode:'PRJ_PLATFORM_UNAVAILABLE',message:'当前作品已锁定目标设备，需完成适配才能更换发行平台。'}
     if (launchPlatformId !== undefined && (!before?.founderLed || before.companyId !== company.id || !company.openingScenario || launchPlatformId==='pinball' || platformAvailability(launchPlatformId,this.dayIndex)<=0)) {
       return { success:false, errorCode:'PRJ_PLATFORM_UNAVAILABLE' }
     }
@@ -2799,11 +2805,13 @@ export class GameWorld {
     }
     if(market){
       released.launchMarketId=market
-      if(market!==company.startingMarketId&&(company.distribution?.[market]??Infinity)>this.dayIndex)released.partnerRate=(released.technicalPlan?.channelRate??0)+.15
+      const deviceRate=(id:string)=>id===market?(released.technicalPlan?.channelRate??0):(released.technicalPlan?targetDevice(released.technicalPlan.deviceId,this.dayIndex,id,company)?.channelRate??released.technicalPlan.channelRate:0)
+      const entries=requestedMarkets.map(id=>releaseMarketEntry(company,id,this.dayIndex,deviceRate(id),!!provider))
+      released.releaseMarkets=entries
+      if(entries[0])released.partnerRate=entries[0].rate
     }
     if(provider){
       const rank=this.distributionPartners().indexOf(provider)
-      released.partnerRate=released.technicalPlan?.channelRate??0
       released.publisher={owner:provider.id,venture:released.id,name:provider.name,rate:commission(rank),boost:dealBoost(rank),from:this.dayIndex,until:this.dayIndex+179}
     }
     for(const v of ventures(company))if(released.technicalPlan?.store===v.id||released.technicalPlan?.machine===v.id)v.games.push(released.id)
@@ -2823,7 +2831,8 @@ export class GameWorld {
     // M2-H §4.2：上市建立初始认知度（首发曝光），否则产品永远进不了任何市场
     const product = this.world.products.find((p) => p.sourceProjectId === projectId)
     if (product !== undefined && Object.keys(product.awarenessByMarket).length === 0) {
-      product.awarenessByMarket = seedInitialAwareness(company.brand, this.dayIndex, product.launchMarketId)
+      const releaseIds=product.releaseMarkets?.map(entry=>entry.marketId)??[product.launchMarketId]
+      for(const id of releaseIds)Object.assign(product.awarenessByMarket,seedInitialAwareness(company.brand,this.dayIndex,id))
       const predecessor = this.world.products.find(
         candidate => candidate.id === product.predecessorProductId && candidate.companyId === company.id,
       )

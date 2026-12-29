@@ -8,7 +8,7 @@ export const allocationSchema=z.object({
  owner:z.string(),ref:z.string(),rate:z.number().min(0).max(1),amount:z.number().int().nonnegative()
 })
 export type Allocation=z.infer<typeof allocationSchema>
-export function allocate(p:Product,day:number,n:number,price:number,baseRate:number,channel?:SalesRecord['channel']){
+export function allocate(p:Product,day:number,n:number,price:number,baseRate:number,channel?:SalesRecord['channel'],partnerRate?:number){
  const rows:Allocation[]=[]
  const gross=n*price,tech=p.technicalPlan
  const add=(kind:Allocation['kind'],owner:string,ref:string,rate:number,amount=Math.floor(gross*rate))=>{
@@ -19,7 +19,7 @@ export function allocate(p:Product,day:number,n:number,price:number,baseRate:num
  if(channel&&shop&&shop.venture===channel.id)add('商店',shop.owner,shop.venture,shop.rate,channel.fee)
  if(tech?.consoleOwner)add('主机',tech.consoleOwner,tech.deviceId,tech.channelRate)
  if(!tech?.consoleOwner&&!tech?.store)add('公共渠道','','',baseRate,Math.round((n-(channel?.units??0))*price*baseRate))
- add('经销','','',Math.max(0,(p.partnerRate??0)-(tech?.consoleOwner?tech.channelRate:0)))
+ add('经销','','',Math.max(0,(partnerRate??p.partnerRate??0)-(tech?.consoleOwner?tech.channelRate:0)))
  return rows
 }
 // Round cumulative shares once. Successive partial refunds must exactly exhaust the original fee.

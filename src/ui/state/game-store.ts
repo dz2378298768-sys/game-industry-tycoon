@@ -158,7 +158,8 @@ interface GameStore {
   }): { error?: string }
   advanceProjectPhase(projectId: string): ActionResult
   startDevelopment(projectId: string): ActionResult
-  launchProject(projectId: string, launchPriceCents?: number, launchPlatformId?: string,region?:string,publisherId?:string): ActionResult
+  launchProject(projectId: string, launchPriceCents?: number, launchPlatformId?: string,region?:string,publisherId?:string,markets?:string[]): ActionResult
+  buildDistribution(market: string): ActionResult
   replaceRetiredProjectPlatform(projectId: string, platformId: string): ActionResult
   toggleProjectPause(projectId: string): ActionResult
   topUpBudget(projectId: string, amountCents: number, reason: string): BudgetActionResult
@@ -423,10 +424,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     return { success: result.success, message: result.message }
   },
 
-  launchProject(projectId, launchPriceCents, launchPlatformId,region,publisherId) {
+  launchProject(projectId, launchPriceCents, launchPlatformId,region,publisherId,markets) {
     const gw = get().game
     if (!gw) return { success: false, message: t('error.noCompany') }
-    const result = gw.launchProject(projectId, launchPriceCents, launchPlatformId,region,publisherId)
+    const result = gw.launchProject(projectId, launchPriceCents, launchPlatformId,region,publisherId,markets)
     if (!result.success) {
       get().refresh()
       const message = localizeError(result.errorCode, result.message)
@@ -452,6 +453,16 @@ export const useGameStore = create<GameStore>((set, get) => ({
     get().refresh()
     get().toast(t('project.launch.success'), 'success')
     return { success: true }
+  },
+
+  buildDistribution(market) {
+    const gw = get().game
+    if (!gw) return { success: false, message: t('error.noCompany') }
+    const built = gw.buildDistribution(market)
+    get().refresh()
+    const message = built ? '渠道已开工，30 天后可用' : '暂时无法自建渠道，请核对工作室状态、市场是否开放与可用现金。'
+    get().toast(message, built ? 'success' : 'error')
+    return built ? { success: true, message } : { success: false, message }
   },
 
   setDeliveryLaunchPlan(projectId, plan) {

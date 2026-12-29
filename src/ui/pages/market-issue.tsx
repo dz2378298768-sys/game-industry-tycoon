@@ -13,6 +13,7 @@ import { defaultDesignOptions, defaultDesignQuality, resolveReleaseDesign } from
 import { pitches, signature } from '@content/creative-direction'
 import { quoteDevelopment, developmentBaselineCents, estimateSoloReleaseQuality } from '@simulation/systems/development-plan'
 import {PlatformReference} from './industry-desk'
+import {ChannelDesk} from './channel-desk'
 import regions from '@content/market_regions.json'
 
 export function MarketIssue({go}:{go:(route:string,id?:string)=>void}) {
@@ -87,5 +88,6 @@ export function MarketIssue({go}:{go:(route:string,id?:string)=>void}) {
       {rivals.map(x=><p key={x.id}><b>{x.name}</b><br/>{content.genres.find(g=>g.id===x.genreId)?.displayNameZh} · 挂牌 ${((x.pricePerUnitCents??x.launchPriceCents??0)/100).toFixed(2)}</p>)}
       <small>按今天开工、完工即发售估算。排序采用首日销量区间中点，按各自参考价扣除平台分成。回本只计开发成本，不含退款、工资和租金。新竞品可能改变结果。</small>
     </aside></div>
+    <ChannelDesk/>
   </div>
 }

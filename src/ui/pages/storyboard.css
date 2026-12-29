@@ -82,3 +82,12 @@
 .honor-toast b{color:#8a5a13}
 .history-book input{width:100%;max-width:320px;padding:3px 7px;margin:4px 0;font:inherit}
 .history-book [data-testid=chronicle-honors] ul{margin:4px 0;padding-left:20px}
+
+/* D-18 跨市场发行 · 多市场选择与分市场成交 */
+.market-choices{display:flex;flex-direction:column;gap:5px;margin:4px 0 8px}
+.market-choice{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 6px;border-left:3px solid transparent}
+.market-choice[data-picked="true"]{background:#fff6df;border-left-color:#ba4128}
+.market-choice small{font-size:12px;opacity:.85}
+.market-split{margin:6px 0;padding:4px 10px;border-left:4px solid #d69a35;background:#fff6df}
+.market-split b{display:block;margin-bottom:2px}
+.market-split p{margin:2px 0}

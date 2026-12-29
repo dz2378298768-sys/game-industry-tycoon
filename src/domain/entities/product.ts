@@ -17,6 +17,8 @@ export interface Product {
   sourceProjectId: string
   predecessorProductId?: string
   launchMarketId?: string
+  /** D-18：本作实际发行的市场与当地渠道。缺省时视为只在 launchMarketId 销售。 */
+  releaseMarkets?: import('@content/distribution').ReleaseMarket[]
   publisher?:import('@content/industry-network').Deal
   storefront?:import('@content/industry-network').Deal
   partnerRate?:number

@@ -16,6 +16,7 @@
 - **当前设计权威**：《游戏总体设计纲领》v1.0、《Game Industry Tycoon｜权威设计决策文档》v2.71.81；入口见 `docs/project/README.md`。
 - **工程基线（真实退出码核验）**：`npm ci`、`npm run typecheck`、`npm test`（159+ 测试文件 / 1,600+ 用例）、`npm run lint:check`（0 errors / 12 warnings）、`npm run build` 全为 0；`lint:check` 配置已放行中文文案中的全角空格。生产包仍有 >500 kB 分包告警，最慢单测约 190 s。
 - **存档**：动作与推进时间后 2.5 s 防抖自动保存，切标签或关页面时立即冲刷；开始页「继续上次存档」为主路径。
+- **P0-7 旧路径边界**：`createProject / topUpBudget / descopeProject / delayLaunch` 与 `hrb / budgetCapacityCents` 旧向导仅服务无 `openingScenario`、无 `developmentPlan` 的旧存档；新档统一走 `projectWork + developmentPlan` 现代创作工作台，领域层已拒绝现代项目调用旧命令（见 `legacy-path-boundary.test.ts`）。
 - **下方 §0–§13**：2026-11-19 的 M1.x 历史协作记录（32 测试文件、M2 冻结、四角色流程等），仅作史料，不代表当前状态；不要据此误判测试规模或脚本是否存在。
 
 ---

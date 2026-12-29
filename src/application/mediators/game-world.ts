@@ -2645,6 +2645,7 @@ export class GameWorld {
 
   // ----- Project -----
 
+  /** P0-7 旧路径：仅服务旧存档迁移与历史回归；新档统一走 createExecutionProject（projectWork + developmentPlan）。 */
   createProject(params: {
     name: string
     productName?: string
@@ -2890,6 +2891,7 @@ export class GameWorld {
    * - **不自动恢复**：isPaused / budgetExhausted / pausedDays 保持不变，
    *   玩家须显式执行 resumeProject（经 toggleProjectPause）后恢复。
    */
+  /** P0-7 旧路径：仅服务无 developmentPlan 的旧存档项目。 */
   topUpBudget(cmd: TopUpBudgetCmd): CommandOutcome<Project> {
     const guard = this.assertCompanyActive()
     if (!('id' in guard)) return guard
@@ -2977,6 +2979,7 @@ export class GameWorld {
    * 砍范围 descope（DESIGN-C-01 §3.3）。
    * 破产守卫（DESIGN-OI-21 §2.2）：破产公司仍允许 descope（自救手段）。
    */
+  /** P0-7 旧路径：仅服务无 developmentPlan 的旧存档项目。 */
   descopeProject(projectId: string, cutRatio: number): CommandOutcome<Project> {
     if (this.world.projects.some(project => project.id === projectId && project.developmentPlan)) {
       return { success: false, errorCode: 'PRJ_FIXED_DEVELOPMENT_COST' }
@@ -2998,9 +3001,12 @@ export class GameWorld {
    * 延期上市 delayLaunch（DESIGN-C-02 §3.3）。
    * 破产守卫（DESIGN-OI-21 §2.2）：破产公司仍允许延期（绝望操作）。
    */
+  /** P0-7 旧路径：仅服务无 developmentPlan 的旧存档项目。 */
   delayLaunch(projectId: string, extraDays: number): CommandOutcome<Project> {
     const company = this.getRawPlayerCompany()
     if (!company) return { success: false, errorCode: 'NO_COMPANY', message: '公司未找到' }
+    const target = this.world.projects.find((p) => p.id === projectId)
+    if (target?.developmentPlan) return { success: false, errorCode: 'PRJ_FIXED_DEVELOPMENT_COST' }
 
     const result = this.withProjects(() =>
       this.projects.delayLaunch({ projectId, extraDays, dayIndex: this.dayIndex }),

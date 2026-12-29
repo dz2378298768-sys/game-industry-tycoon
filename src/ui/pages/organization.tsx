@@ -30,11 +30,43 @@ export function OrganizationDesk({go}:{go:(route:string)=>void}){
  const update=(success:boolean,successText:string)=>apply({success,message:success?successText:'当前条件尚未满足，请检查人员、资金或在研任务。'})
  const prepare=(id:string)=>{const d=active.find(x=>x.id===id)!;setEditing(id);setType(d.type);setLeader(staff.some(e=>e.id===d.leader)?d.leader:'founder');setMember(staff.find(e=>e.id===d.members[0])?.id??'')}
  const vacant=active.filter(d=>departmentPeople(d).some(id=>!staff.some(e=>e.id===id)))
+ /** P2-1 部门缺员一键补齐：按专业匹配优先复用空闲员工，逐次交由领域命令校验占用/角色/现金；补不齐时如实说明原因。 */
+ const autoFill=()=>{
+  const used=new Set(active.flatMap(departmentPeople))
+  let filled=0
+  for(const d of vacant){
+   const spec=departmentSpec(d.type)
+   const ownValid=new Set(departmentPeople(d).filter(id=>id==='founder'||staff.some(e=>e.id===id)))
+   const pool=staff.filter(e=>!used.has(e.id)||ownValid.has(e.id))
+   const preferred=[...pool].sort((a,b)=>
+    Number(!!spec&&(spec.roles as readonly string[]).includes(b.role))-Number(!!spec&&(spec.roles as readonly string[]).includes(a.role)))
+   const keepLeader=d.leader==='founder'||staff.some(e=>e.id===d.leader)?d.leader:undefined
+   const keepMember=staff.find(e=>e.id===d.members[0])?.id
+   const leaders=keepLeader?[keepLeader]:['founder',...preferred.map(e=>e.id)]
+   const members=keepMember?[keepMember]:preferred.map(e=>e.id)
+   let done=false
+   for(const leader of leaders){
+    for(const member of members){
+     if(!member||leader===member)continue
+     if(game.configureDepartment(d.type,leader,member,d.id).success){
+      used.add(leader);used.add(member);filled++;done=true;break
+     }
+    }
+    if(done)break
+   }
+  }
+  const remaining=activeDepartments(company).filter(dept=>departmentPeople(dept).some(id=>!staff.some(e=>e.id===id))).length
+  setMessage(filled
+   ?'已自动补齐 '+filled+' 个部门'+(remaining?'；仍有 '+remaining+' 个部门缺少合适人选（缺人、专业不匹配或人员被项目占用）。':'。')
+   :'没有可自动补齐的空缺：请招聘员工、核对专业或等待在研项目结束。')
+  store.setSpeed('paused');store.refresh()
+ }
  const businessName=(b:Business)=>sectorName[b]
  return <article className="folio" data-testid="organization-desk">
    <header className="issue-head"><div><small>{company.name} · {sectorName[org.founder]}</small><h1>企业管理 · {stageNames[org.stage]}</h1><p>{org.businesses.map(businessName).join(' / ')}　·　已设 {active.length} 个部门　·　每月固定开支 {formatMoney(p.monthly)}</p></div></header>
    {!!vacant.length&&<div className="vacancy-strip"><b>人员空缺</b>
    {vacant.map(d=><button key={d.id} className="btn btn-secondary" onClick={()=>{show('部门与协作');prepare(d.id);setMessage('选择在职人员后保存调整。')}}>{departmentSpec(d.type)?.name} · 补位</button>)}
+   <button className="btn btn-secondary" data-testid="autofill-vacancies" onClick={autoFill}>一键补齐空缺</button>
    <button className="btn" onClick={()=>go('hire')}>招聘员工</button></div>}
    <nav className="flex-gap">{['企业晋升与业务','部门与协作','扩张评估',...(org.units.length?['集团经费']:[])].map(n=><button className={panel===n?'btn':'btn btn-secondary'} aria-pressed={panel===n} key={n} onClick={()=>{show(n);setMessage('')}}>{n}</button>)}<label title="主机断货、平台独占或入驻到期前一周、发行合约续作权窗口最后一周"><input type="checkbox" checked={store.pauseBusiness} onChange={e=>useGameStore.setState({pauseBusiness:e.target.checked})}/> 断货或合约临期时暂停</label></nav>
    {message&&<p role="status">{message}</p>}

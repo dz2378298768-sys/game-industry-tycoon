@@ -373,6 +373,7 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
   return (
     <div className="panel">
       <h2>{t('newProject.title')}</h2>
+      <p className="muted" data-testid="legacy-wizard-notice" role="note">旧存档兼容向导：以下 HRB 与预算容量仅用于继续早期存档的项目口径；新档统一使用现代创作工作台（projectWork / developmentPlan）。</p>
       {predecessor && <p>{t('newProject.sequelOf').replace('{name}', predecessor.name)}</p>}
       {/* 步骤指示器 1/2 */}
       <p className="muted" style={{ fontSize: 12 }} data-testid="wizard-step">{t('newProject.step').replace('{n}', String(step))}</p>

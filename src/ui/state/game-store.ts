@@ -385,6 +385,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
   createProject(params) {
     const gw = get().game
     if (!gw) return { error: t('error.noCompany') }
+    // P0-7：旧向导仅服务无 openingScenario 的旧存档；新档立项必须走现代创作工作台
+    if (gw.getPlayerCompany()?.openingScenario) {
+      const message = '新档请使用现代创作工作台立项（projectWork / developmentPlan）'
+      get().toast(message, 'error')
+      return { error: message }
+    }
     const outcome = gw.createProject(params)
     if (!outcome.success) {
       const message = localizeError(outcome.errorCode, outcome.message)

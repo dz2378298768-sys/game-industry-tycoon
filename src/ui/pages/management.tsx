@@ -80,7 +80,7 @@ export function Management({initial,grow,go}:{go:(r:string,id?:string)=>void;ini
    <span>{i+1}　{sectorName[b]}<small>{vacant?'人员空缺 · ':''}{metric(b)}</small></span>
    <span>{stats.orders} 次 · {money(stats.cost)}<small>其中补拨 {money(stats.extra)}</small></span>
    <span>{unit?'单位余款 '+money(unit.budget-unit.spent):'公司直接支付'}<small>{plan?'本周期已用 '+money(plan.spent)+' / '+money(plan.limit):'未设额度'}</small></span>
-   <span>{!plan?.enabled?'未启用':problem?advice:policies[b][Number(plan.wide)]![0]}<small title={plan?.status}>{plan?.enabled?plan.status:'点此设置策略'}</small></span><span>›</span>
+   <span data-testid={problem?'management-blocked':undefined} title={problem}>{!plan?.enabled?'未启用':problem?advice:policies[b][Number(plan.wide)]![0]}<small title={problem??plan?.status}>{plan?.enabled?(problem??plan.status):'点此设置策略'}</small></span><span>›</span>
   </button>
  })}
  <small>按上方顺序处理同日任务。统计从新版首次检查开始，支出含补拨。点击业务查看策略与下一步。</small>

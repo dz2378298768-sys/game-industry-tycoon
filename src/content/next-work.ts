@@ -37,12 +37,15 @@ export function nextWorks(p:Product,day:number,history:readonly Product[]=[]){
  const rollback=last??(requested?0:order[1]!)
  const choices=last!=null&&rows.length>0&&direction<0?[rollback,explore]:[explore,rollback]
  return choices.map(i=>{
+  if(i===last&&changed.length>1&&p.comparisonDesign){
+   return {options:[...p.comparisonDesign],reason:'撤回本次全部 '+changed.length+' 项改动',title:'恢复上作玩法',cost:'保留本作题材与设备设置',slot:i}
+  }
   const options=flip(i),adding=options[i]!.endsWith('advanced')
   const label=(o:string[])=>labelsFor(genre,o)[i]==='无'?'关闭'+RELEASE_DESIGNS[genre]!.innovation[1]:labelsFor(genre,o)[i]!
   const undo=i===last
   const reason=!rows.length?'创作灵感 · 样本少':
    !p.predecessorProductId&&negative&&i===0?negative.name+'更期待':
-   undo?(negative&&changed.length===1?negative.name+'偏爱原方案':'回试旧设计'):
+   undo?(negative&&changed.length===1?negative.name+'偏爱原方案':'撤回这一项改动'):
    positive&&last!=null&&changed.length===1?'保留'+positive.name+'喜欢的变化':tried.has(options.join())?'重试熟悉的搭配':'试试新搭配'
   const cost=adding?risks[genre]![i]:'放弃「'+label(a)+'」'
   return {options,reason,title:label(options),cost,slot:i}

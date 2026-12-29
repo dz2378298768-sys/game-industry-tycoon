@@ -42,7 +42,7 @@ export function resolveReleaseDesign(genreId: string, options: readonly string[]
     workloadMultiplier: (100 + extra) / 100,
     gameplayBonus: options[0] === 'core-advanced' ? 4 : 0,
     contentBonus: options[1] === 'structure-advanced' ? 4 : 0,
-    artBonus: options[2] === 'focus-advanced' ? 4 : 0,
+    artBonus: 0,
     innovationBonus: options[3] === 'innovation-advanced' ? 8 : 0,
   }
 }

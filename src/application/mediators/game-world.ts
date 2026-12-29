@@ -1,7 +1,8 @@
+import {projectWork} from '@content/project-work'
 import {trendChoice} from '@content/industry-history'
-import {sceneWork,question} from '@content/storyboard'
+import {question} from '@content/storyboard'
 import {publishReview,wordOfMouth} from '@content/product-critics'
-import {STACK_VERSION,capability,deviceTargets,targetDevice,defaultDevice,versionSnapshot,baseSnapshot,engineChoices,technicalPlan,stackWork,requestedCapabilities,presentationChoices,type Presentation,type TechnicalPlan,type EngineSnapshot} from '@content/platform-tech'
+import {STACK_VERSION,capability,deviceTargets,targetDevice,defaultDevice,versionSnapshot,baseSnapshot,engineChoices,technicalPlan,requestedCapabilities,presentationChoices,type Presentation,type TechnicalPlan,type EngineSnapshot} from '@content/platform-tech'
 import {effect,audit,operations} from '@content/capital'
 import {runOffice} from '@content/office'
 import {resolveRivals,willingness,strategicPitch,recordPitch} from '@content/rivalry'
@@ -14,7 +15,7 @@ import {settleHistory,pitch,migration} from '@content/chronicle'
 import {settleLegacy,spotlight,valid,measure,lastDay,effects,newLegacy,themes} from '@content/legacy'
 import {signature,verifyPrototypes,assets,directions,projectHistory,done as invention} from '@content/innovation'
 import {newLab, engineering, engineTools, buyerProfile, marketTool, marketRate, term, labTotals, engineStrategy, engineStrategies, engineResearchStaff, type EngineStrategy} from '@content/engine-business'
-import {gameplayName,advancedFor,discovery,discoveries,studyQuote,researchScale,hasTheme} from '@content/company-research'
+import {gameplayName,advancedFor,discovery,discoveries,studyQuote,hasTheme} from '@content/company-research'
 import {themes as gameThemes,themeOf} from '@content/theme-market'
 import { createEmptyWorld, type WorldState } from '@simulation/services/world-state'
 import { GameCalendar } from '@simulation/services/game-calendar'
@@ -99,7 +100,7 @@ import {
 } from '@content/queries'
 import { completionRatio, isQaComplete } from '@simulation/systems/project-progress'
 import { developmentBaselineCents, quoteDevelopment } from '@simulation/systems/development-plan'
-import { scopeFor,prototypeChoice,productionExperience } from '@content/production-scope'
+import { scopeFor,prototypeChoice } from '@content/production-scope'
 import { referencePriceCents, platformAvailability,platformMarketShare,platformInstallBaseUnits } from '@content/c1-content'
 import { resolveReleaseDesign } from '@content/release-design'
 import { isTerminalProjectPhase } from '@simulation/systems/phase-rules'
@@ -1249,7 +1250,7 @@ export class GameWorld {
     return true
   }
 
-  estimateOpeningSales(genreId: string, platformId: string, segmentIds: string[], estimate?: { marketId?:string;releaseDay: number; projectedQuality: number; techId?:string; themeId?: string; predecessorProductId?:string; designOptionIds?: string[]; priceCents?: number;deviceId?:string;publisherId?:string;network?:TechnicalPlan }) {
+  estimateOpeningSales(genreId: string, platformId: string, segmentIds: string[], estimate?: { excludeProductId?:string;marketId?:string;releaseDay: number; projectedQuality: number; techId?:string; themeId?: string; predecessorProductId?:string; designOptionIds?: string[]; priceCents?: number;deviceId?:string;publisherId?:string;network?:TechnicalPlan }) {
     const company = this.getPlayerCompany()
     if (!company?.startingMarketId || !platformId || segmentIds.length === 0) return null
     const market=estimate?.marketId??company.startingMarketId
@@ -1965,8 +1966,7 @@ export class GameWorld {
         if(shop){stack.store=shop.id;stack.ecosystemId=shop.id;stack.serviceTier=shop.tier}
         if(hw||shop)stack.networkLabel=[hw?.name,shop?.name].filter(Boolean).join(' / ')
       }
-      const experience=stack?productionExperience(this.world.products,company.id,params.genreId,stack.deviceId,this.dayIndex).factor:1
-      const multiplier=sceneWork(params.themeId,params.designOptionIds)*design.workloadMultiplier*researchScale(params.genreId,params.techId)*stackWork(params.genreId,stack)*experience*taskBonus(company,'game',this.dayIndex)
+      const multiplier=projectWork(company,this.world.products,this.dayIndex,params.genreId,params.themeId,params.designOptionIds,design.workloadMultiplier,stack,params.techId)
       const staff=staffForBusiness(company,this.world.employees,'game')
       if(!canOperate(company,'game')&&!staff.length)return {success:false,message:'原型制作需要未被占用的游戏制作人员。'}
       const scope=scopeFor(multiplier,params.extensions??[],dayIndexToGregorian(this.dayIndex).year,staff,!!company.studioEstablished)
@@ -2740,7 +2740,7 @@ export class GameWorld {
     released.firstSellingDay=this.dayIndex+1
     if (before?.developmentPlan && launchPriceCents && released.supportedPlatformIds[0]) {
       const prediction = this.estimateOpeningSales(released.genreId, released.supportedPlatformIds[0], released.audienceSegmentIds, {
-        ...(market?{marketId:market}:{}),releaseDay:this.dayIndex, projectedQuality:released.finalQualityScore, priceCents:launchPriceCents,...(released.technicalPlan?{deviceId:released.technicalPlan.deviceId,network:released.technicalPlan}:{}),...(publisherId?{publisherId}:{}),
+        excludeProductId:released.id,...(market?{marketId:market}:{}),releaseDay:this.dayIndex, projectedQuality:released.finalQualityScore, priceCents:launchPriceCents,...(released.technicalPlan?{deviceId:released.technicalPlan.deviceId,network:released.technicalPlan}:{}),...(publisherId?{publisherId}:{}),
         ...(released.techId ? {techId:released.techId} : {}),
         ...(released.themeId ? {themeId:released.themeId} : {}),
         ...(released.predecessorProductId ? {predecessorProductId:released.predecessorProductId} : {}),

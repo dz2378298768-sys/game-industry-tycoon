@@ -10,6 +10,7 @@ export interface Product {
   id: string
   sceneVersion?:number
   launchSamples?:Record<string,Record<string,number>>
+  referenceScope?:{market:string;device:string}
   comparisonDesign?:string[]
   sourceProjectId: string
   predecessorProductId?: string

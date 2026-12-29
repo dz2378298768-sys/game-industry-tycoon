@@ -1,3 +1,4 @@
+import {recentOriginals} from '@content/series-history'
 import {inheritedTrust,backing} from '@content/following'
 import {capitalReach} from '@content/capital'
 import {rivalReach} from '@content/rivalry'
@@ -164,7 +165,17 @@ export class MarketSimulationService {
   simulateDailySales(world: WorldState, dayIndex: number): WorldState {
     this.warnings = []
     if (this.deps.demandMode === true) {
-      return this.simulateDailySalesWithDemand(world, dayIndex)
+      const settled=this.simulateDailySalesWithDemand(world, dayIndex)
+      // Settle even days with no demand. Keep zeros distinct from missing old saves.
+      let changed=false
+      const products=settled.products.map(product=>{
+        if(product.sceneVersion!==2)return product
+        const age=dayIndex-product.launchDay
+        if((age!==1&&age!==7)||product.launchSamples?.[age])return product
+        changed=true
+        return {...product,launchSamples:{...product.launchSamples,[age]:{...product.tradedByScope}}}
+      })
+      return changed?{...settled,products}:settled
     }
 
     const sortedProducts = [...world.products].sort((a, b) => {
@@ -487,9 +498,6 @@ export class MarketSimulationService {
         salesByPeriod: [...product.salesByPeriod, ...records],
         ...(modern?{tradedByScope:traded.get(product.id)!}:{}),
         awarenessByScope: awarenessScope,
-        ...(modern&&product.sceneVersion===2&&[1,7].includes(dayIndex-product.launchDay)?{
-          launchSamples:{...product.launchSamples,[dayIndex-product.launchDay]:{...traded.get(product.id)}}
-        }:{}),
         awarenessByMarket: awareness,
         version: product.version + 1,
         updatedAt: dayIndex,
@@ -543,7 +551,7 @@ export class MarketSimulationService {
 
   estimateOpeningSales(world: WorldState, params: {
     companyId: string; marketId: string; partnerRate?:number;network?:import('@content/platform-tech').TechnicalPlan;selfHosted?:boolean;distributionBoost?:number;genreId: string; platformId: string; segmentIds: string[]
-    releaseDay?: number; projectedQuality?: number; techId?:string; themeId?:string; predecessorProductId?:string; designOptionIds?: string[]; priceCents?: number
+    excludeProductId?:string;releaseDay?: number; projectedQuality?: number; techId?:string; themeId?:string; predecessorProductId?:string; designOptionIds?: string[]; priceCents?: number
   }) {
     const dayIndex = params.releaseDay ?? world.currentDayIndex
     const scopes = buildDemandScopesForDay({
@@ -582,9 +590,9 @@ export class MarketSimulationService {
       product.supportedPlatformIds.includes(params.platformId) &&
       (!product.launchMarketId || product.launchMarketId === params.marketId) &&
       scopeIds.some(id => product.awarenessByScope[id] !== undefined)).length
-    const response=params.themeId ? reception(world.products,params.marketId,dayIndex,params.genreId,params.themeId,params.designOptionIds??[],params.predecessorProductId,params.techId) : undefined
+    const response=params.themeId ? reception(world.products.filter(p=>p.id!==params.excludeProductId),params.marketId,dayIndex,params.genreId,params.themeId,params.designOptionIds??[],params.predecessorProductId,params.techId) : undefined
     if(response&&company.following&&params.predecessorProductId){
-      const prior=world.products.find(p=>p.companyId===company.id&&p.id===params.predecessorProductId)
+      const [prior]=recentOriginals(world.products,params.predecessorProductId,params.excludeProductId,dayIndex)
       if(prior){
         const carry=inheritedTrust(company,world.products,prior,params.marketId,params.platformId,[...params.segmentIds],dayIndex)
         response.points+=(carry??response.loyalty)-response.loyalty

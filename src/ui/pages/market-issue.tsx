@@ -1,4 +1,5 @@
-import {deviceTargets,defaultDevice,STACK_VERSION,technicalPlan,baseSnapshot,stackWork} from '@content/platform-tech'
+import {projectWork} from '@content/project-work'
+import {deviceTargets,defaultDevice,STACK_VERSION,technicalPlan,baseSnapshot,stackQuality} from '@content/platform-tech'
 import {tradeUnit} from '@content/audience-economy'
 import {MARKET_PROFILE} from '@content/market-inputs'
 import {hasTheme} from '@content/company-research'
@@ -37,13 +38,16 @@ export function MarketIssue({go}:{go:(route:string,id?:string)=>void}) {
     const options = feature ? signature(g.id) : defaultDesignOptions()
     const design = resolveReleaseDesign(g.id,options)!
     const stack=company&&device?technicalPlan(company,device,baseSnapshot(company,device)):undefined
-    const plan = quoteDevelopment(design.workloadMultiplier*stackWork(g.id,stack))
+    const plan = quoteDevelopment(projectWork(company,game.world.products,dayIndex,g.id,themeId,options,design.workloadMultiplier,stack))
+    const quality=defaultDesignQuality(design)
+    const additions=stackQuality(g.id,stack)
+    for(const key of Object.keys(additions) as (keyof typeof additions)[])quality[key]=Math.min(100,quality[key]+additions[key])
     const cost = developmentBaselineCents(plan)
     const releaseDay = dayIndex + plan.estimatedDays
     const quote = game.estimateOpeningSales(g.id,platform.id,[segment.id],{
-      releaseDay,...(device?{deviceId:device.id}:{}), projectedQuality:estimateSoloReleaseQuality(plan, defaultDesignQuality(design)), designOptionIds: options,themeId,
+      releaseDay,...(device?{deviceId:device.id,...(stack?{network:stack}:{})}:{}), projectedQuality:estimateSoloReleaseQuality(plan,quality), designOptionIds: options,themeId,
     })
-    const fit = Math.round(audienceFit(g.id,segment.id,options,quote?.response)*100)
+    const fit = Math.round(audienceFit(g.id,segment.id,options,quote?.response,undefined,themeId)*100)
     return {g,quote,fit,cost,releaseDay,score:quote ? (quote.low+quote.high)*quote.netUnit/cost : -1}
   }).sort((a,b)=>b.score-a.score || b.fit-a.fit)
   const lead = rows[0]!
@@ -62,7 +66,7 @@ export function MarketIssue({go}:{go:(route:string,id?:string)=>void}) {
       const r=reception(game.world.products,company?.startingMarketId??'',dayIndex,'',x.id,[])!
       return <button key={x.id} aria-pressed={x.id===themeId} onClick={()=>setTheme(x.id)}>{x.name} {r.wave>0?'升温':r.wave<0?'降温':'平稳'}</button>
     })}</div>
-    <small>热度每 120 天变化。重性价比的玩家遇到高价容易观望，爱好者更愿为独特玩法买单。当前有 {rivals.filter(p=>dayIndex-p.launchDay<=28).length} 款近四周竞品，同题材扎堆会引起疲劳。</small>
+    <small>按基础引擎、无扩展、完工当天发售估算，次日开始结算。热度每 120 天变化。重性价比的玩家遇到高价容易观望，爱好者更愿为独特玩法买单。当前有 {rivals.filter(p=>dayIndex-p.launchDay<=28).length} 款近四周竞品，同题材扎堆会引起疲劳。</small>
     <div className="spread">
     <section>
     <h3>按首日预计回本比例排序</h3>
@@ -70,7 +74,7 @@ export function MarketIssue({go}:{go:(route:string,id?:string)=>void}) {
       onClick={()=>go('newProject',[g.id,platform.id,segment.id,Number(feature),themeId,device?.id??''].join('|'))}>
       <span><b>{g.displayNameZh}</b><small>{feature?pitches[g.id]![0]:'基础玩法'}</small></span>
       <span>{fit>=75?'很有吸引力':fit>=50?'值得一试':'受众较窄'}</span>
-      <span>{quote?quote.low+'–'+quote.high+' '+unit:'无法估算'}<small>{formatDay(releaseDay)} 首日</small></span>
+      <span>{quote?quote.low+'–'+quote.high+' '+unit:'无法估算'}<small>完工 {formatDay(releaseDay)} · 首日 {formatDay(releaseDay+1)}</small></span>
       <span>{formatMoney(cost)}<small>{quote && quote.netUnit>0 ? Math.ceil(cost/quote.netUnit)+unit+'回本':'平台不可用'}</small></span>
       <strong>立项 →</strong>
     </button>)}

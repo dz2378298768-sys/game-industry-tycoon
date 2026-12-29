@@ -1,3 +1,4 @@
+import {recentOriginals} from './series-history'
 import {wordOfMouth} from './product-critics'
 import {advancedThemes, origin} from './company-research'
 import {sceneFit} from './storyboard'
@@ -20,8 +21,7 @@ export const unitsOf=(p:Product)=>p.salesByPeriod.reduce((sum,r)=>sum+r.grossUni
 export function reception(products:readonly Product[], market:string, day:number, genre:string, themeId:string, options:readonly string[], previousId?:string,techId?:string) {
   const theme=themeOf(themeId)
   if (!theme) return undefined
-  const previous=products.find(p=>p.id===previousId)
-  const older=previous?.predecessorProductId?products.find(p=>p.id===previous.predecessorProductId&&p.companyId===previous.companyId):undefined
+  const [previous,older]=recentOriginals(products,previousId,undefined,day)
   const comparable=(p?:Product)=>!!p?.designOptionIds?.length&&p.genreId===genre&&p.designOptionIds.length===options.length
   const local=products.filter(p=>p.launchMarketId===market && day>=p.launchDay && day-p.launchDay<180)
   const similar=local.filter(p=>p.themeId===themeId)

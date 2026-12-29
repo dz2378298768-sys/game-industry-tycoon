@@ -40,7 +40,7 @@ it.each(Object.keys(RELEASE_DESIGNS).flatMap(genre=>modes.map(mode=>({genre,mode
    const ideas=nextWorks(w,w.launchDay+7,owned())
    expect(ideas.length).toBe(2)
    if(genre==='racing'&&!link&&i===0)expect(ideas.some(x=>x.title==='车手对抗')).toBe(true)
-   const tiny=nextWorks({...w,launchSamples:{},tradedByScope:{['north_america:'+device.bucket+':arcade_enthusiasts']:4}},w.launchDay+1)
+   const tiny=nextWorks({...w,launchSamples:{1:{['north_america:'+device.bucket+':arcade_enthusiasts']:4}}},w.launchDay+1)
    expect(tiny.map(x=>x.reason)).toEqual(['创作灵感 · 样本少','创作灵感 · 样本少'])
    for(const idea of ideas)expect(idea.options.filter((v,k)=>v!==options[k])).toHaveLength(1)
    expect(nextWorks({...w,tradedByScope:{},launchSamples:{}},w.launchDay+7)).toEqual([])

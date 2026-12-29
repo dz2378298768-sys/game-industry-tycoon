@@ -40,6 +40,25 @@ const settings:Record<string,Setting>={
  myth:['星图残缺','按已知次序点亮星图','倒序点亮隐藏路线，出错全部熄灭',4],
  steam:['列车燃料不足','烧煤保住当前速度','封存煤炭换奖励，减速后更难追赶',5]
 }
+// In each setting the same control trades a safety net for a constraint.
+const situation:Record<string,Pair>={
+ robots:['停下来散热后再行动','过热会中断当前动作'],
+ space:['沿补氧点分段前进','氧气耗尽前必须完成目标'],
+ street:['绕行未封锁的街区','封街前必须抵达路口'],
+ ruins:['标记已走过的石门','每过一门就重排出口'],
+ ocean:['等退潮再通过','涨潮时会被推回上一处'],
+ west:['逐站补给再出发','错过末班车就失去补给'],
+ animals:['原地等待掉队幼兽','全队到齐才算过关'],
+ mystery:['开灯寻找隐藏线索','灯灭后只能凭记忆行动'],
+ scrap:['拆旧件可再修复一次','零件用完无法重试'],
+ cyber:['分批将货物藏好','失手会丢掉未藏好的货物'],
+ orbit:['用燃料稳定位置','下一轮目标随轨道移动'],
+ wild:['先把同伴送到高处','水位升高会封住低地'],
+ clock:['每轮保存一条记忆','天亮时局面重置'],
+ abyss:['跟随亮起的航标','暗流会把目标带离航标'],
+ myth:['按星图标记行动','走错顺序会熄灭星图'],
+ steam:['中途停车补煤','每次加速都要消耗煤炭']
+}
 export function board(genre:string,theme:string,options:readonly string[]){
  const scene=scenes[genre]??scenes.action!
  const [danger,safe,risk]=settings[theme]??settings.robots!
@@ -53,15 +72,35 @@ export function board(genre:string,theme:string,options:readonly string[]){
  sports:['使用固定赛制','自选赛制，纪录难以直接比较'],
  puzzle:['不限步，允许反复尝试','步数用尽重来，先规划再动手']
  }
+ const base=ruleBook[genre]??[safe,risk]
+ const constraint=situation[theme]??situation.robots!
  const pair:Pair=theme==='street'&&genre==='racing'?['统一车型，沿主路绕行','轻车赶在封路前抄近道，重车走主路']:
- theme==='scrap'&&genre==='action'?[safe,risk]:theme==='scrap'&&genre==='racing'?['统一耐久履带，入站维修','轻车拆甲提速，重车保留护甲']:theme==='scrap'&&genre==='simulation'?['固定订单，保留备用机','临时急单，拆掉备用机赶工']:theme==='scrap'&&genre==='puzzle'?['不限步，反复拼接备用件','保住备用件，用有限步数旋转残骸']:ruleBook[genre]??[safe,risk]
+ theme==='scrap'&&genre==='action'?[safe,risk]:theme==='scrap'&&genre==='racing'?['统一耐久履带，入站维修','轻车拆甲提速，重车保留护甲']:theme==='scrap'&&genre==='simulation'?['固定订单，保留备用机','临时急单，拆掉备用机赶工']:theme==='scrap'&&genre==='puzzle'?['不限步，反复拼接备用件','保住备用件，用有限步数旋转残骸']:[base[0]+'，'+constraint[0],base[1]+'，'+constraint[1]]
  const flags=options.map(x=>x.endsWith('-advanced')?1:0)
  const core=flags[0]??0,structure=flags[1]??0,focus=flags[2]??0,risky=flags[3]??0
+ const challenge=challengeFor(theme,options)
+ if(challenge)pair[1]+=' · '+challenge[1]
  return {scene,core,structure,risky,danger,pair,move:scene.actions[core]!,goal:scene.goals[structure]!,focus:scene.cost[focus]!,rule:pair[risky]!}
+}
+// Different constraints stress different parts of the design. Only the matching
+// optional combination incurs this extra work and preference adjustment.
+const challenge:Record<string,[number,string,string]>={
+ robots:[0,'爆发操作更容易过热','arcade_enthusiasts'],space:[1,'跨段需要管理氧气','pc_gamers'],
+ street:[0,'封路前抢先行动','arcade_enthusiasts'],ruins:[1,'跨段记住石门次序','home_players'],
+ ocean:[2,'配合潮汐把握时机','arcade_enthusiasts'],west:[1,'连续赶车要安排补给','pc_gamers'],
+ animals:[0,'同时照看掉队同伴','home_players'],mystery:[2,'靠记忆还原暗处线索','pc_gamers'],
+ scrap:[2,'分配有限零件','pc_gamers'],cyber:[0,'带货穿越路障','arcade_enthusiasts'],
+ orbit:[1,'跨段追踪移动目标','pc_gamers'],wild:[0,'抢在水位上涨前撤离','arcade_enthusiasts'],
+ clock:[1,'跨轮保留记忆','home_players'],abyss:[2,'预判暗流方向','pc_gamers'],
+ myth:[2,'记住星图顺序','home_players'],steam:[0,'加速时控制煤耗','pc_gamers']
+}
+export function challengeFor(theme:string|undefined,options?:readonly string[]){
+ const row=theme&&challenge[theme]
+ return row&&options?.[3]==='innovation-advanced'&&options[row[0]]?.endsWith('advanced')?row:undefined
 }
 export function sceneWork(theme?:string,opts?:readonly string[]){
  const setting=theme&&settings[theme]
- return setting?1+(setting[3]+(opts?.[3]==='innovation-advanced'?Math.min(4,setting[3]):0))/100:1
+ return setting?1+(setting[3]+(challengeFor(theme,opts)?3:0)+(opts?.[3]==='innovation-advanced'?Math.min(4,setting[3]):0))/100:1
 }
 export function sceneFit(theme:string|undefined,segment:string,opts?:readonly string[]){
  if(!theme||!settings[theme])return 0
@@ -70,7 +109,8 @@ export function sceneFit(theme:string|undefined,segment:string,opts?:readonly st
  const complexity=segment==='pc_gamers'||segment==='home_players'
  const puzzle=['clock','myth','ruins','orbit','mystery'].includes(theme)
  const match=puzzle?complexity:pressure
- return (risk?1:-1)*(match?.045:-.035)
+ const extra=challengeFor(theme,opts)
+ return (risk?1:-1)*(match?.045:-.035)+(extra?(extra[2]===segment?.04:segment==='casual_players'?-.035:-.01):0)
 }
 export function names(genre:string,options:readonly string[]){
  const labels=getReleaseDesignLabels(genre,'zh-CN')

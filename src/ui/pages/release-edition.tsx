@@ -166,8 +166,8 @@ export function ReleaseEdition({g,go,recap:reviewPage=false}:{g:Product;go:Go;re
      <b>{company?.notebook?.entries[g.sourceProjectId]?.question??'买家喜欢这次的改变吗？'}</b>
      {lead?<>{reactions.map(row=><div key={row.key}><strong>{stamp} · {row.name}　{print(row.count)} {unit}</strong>　{row.comment}</div>)}
      {recognized&&<div>系列特色 · {recognized.name}连续两作偏爱「{labels[0]}」。</div>}
-     <small>按成交群体模拟偏好，不能单独解释销量。{parent&&parent.launchPriceCents!==g.launchPriceCents?'两作售价不同。':''}</small></>:<div>还没有成交，先查价格和渠道覆盖。</div>}
-     <div>{parent&&<>系列对照 · {comparable?(key===7?'首周':'首日')+' '+print(openingUnits(parent,key))+' → '+print(openingUnits(g,key))+' '+unit:'地区或设备不同，分开看成交。'}
+     <small>按成交群体模拟偏好，不能单独解释销量。{parent&&parent.launchPriceCents!==g.launchPriceCents?'两作售价不同。':''}</small></>:<div>{!g.launchSamples?.[key]?'本期没有分群记录，不借用其他时段的反馈。':key===7?'首周没有成交，先查价格和渠道覆盖。':'首日没有成交，可等首周再看。'}</div>}
+     <div>{parent&&<>系列对照 · {comparable?(key===7?'首周':'首日')+' '+print(openingUnits(parent,key))+' → '+print(openingUnits(g,key))+' '+unit:'地区或设备不同，只看本市场，不比较两作成交。'}
      {comparable&&oldOpinion!=null&&opinion!=null&&sample!==g?'　口碑 '+oldOpinion+' → '+opinion:''}　</>}
      {margin!=null&&<span title="同期作品实收减原开发费，不含固定开销和后续改进">{key===7?'首周':'首日'}{margin<0?'未收回 ':'结余 '}{cash(Math.abs(margin))}</span>}</div>
      {rival&&age>=7&&<div>同期同类 · 《{rival.name}》首周{print(openingUnits(rival))} {unit}，{openingUnits(rival)>openingUnits(g)?'领先你':openingUnits(rival)===openingUnits(g)?'双方差距':'落后你'} {print(Math.abs(openingUnits(rival)-openingUnits(g)))} {unit}</div>}

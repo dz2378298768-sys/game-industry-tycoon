@@ -1,4 +1,5 @@
-import {sceneFit,board} from './storyboard'
+import {recentOriginals} from './series-history'
+import {sceneFit,board,challengeFor} from './storyboard'
 import type {Product} from '@domain/entities/product'
 import {getConsumerSegment,yearOfDay} from './queries'
 import {discovery} from './company-research'
@@ -27,9 +28,9 @@ export function judge(g:Product,products:Product[]):PressArchive{
  const peers=products.filter(p=>p.launchDay<g.launchDay && g.launchDay-p.launchDay<=730 && p.genreId===g.genreId)
  const grade=(p:Product)=>(p.qualityProfile.gameplay+p.qualityProfile.content+p.qualityProfile.art+p.qualityProfile.technical+p.qualityProfile.innovation)/5
  const bar=Math.round((3*60+peers.reduce((s,p)=>s+grade(p),0))/(3+peers.length))
- const prior=g.predecessorProductId?products.find(p=>p.id===g.predecessorProductId):undefined
+ const [prior,older]=recentOriginals(products,g.predecessorProductId,g.id,g.launchDay)
  const previousContent=prior?.genreId===g.genreId?prior?.press?.values[3]:undefined
- const copies=peers.filter(p=>p.id!==prior?.id&&p.id!==prior?.predecessorProductId&&p.techId===g.techId && p.designOptionIds?.join()===choices.join()).length
+ const copies=peers.filter(p=>p.id!==prior?.id&&p.id!==older?.id&&p.techId===g.techId && p.designOptionIds?.join()===choices.join()).length
  const novel=bound(q.innovation+(tech?6:0)-Math.min(24,copies*6))
  const design=bound(.5*(q.gameplay+q.content)+(g.reception?.fit??0)-Math.max(0,Math.abs(q.gameplay-q.content)-8)*.45)
  const techQuality=bound((q.art+q.technical+g.finalQualityScore)/3-g.defectLevel*.55)
@@ -55,6 +56,9 @@ export function judge(g:Product,products:Product[]):PressArchive{
 }
 export function publishReview(g:Product,all:Product[]){
  const prior=all.find(p=>p.id===g.predecessorProductId)
+ if(g.sceneVersion===2&&prior){
+   g.referenceScope={market:prior.launchMarketId??'',device:prior.technicalPlan?.deviceId??prior.supportedPlatformIds[0]??''}
+ }
  if(g.sceneVersion===2&&prior?.sceneVersion===2&&prior.genreId===g.genreId&&prior.themeId===g.themeId&&prior.designOptionIds?.length===4)g.comparisonDesign=[...prior.designOptionIds]
  g.originalStudio=g.companyId
  g.press=judge(g,all)
@@ -86,12 +90,18 @@ export function preference(g:Product,id:string,slot?:number){
    !other&&g.predecessorProductId&&slot==null?'前作缺少同题材的可比记录，仅看本作口碑。':
    !direction?current+'与'+previous+'的偏好接近。':
    (direction>0?'更喜欢'+current:'更偏爱'+previous+'，'+current+'吸引力较弱')+(combo?'，'+(direction>0?pair[3]:pair[4]):'')+'。'
- return {direction,message,changed}
+ const ref=g.referenceScope
+ const moved=ref&&(ref.market!==g.launchMarketId||ref.device!==(g.technicalPlan?.deviceId??g.supportedPlatformIds[0]))
+ const extra=challengeFor(g.themeId,active)
+ const challenge=extra&&slot==null&&(!other||changed.some(i=>i===3||i===extra[0]))?' 本作要'+extra[1]+'。':''
+ const context=moved?'市场或设备已变，仅推演本次买家偏好。':g.predecessorProductId&&!ref?'仅按本作买家偏好推演。':''
+ return {direction,message:context+message+challenge,changed}
 }
 export function launchView(g:Product,day:number){
  const period=day-g.launchDay>=7?7:1
  const sample=g.launchSamples?.[period]
- return sample?{...g,tradedByScope:sample}:g
+ if(g.sceneVersion!==2)return g
+ return {...g,tradedByScope:sample??{}}
 }
 
 /** Only realized paid transactions contribute to the simulated audience sample. */

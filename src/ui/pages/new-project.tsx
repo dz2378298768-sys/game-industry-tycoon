@@ -1,11 +1,12 @@
+import {projectWork} from '@content/project-work'
 import {CashWindow} from './cash-window'
 import {scopeFor,extensions,productionExperience} from '@content/production-scope'
 import {staffForBusiness,taskBonus,canOperate} from '@content/organization'
 import {responseGroups} from '@content/product-critics'
-import {board,sceneWork,question,names,type Notebook} from '@content/storyboard'
+import {board,question,names,type Notebook} from '@content/storyboard'
 import {Panels} from './storyboard'
 import {wordOfMouth} from '@content/product-critics'
-import {gameplayName,hasTheme,discovery,researchQuality,researchScale,origin} from '@content/company-research'
+import {gameplayName,hasTheme,discovery,researchQuality,origin} from '@content/company-research'
 import {sequelName} from '@content/following'
 import {Jacket,brief,ideaFor,nextIdeas} from './game-jacket'
 import {allThemes,reception} from '@content/theme-market'
@@ -19,7 +20,7 @@ import {engineTools} from '@content/engine-business'
 import React, { useState } from 'react'
 import { useGameStore, t, formatMoney, formatDay, getI18nLocale } from '@ui/state/game-store'
 import { content } from '@infrastructure/loading/content-loader'
-import {STACK_VERSION,deviceTargets,defaultDevice,engineChoices,technicalPlan,stackWork,stackQuality,deviceAccessLabel,capability,presentationChoices,type Presentation} from '@content/platform-tech'
+import {STACK_VERSION,deviceTargets,defaultDevice,engineChoices,technicalPlan,stackQuality,deviceAccessLabel,capability,presentationChoices,type Presentation} from '@content/platform-tech'
 import {PlatformReference} from './industry-desk'
 import { availablePlatforms, availableSegments, yearOfDay } from '@content/queries'
 import { TUNING } from '@content/tuning'
@@ -117,7 +118,7 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
   const design = resolveReleaseDesign(genreId, designOptionIds)!
   const [extras,setExtras]=useState<number[]>([])
   const experience=productionExperience(products,company?.id??'',genreId,stack?.deviceId,dayIndex)
-  const baseWork=sceneWork(studio?themeId:undefined,designOptionIds)*design.workloadMultiplier*researchScale(genreId,techId)*stackWork(genreId,stack)*(stack?experience.factor:1)*(company?taskBonus(company,'game',dayIndex):1)
+  const baseWork=projectWork(company,products,dayIndex,genreId,studio?themeId:undefined,designOptionIds,design.workloadMultiplier,stack,techId)
   const staff=company?staffForBusiness(company,employees,'game'):[]
   const scope=scopeFor(baseWork,extras,year,staff,!!company?.studioEstablished)
   const developmentPlan = fixedDevelopmentCosts ? quoteDevelopment(baseWork,scope) : null
@@ -249,7 +250,7 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
     const last=products.filter(x=>x.companyId===company?.id).slice(-2).reverse()
     const matched=last.length===2&&last.every(x=>x.genreId===genreId&&x.designOptionIds?.[0]===designOptionIds[0])
     const original=predecessor&&resolveReleaseDesign(predecessor.genreId,predecessor.designOptionIds??[])
-    const originalWork=original&&predecessor?original.workloadMultiplier*sceneWork(predecessor.themeId,predecessor.designOptionIds)*researchScale(predecessor.genreId,predecessor.techId)*stackWork(predecessor.genreId,stack)*productionExperience(products,company?.id??'',predecessor.genreId,stack?.deviceId,dayIndex).factor*(company?taskBonus(company,'game',dayIndex):1):0
+    const originalWork=original&&predecessor?projectWork(company,products,dayIndex,predecessor.genreId,predecessor.themeId,predecessor.designOptionIds,original.workloadMultiplier,stack,predecessor.techId):0
     const baseline=originalWork?quoteDevelopment(originalWork,scopeFor(originalWork,extras,year,staff,!!company?.studioEstablished)):null
     const draft=brief(genreId,themeId,designOptionIds)
     const suggested=predecessor ? sequelName(products,predecessor) : ideaFor(themeId)[0]
@@ -333,7 +334,7 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
           <div className="big-figure">{formatMoney(projectCostCents)}　约 {developmentPlan.estimatedDays} 天</div>
           {baseline&&!port&&<small>同等制作条件下沿用原设计　{formatMoney(developmentBaselineCents(baseline))} · {baseline.estimatedDays} 天</small>}
           {predecessor&&!port&&<p>{changes.length?'改动 · '+changes.join('，'):'保留原玩法'}{predecessor.themeId!==themeId?' · 更换题材':''}{(predecessor.techId??'')!==techId?' · 研究项变化':''}</p>}
-          <p>{scope.size} · 预计 {formatDay(estimatedReleaseDay)} 完成 · 开发费后余 {formatMoney(cashAfterReserveCents)}</p>
+          <p>{scope.size} · 预计 {formatDay(estimatedReleaseDay)} 完成，最快次日结算 · 开发费后余 {formatMoney(cashAfterReserveCents)}</p>
           {endingPlatform && <p className="negative">{t('development.platformEnding')}</p>}
           {(budgetIssue||error||isBankrupt) && <p role="alert">{error||budgetIssue||t('finance.bankrupt.blocked.create')}</p>}
           {comparison&&<p>相同方案下，近期部门任务预计节省 {comparison.estimatedDays-developmentPlan.estimatedDays} 天、{formatMoney(developmentBaselineCents(comparison)-developmentBaselineCents(developmentPlan))} 开发费。工资与租金另计。</p>}

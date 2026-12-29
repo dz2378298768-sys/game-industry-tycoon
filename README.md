@@ -1,8 +1,8 @@
 # Game Industry Tycoon · 游戏产业大亨
 
-**3.09 创作与反馈**　·　中文 PC 试玩版　·　单机经营模拟
+**3.10 创作与复盘**　·　中文 PC 试玩版　·　单机经营模拟
 
-## [▶ 在线试玩 3.09 · 创作与反馈](https://dz2378298768-sys.github.io/game-industry-tycoon/?v=3.09)
+## [▶ 在线试玩 3.10 · 创作与复盘](https://dz2378298768-sys.github.io/game-industry-tycoon/?v=3.10)
 
 无需安装，建议使用电脑浏览器。进度保存在当前浏览器，网页版与本地 HTML 版不共享存档。
 
@@ -16,7 +16,9 @@
 
 比如，街机玩家喜欢短赛道。你会缩短一局的时间，还是保留多赛段，把计时赛改成车手对抗？
 
-![《港湾零点 II》首周复盘与下一款构思](<docs/project/3.09 港湾零点二代复盘.png>)
+3.10 已区分真实成交和跨设备偏好推演。
+
+![《港湾零点 II》首周复盘与下一款构思](<docs/project/3.10 赛车首周复盘.png>)
 
 ## 在电脑上运行
 
@@ -35,10 +37,10 @@ npm run dev
 | --- | --- |
 | 已确认的游戏规则和待讨论问题 | [权威设计决策文档](<docs/project/Game Industry Tycoon-权威设计决策文档.md>) |
 | 八种类型如何回应玩家的创作选择 | [3.09 设计方案](<docs/project/3.09 创作决策与消费者反馈设计方案.md>) |
-| 试玩路径、测试结果与已知问题 | [3.09 试玩报告](<docs/project/3.09 创作与反馈试玩与实测.md>) · [十年经营对照](<docs/project/3.09 八类十年经营对照.csv>) |
+| 试玩路径、测试结果与已知问题 | [3.10 七项修复与实测](<docs/project/3.10 七项修复与实测.md>) · [十年经营对照](<docs/project/3.10 八类十年经营实测.csv>) |
 | 1980 年的开局资料和数据来源 | [产业资料库 R03](data/industry/R03/README.md) |
 | 历版审查、设计与实测 | [项目文档目录](docs/project/README.md) |
 
 ## 版本与分支
 
-日常开发和当前文档以 **main** 为准。**gh-pages** 用于发布在线试玩版，当前已同步至 3.09。历史分支保存在 [归档标签](https://github.com/dz2378298768-sys/game-industry-tycoon/tags) 中，标签名为 `archive/原分支名`。
+日常开发和当前文档以 **main** 为准。**gh-pages** 用于发布在线试玩版，当前已同步至 3.10。历史分支保存在 [归档标签](https://github.com/dz2378298768-sys/game-industry-tycoon/tags) 中，标签名为 `archive/原分支名`。

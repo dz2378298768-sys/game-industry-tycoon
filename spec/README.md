@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **历史资料 · 2026 年 11 月**　下文的阶段、版本和“当前”指当时的项目状态。查最新进度请看[项目文档目录](../docs/project/README.md)，设计方向见[总体设计纲领](../docs/project/游戏总体设计纲领.md)，具体决定见[权威设计决策文档](<../docs/project/Game Industry Tycoon-权威设计决策文档.md>)。
+
 # Game Industry Tycoon V2.1：深度审计与收敛规格
 
 **版本**：2.1.7-final-freeze（源自 2.1.0-draft 基线，经 2.1.3/2.1.4/2.1.5/2.1.6/2.1.7 五轮修订）  

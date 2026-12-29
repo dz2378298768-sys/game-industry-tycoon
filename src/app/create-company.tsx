@@ -80,7 +80,8 @@ export const CreateCompany: React.FC = () => {
             >
               {t('company.create.overwrite.confirm')}
             </button>
-            <button className="btn btn-small" onClick={() => { void load() }}>{t('opening.resumeSave')}</button>
+            {/* 自动保存后，“继续”是已有存档时的主路径；新建公司仍是次路径并需显式确认 */}
+            <button className="btn" onClick={() => { void load() }}>{t('opening.resumeSave')}</button>
           </div>
         )}
 

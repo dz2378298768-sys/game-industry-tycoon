@@ -468,6 +468,12 @@ export class ProjectService {
     this.updateInPlace(launched)
 
     const product: Product = {
+      ...(launched.decisionEvent?.chosen?{decisionLog:[{
+        id:launched.decisionEvent.id,family:launched.decisionEvent.family,title:launched.decisionEvent.title,
+        situation:launched.decisionEvent.situation,choice:launched.decisionEvent.choice,
+        consequence:launched.decisionEvent.consequence,outcome:launched.decisionEvent.outcome,
+        day:launched.decisionEvent.chosenDay??dayIndex,
+      }]}:{}),
       id: uuid(),
       sourceProjectId: launched.id,
       ...(launched.predecessorProductId ? { predecessorProductId: launched.predecessorProductId } : {}),

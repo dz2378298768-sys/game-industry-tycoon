@@ -3,7 +3,7 @@ import {createGameWorld} from '@application/factories/create-game-world'
 import {studioWork} from '@content/studio-work'
 it('接入服务消耗名额、留在存档中且不能重复签约',()=>{
  const g=createGameWorld(42)
- const owner=g.createCompany({name:'接入测试',cityId:'san_francisco',openingScenario:'free',engineFounder:true,startingMarketId:'north_america'})
+ g.createCompany({name:'接入测试',cityId:'san_francisco',openingScenario:'free',engineFounder:true,startingMarketId:'north_america'})
  expect(g.engineAction({kind:'build',id:'action'}).success).toBe(true)
  g.advanceSimulation(12)
  expect(g.engineAction({kind:'publish',id:'action'}).success).toBe(true)

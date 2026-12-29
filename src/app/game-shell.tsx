@@ -21,6 +21,7 @@ import {isSector} from '@content/industry-network'
 import {futureBusinessDirections,type BusinessDirection} from '@content/business-directions'
 import {activeDepartments,canOperate} from '@content/organization'
 import {prototypeChoice} from '@content/production-scope'
+import {pendingDecision} from '@content/development-decisions'
 import React from 'react'
 import { useGameStore, t, formatDay, formatMoney } from '@ui/state/game-store'
 import { Overview } from '@ui/pages/overview'
@@ -61,19 +62,17 @@ export const GameShell: React.FC = () => {
   const {
     dayIndex, speed, company, messages, financial,
     setSpeed, advanceDays, save, load, restartNewGame,
-    locale, setLocale,
+    locale,
   } = store
 
-  const [route, setRoute] = React.useState<Route>(company?.organization&&locale==='zh-CN'?'home':isSector(company?.organization?.founder)?'businessDevelopment':company?.engineLab?.founder?'engine':'overview')
+  // 中文桌面版为唯一交付界面：开局公司一律进入总部，不再因语言分叉回退旧总览
+  const [route, setRoute] = React.useState<Route>(company?.organization?'home':isSector(company?.organization?.founder)?'businessDevelopment':company?.engineLab?.founder?'engine':'overview')
   const agenda=React.useRef<((tab:number)=>void)|null>(null)
-  React.useEffect(()=>{
-    if(locale!=='zh-CN'&&route==='home')setRoute('overview')
-  },[locale,route])
   const [still,setStill]=React.useState(false)
   const [intent,setIntent]=React.useState({})
   const [businessModule,setBusinessModule] = React.useState<BusinessDirection>(company?.organization?.founder??(company?.engineLab?.founder?'engine':'game'))
   React.useEffect(()=>{
-    setRoute(company?.organization&&locale==='zh-CN'?'home':isSector(company?.organization?.founder)?'businessDevelopment':company?.engineLab?.founder?'engine':'overview')
+    setRoute(company?.organization?'home':isSector(company?.organization?.founder)?'businessDevelopment':company?.engineLab?.founder?'engine':'overview')
     setBusinessModule(company?.organization?.founder??(company?.engineLab?.founder?'engine':'game'))
   },[company?.id])
   const [projectDetailId, setProjectDetailId] = React.useState<string | null>(null)
@@ -85,6 +84,9 @@ export const GameShell: React.FC = () => {
   const [predecessorProductId, setPredecessorProductId] = React.useState<string | undefined>(undefined)
   const latest=store.products.at(-1)
   const decision=store.projects.find(prototypeChoice)
+  const devDecisionProject=store.projects.find(pendingDecision)
+  const [dismissedHonor,setDismissedHonor]=React.useState<string|undefined>(undefined)
+  const latestHonor=company?store.game?.world.historyLog?.find(e=>e.honor&&e.day>=company.foundingDay&&e.id!==dismissedHonor):undefined
   const reportAge=latest?dayIndex-latest.launchDay:0
   const latestSales=latest?.salesByPeriod.filter(r=>r.dayIndex>dayIndex-7).reduce((a,r)=>a+r.grossUnits,0)
   React.useEffect(()=>{document.querySelector('.content-area')?.scrollTo?.(0,0)},[route,projectDetailId])
@@ -200,7 +202,7 @@ export const GameShell: React.FC = () => {
       case 'engineMarket': return <EngineDesk key={company?.id+'-market'} go={handleNavigate} marketOnly/>
       case 'home': return <Home key={company?.id} focus={businessModule} pick={setBusinessModule} enter={openBusiness} go={handleNavigate} jump={jump} agenda={n=>agenda.current?.(n)} still={still} quiet={()=>setStill(!still)} blocked={!!(archived||ended||distressed||decision)}/>
       case 'overview': return <Overview onNavigate={handleNavigate} guide={openingGuide} />
-      case 'market': return company?.organization&&locale==='zh-CN'?<BusinessSignals current={businessModule} go={handleNavigate}/>:<Market onNavigate={handleNavigate} />
+      case 'market': return company?.organization?<BusinessSignals current={businessModule} go={handleNavigate}/>:<Market onNavigate={handleNavigate} />
       case 'employees': return <Employees />
       case 'hire': return <Hire onNavigate={handleNavigate} />
       case 'projects': return <Projects onNavigate={handleNavigate} />
@@ -231,7 +233,7 @@ export const GameShell: React.FC = () => {
   return (
     <div className="app-shell" data-kind={activeBusiness} data-route={route}>
       <header className="top-bar">
-        <div className="studio-brand"><h1>{t('app.title')}</h1>{company?.organization&&locale==='zh-CN'&&<button className="lo-open home-entry" aria-current={route==='home'?'page':undefined} onClick={()=>handleNavigate('home')}><Glyph kind="company"/>总部</button>}<Headquarters initial={currentGroup==='business'&&company?.organization?.businesses.includes(activeBusiness)?activeBusiness:company?.organization?.founder??'game'} enter={openBusiness} go={handleNavigate} blocked={!!(archived||ended||distressed||decision)}/><StudioPulse kind={currentGroup==='business'&&company?.organization?.businesses.includes(activeBusiness)?activeBusiness:company?.organization?.founder??'game'}/></div>
+        <div className="studio-brand"><h1>{t('app.title')}</h1>{company?.organization&&<button className="lo-open home-entry" aria-current={route==='home'?'page':undefined} onClick={()=>handleNavigate('home')}><Glyph kind="company"/>总部</button>}<Headquarters initial={currentGroup==='business'&&company?.organization?.businesses.includes(activeBusiness)?activeBusiness:company?.organization?.founder??'game'} enter={openBusiness} go={handleNavigate} blocked={!!(archived||ended||distressed||decision)}/><StudioPulse kind={currentGroup==='business'&&company?.organization?.businesses.includes(activeBusiness)?activeBusiness:company?.organization?.founder??'game'}/></div>
         <div className="day-label">{formatDay(dayIndex)}</div>
         <div className="masthead-cash">{t('overview.cash')} <strong>{formatMoney(company?.cashBalanceCents ?? 0)}</strong></div>
         <div className="controls">
@@ -249,13 +251,6 @@ export const GameShell: React.FC = () => {
           <Schedule control={agenda} navigate={handleNavigate} jump={jump} blocked={!!(archived||ended||decision&&!distressed)}/>
           <button className="btn btn-secondary btn-small" onClick={save}>{t('button.save')}</button>
           <button className="btn btn-secondary btn-small" onClick={load}>{t('button.load')}</button>
-          <select
-            value={locale}
-            onChange={e => setLocale(e.target.value === 'en' ? 'en' : 'zh-CN')}
-          >
-            <option value="zh-CN">中文</option>
-            <option value="en">English</option>
-          </select>
         </div>
       </header>
 
@@ -312,10 +307,10 @@ export const GameShell: React.FC = () => {
             {!groupedNavigation&&SECONDARY_NAV.map(key => (
               <button key={key} aria-current={route === key ? 'page' : undefined} onClick={() => handleNavigate(key)}>{t(`nav.${key}`)}</button>
             ))}
-            {latest && locale==='zh-CN' && company?.openingScenario && currentGroup==='business'&&activeBusiness==='game'&&route!=='businessDevelopment'&& <button className="sales-link" onClick={()=>handleNavigate('projectDetail',latest.sourceProjectId)}>《{latest.name}》近 7 天卖出 {latestSales?.toLocaleString()} {!latest.press?'笔（旧版）':tradeUnit(latest.supportedPlatformIds[0]??'')} →</button>}
+            {latest && company?.openingScenario && currentGroup==='business'&&activeBusiness==='game'&&route!=='businessDevelopment'&& <button className="sales-link" onClick={()=>handleNavigate('projectDetail',latest.sourceProjectId)}>《{latest.name}》近 7 天卖出 {latestSales?.toLocaleString()} {!latest.press?'笔（旧版）':tradeUnit(latest.supportedPlatformIds[0]??'')} →</button>}
             <div className="masthead-reserve">
               <span data-testid="topbar-available-cash">{t('topbar.availableCash')} {financial ? formatMoney(financial.availableCashCents) : '—'}</span>
-              {!(locale==='zh-CN' && company?.openingScenario) && <span data-testid="topbar-runway" data-risk={runwayColor !== '#9ab7d3'}>{t('topbar.runway')} {runwayText}</span>}
+              {!company?.openingScenario && <span data-testid="topbar-runway" data-risk={runwayColor !== '#9ab7d3'}>{t('topbar.runway')} {runwayText}</span>}
             </div>
           </div>
         </nav>
@@ -328,6 +323,10 @@ export const GameShell: React.FC = () => {
             {route!=='finance'&&<button className="btn" onClick={()=>handleNavigate('finance')}>查看账目与还款计划</button>}
           </section>}
           {!ended&&!distressed&&decision&&(route!=='projectDetail'||projectDetailId!==decision.id)&&<button className="btn" onClick={()=>handleNavigate('projectDetail',decision.id)}>测试团队在等你决定自创模式的方向 →</button>}
+          {!ended&&!distressed&&devDecisionProject&&(route!=='projectDetail'||projectDetailId!==devDecisionProject.id)&&<button className="btn btn-secondary" data-testid="dev-decision-prompt" onClick={()=>handleNavigate('projectDetail',devDecisionProject.id)}>《{devDecisionProject.name}》开发中出现了一个决定，去看看 →</button>}
+          {!ended&&!distressed&&latestHonor&&<div className="honor-toast" data-testid="honor-notice"><b>产业年鉴 · {latestHonor.honor}</b>　{latestHonor.text}
+            <button className="folio-link" onClick={()=>handleNavigate('industry')}>查看产业档案 →</button>
+            <button className="folio-link" onClick={()=>setDismissedHonor(latestHonor.id)}>知道了</button></div>}
           {!ended&&!distressed&&latest&&reportAge>=7&&route==='overview'&&<button className="folio-link" onClick={()=>handleNavigate('projectDetail',latest.sourceProjectId)}>《{latest.name}》{reportAge>=30?'首月':'首周'}报告已出 · 查看口碑与回本情况 →</button>}
           {archived ? <Career go={handleNavigate}/> : ended ? <section className="panel" data-testid="terminal-summary"><small>经营档案 · {formatDay(dayIndex)}</small><h1>公司正式清算</h1>
           <p>重组期内未能达到恢复条件，经营已经结束。最后一笔清算前的账面余额 {formatMoney(store.transactions.filter(t=>t.status==='posted').reduce((s,t)=>s+t.amountCents,0))}。</p>

@@ -39,10 +39,11 @@ export function StudioLab({release,go}:{release?:Product;go:(r:string,id?:string
     {!!owned.length && <p><b>{c.stackVersion===2?'玩法知识':'可复用技术'}</b>　{owned.map(id=>c.stackVersion===2?gameplayName(id):discovery(id)?.tech).join('、')}。立项时选择一项，搭配不同类型可做混合玩法。</p>}
     {job?<div className="lab-row">
       <div><b>正在研究「{discovery(job.id)?.tech}」</b>
-      <small>预计 {formatDay(job.finish)} 完成。可以同时开发游戏，已开工的项目不会改变。</small></div>
+      <small>{job.staffName?'由 '+job.staffName+' 负责，占用其工时。':job.ownerNote??'创始人兼任研究。'}
+        {'预计 '+formatDay(job.finish)+' 完成，进度 '+Math.min(100,Math.round((dayIndex-job.started)/Math.max(1,job.finish-job.started)*100))+'%。若该成员被派进项目，研究进度会停下。'}</small></div>
       <button className="btn" disabled={job.finish<=dayIndex} onClick={()=>{store.setSpeed('paused');store.advanceDays(job.finish-dayIndex)}}>快进 {Math.max(0,job.finish-dayIndex)} 天</button>
     </div>:<>
-      {available.length>0 && <small>研究费一次付清。成果可以反复使用，也可以暂时跳过。</small>}
+      {available.length>0 && <small>研究投入一次付清，并占用一名专业人员的工期。成果可以反复使用，也可以暂时跳过。</small>}
       {source && show(source)}
       {!release && available.map(show)}
       {release && !source && !owned.includes(release.genreId) && <p>更多研究方向可在工作室查看。</p>}
@@ -51,7 +52,7 @@ export function StudioLab({release,go}:{release?:Product;go:(r:string,id?:string
       </details>}
     </>}
     {message && <p role="alert">{message}</p>}
-    {release && !active && advanced && <button className="folio-link" onClick={()=>go('newProject',[release.genreId,release.supportedPlatformIds[0],release.audienceSegmentIds[0],0,advanced.id].join('|'))}>用「{advanced.name}」构思新作 →</button>}
+    {release && !active && advanced && dayIndex-release.launchDay>=7 && <button className="folio-link" onClick={()=>go('newProject',[release.genreId,release.supportedPlatformIds[0],release.audienceSegmentIds[0],0,advanced.id].join('|'))}>用「{advanced.name}」构思新作 →</button>}
     {!release && <details><summary>进阶题材从哪里来？</summary>
       {advancedThemes.map(x=><p key={x.id}>{themeOf(x.base)?.name}作品 → {x.name}　{unlocked.includes(x)?'已解锁':'发售后解锁'}</p>)}
     </details>}

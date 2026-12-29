@@ -12,6 +12,8 @@ export interface Product {
   launchSamples?:Record<string,Record<string,number>>
   referenceScope?:{market:string;device:string}
   comparisonDesign?:string[]
+  /** D-42：开发中关键决策的回放记录 */
+  decisionLog?:import('@content/development-decisions').DecisionRecord[]
   sourceProjectId: string
   predecessorProductId?: string
   launchMarketId?: string

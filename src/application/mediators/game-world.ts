@@ -1,8 +1,10 @@
+import {syncHistoryLog} from '@content/industry-history'
 import {projectWork} from '@content/project-work'
+import {triggerDecision,applyDecision} from '@content/development-decisions'
 import {trendChoice} from '@content/industry-history'
 import {question} from '@content/storyboard'
 import {publishReview,wordOfMouth} from '@content/product-critics'
-import {STACK_VERSION,capability,deviceTargets,targetDevice,defaultDevice,versionSnapshot,baseSnapshot,engineChoices,technicalPlan,requestedCapabilities,presentationChoices,type Presentation,type TechnicalPlan,type EngineSnapshot} from '@content/platform-tech'
+import {STACK_VERSION,capability,deviceTargets,targetDevice,defaultDevice,versionSnapshot,baseSnapshot,engineChoices,technicalPlan,requestedCapabilities,presentationChoices,type Presentation,type TechnicalPlan} from '@content/platform-tech'
 import {effect,audit,operations} from '@content/capital'
 import {runOffice} from '@content/office'
 import {resolveRivals,willingness,strategicPitch,recordPitch} from '@content/rivalry'
@@ -596,6 +598,7 @@ export class GameWorld {
       this.seedAiCompanies(dayIndex)
       this.seed1980OpeningCatalog(company.startingMarketId??'north_america',params.openingScenario==='competition')
       if(company.stackVersion===STACK_VERSION)this.seedEarlyToolVendors()
+      if(params.openingScenario==='rescue')this.seedRescueBaggage(company)
     }else if (params.openingScenario === 'competition') this.seedOpeningCompetitor()
     else if(company.engineLab)this.seedAiCompanies(this.dayIndex)
     return company
@@ -606,11 +609,11 @@ export class GameWorld {
     if(c && this.world.products.some(g=>g.id===id && g.companyId===c.id&&this.dayIndex>g.launchDay))c.lastReviewId=id
   }
 
-  saveConcept(id:string,options:string[]){
+  saveConcept(id:string,options:string[],reason?:string,evidence?:string){
     const c=this.getPlayerCompany()
     const g=this.world.products.find(p=>p.id===id&&p.companyId===c?.id)
     if(!c||!g||c.lastReviewId!==id||!resolveReleaseDesign(g.genreId,options)||options.join()===g.designOptionIds?.join())return false
-    c.nextConcept={source:id,options:[...options]}
+    c.nextConcept={source:id,options:[...options],...(reason?{reason}:{}),...(evidence?{evidence}:{})}
     c.learnedFromReview=true
     return true
   }
@@ -973,7 +976,6 @@ export class GameWorld {
     const monthly=monthlyRent(c)+staff.reduce((n,e)=>n+e.salaryMonthlyCents,0)
     const reserve=(months:number,extra=0)=>{
       const debt=c.loan?.installments.filter(i=>i.paidDay===undefined&&i.dueDay<=day+months*31).reduce((n,i)=>n+i.amountCents,0)??0
-      const commitments=this.finance.getLedger().getCommitments(c.id)
       const cash=this.finance.getCashBalance(c.id)
       const available=this.getFinancialOverview()?.availableCashCents??0
       return available>=extra&&cash>=months*monthly+debt+extra&&available+Math.min(monthly,Math.max(0,cash-available))>=monthly*months+extra
@@ -1162,6 +1164,37 @@ export class GameWorld {
 
   /** Initialize a fictional catalog from reviewed R03 works, with modeled prices.
    *  A regional edition retains its stable evidence reference; past sales stay empty. */
+  /** 救援开局：老作品、差口碑与到期债务，让「救回来」有真实包袱 */
+  private seedRescueBaggage(company:Company):void{
+    company.brand=18
+    company.trust=32
+    company.loan=createLoanPlan('rescue-debt:'+company.id,this.dayIndex,600_000,TUNING.finance.smallLoan.feeRate,6)
+    const launchDay=this.dayIndex-45
+    const created=this.withProjects(()=>this.projects.create({
+      name:'失控机库',companyId:company.id,genreId:'action',targetPlatformIds:['arcade_classic'],
+      audienceSegmentIds:['arcade_enthusiasts'],budgetTotalCapCents:500_000,
+      plannedStartDay:launchDay-75,plannedLaunchDay:launchDay,
+    })).result
+    if(!created)return
+    created.phase='READY_TO_LAUNCH'
+    const released=this.withProjects(()=>this.projects.launch(created.id,launchDay,28)).result
+    if(!released)return
+    const p=released.product
+    p.qualityProfile={gameplay:40,technical:38,content:42,art:45,innovation:36}
+    p.defectLevel=28
+    p.finalQualityScore=42
+    p.sceneVersion=2
+    if(company.startingMarketId)p.launchMarketId=company.startingMarketId
+    publishReview(p,this.world.products)
+    p.awarenessByMarket=seedInitialAwareness(company.brand,this.dayIndex,p.launchMarketId??'north_america')
+    p.awarenessByScope=awarenessByScopeOf(p)
+    this.world.products.push(p)
+    company.notebook={entries:{[created.id]:{
+      question:'上一款《'+p.name+'》口碑不佳，还背着旧债，这次要改什么？',
+      evidence:'旧作媒体 '+((p.reviewScore??0)/10).toFixed(1)+'/10 · 遗留贷款 $6,000',day:this.dayIndex,
+    }}}
+  }
+
   private seed1980OpeningCatalog(market:string,competition:boolean):void {
     for(const entry of industry.openingGames){
       if(entry.competitionOnly&&!competition)continue
@@ -1524,8 +1557,16 @@ export class GameWorld {
     const r=this.finance.postTransaction({idempotencyKey:ref,referenceId:ref,companyId:c.id,day:this.dayIndex,
       category:'project_expense',amountCents:-q.cost,description:(c.stackVersion===STACK_VERSION?'玩法研究 · '+gameplayName(id):'研发 · '+q.tech)})
     if(!r.success)return {success:false,message:r.errorMessage??'经费不足。'}
+    // D-46：玩家研究占用一名未被项目占用的专业人员；无人手时由创始人兼任（不改报价工期，保护既有数值契约）
+    let researcher:Employee|undefined
+    if(c.isPlayer){
+      const busy=new Set(this.world.projects.filter(p=>p.companyId===c.id&&p.phase!=='LAUNCHED'&&p.phase!=='CANCELLED').flatMap(p=>p.teamAssignments.map(a=>a.employeeId)))
+      const pool=this.world.employees.filter(e=>e.companyId===c.id&&e.status==='hired'&&!busy.has(e.id))
+      researcher=pool.find(e=>e.id===q.expert?.id)??pool.find(e=>e.role===q.role||e.role==='programmer'||e.role==='designer')
+    }
     this.syncCash(c)
-    c.research={id,started:this.dayIndex,finish:this.dayIndex+q.days}
+    c.research={id,started:this.dayIndex,finish:this.dayIndex+q.days,
+      ...(researcher?{staffId:researcher.id,staffName:researcher.name}:c.isPlayer?{ownerNote:'没有可抽调的专业人员，由创始人兼任。'}:{})}
     c.version++
     c.updatedAt=this.dayIndex
     return {success:true}
@@ -1542,6 +1583,10 @@ export class GameWorld {
       }
       const job=company.research
       if(!job||job.finish>day||company.status!=='active')continue
+      if(job.staffId&&this.world.projects.some(p=>p.companyId===company.id&&p.phase!=='LAUNCHED'&&p.phase!=='CANCELLED'&&p.teamAssignments.some(a=>a.employeeId===job.staffId))){
+        job.finish=day+1
+        continue
+      }
       company.technologies=[...(company.technologies??[]),job.id]
       company.technologyCapacity=Math.min(100,company.technologyCapacity+5)
       delete company.research
@@ -3740,12 +3785,45 @@ export class GameWorld {
     return true
   }
 
+  /** D-42：结算开发中的关键决策，把代价记入账本、把问题写入创作记录。 */
+  resolveDevelopmentDecision(projectId:string,optionId:'a'|'b'):{success:boolean;message?:string}{
+    const company=this.getRawPlayerCompany()
+    const project=this.world.projects.find(p=>p.id===projectId&&p.companyId===company?.id)
+    if(!company||!project)return {success:false,message:'项目未找到'}
+    const applied=applyDecision(project,company,optionId,this.dayIndex)
+    if(!applied)return {success:false,message:'这个决定已经处理过了'}
+    const extraCost=applied.project.budgetTotalCapCents-project.budgetTotalCapCents
+    if(extraCost>0){
+      const tx=this.finance.postTransaction({
+        idempotencyKey:'decision:'+project.id+':'+optionId,
+        referenceId:project.id,companyId:company.id,day:this.dayIndex,
+        category:'project_expense',amountCents:-extraCost,
+        description:'开发决定 · '+applied.outcome,
+      },{allowNegativeBalance:true})
+      if(!tx.success)return {success:false,message:'现金不足以承担这项投入'}
+    }
+    this.world.projects=this.world.projects.map(p=>p.id===projectId?applied.project:p)
+    const prevEntry=company.notebook?.entries[project.id]
+    const entries={
+      ...(company.notebook?.entries??{}),
+      [project.id]:{
+        question:applied.question,evidence:applied.evidence,day:this.dayIndex,
+        ...(prevEntry?.reference?{reference:prevEntry.reference}:{}),
+      },
+    }
+    this.world.companies=this.world.companies.map(c=>c.isPlayer?{...c,notebook:c.notebook?{...c.notebook,entries}:{entries}}:c)
+    const updatedCompany=this.getRawPlayerCompany()
+    if(updatedCompany)this.syncCash(updatedCompany)
+    return {success:true,message:applied.outcome}
+  }
+
   advanceSimulation(days: number): { totalDays: number; events: DomainEvent[] } {
     const events: DomainEvent[] = []
     const startDay = this.calendar.currentDayIndex
     for (let i = 0; i < days; i++) {
       const owner=this.getRawPlayerCompany()
       if(owner?.archivedDay!==undefined||(owner?.status==='dissolved' && owner.openingScenario))break
+      // D-42 的待决事件由 UI 逐日推进时暂停（game-store.advanceDays）；此处不阻断批量模拟与历史测试
       if(owner?.status==='active'&&this.world.projects.some(p=>p.companyId===owner.id&&prototypeChoice(p)))break
       this.calendar.advanceDay()
       this.rng.setCurrentDayIndex(this.calendar.currentDayIndex)
@@ -3795,6 +3873,20 @@ export class GameWorld {
         this.projects.reset(this.world.projects)
         this.employees.reset(this.world.employees)
         throw error
+      }
+      // D-37/D-41：只追加年鉴事件与荣誉认定（按月结算，避免长局逐日全量重算）
+      if(this.world.products.length&&this.dayIndex%30===0){
+        this.world={...this.world,historyLog:syncHistoryLog(this.world)}
+      }
+      // D-42：开发中进度进入 20%–65% 时触发一次关键决策，暂停时间等待玩家选择
+      const decideOwner=this.getRawPlayerCompany()
+      if(decideOwner?.openingScenario&&this.world.projects.some(p=>p.companyId===decideOwner.id&&!p.decisionEvent&&p.phase==='PRODUCTION')){
+        const projects=this.world.projects.map(p=>{
+          if(p.companyId!==decideOwner.id||p.decisionEvent)return p
+          const event=triggerDecision(p,this.dayIndex)
+          return event?{...p,decisionEvent:event}:p
+        })
+        if(projects.some((p,i)=>p!==this.world.projects[i]))this.world={...this.world,projects}
       }
       if (this.world.events.length > beforeEvents) {
         const dailyEvents = this.world.events.slice(beforeEvents)

@@ -143,6 +143,7 @@ interface GameStore {
   locale: 'en' | 'zh-CN'
   init(seed?: number, startDay?: number): void
   createCompany(name: string, cityId: string, startingMarketId?: string, openingScenario?: OpeningScenario, engineFounder?:boolean,founder?:import('@content/industry-network').Sector): void
+  resolveDevelopmentDecision(projectId: string, optionId: 'a' | 'b'): { success: boolean; message?: string }
   completeOpeningTutorial(): boolean
   establishStudio(): boolean
   hireEmployee(name: string, role: EmployeeRole, skillLevel: number, salaryMonthlyCents: number): { error?: string }
@@ -252,6 +253,37 @@ interface GameStore {
   setDeliveryLaunchPlan(projectId: string, plan: DeliveryLaunchPlan): void
 }
 
+// ===== 自动保存（P0-B）=====
+// 所有玩家动作与时间推进最终都会走 refresh()，所以只在 refresh 末尾排一次防抖写入；
+// 页面隐藏/离开时立即冲刷，避免关标签页丢进度。单测环境不启用，避免干扰“空存档”类断言。
+const AUTOSAVE_DELAY_MS = 2500
+const autosaveEnabled = typeof process === 'undefined' || process.env.NODE_ENV !== 'test'
+let autosaveTimer: ReturnType<typeof setTimeout> | null = null
+function autosaveWorld(): GameWorld | null {
+  const gw = useGameStore.getState().game
+  if (!gw) return null
+  return gw.world.companies.some(c => c.isPlayer) ? gw : null
+}
+function cancelAutosave(): void {
+  if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null }
+}
+function flushAutosave(): void {
+  cancelAutosave()
+  const gw = autosaveWorld()
+  if (!gw) return
+  void saveGame(gw.serialize()).catch(() => {})
+}
+function scheduleAutosave(): void {
+  if (!autosaveEnabled) return
+  cancelAutosave()
+  autosaveTimer = setTimeout(() => { autosaveTimer = null; flushAutosave() }, AUTOSAVE_DELAY_MS)
+}
+if (typeof window !== 'undefined' && autosaveEnabled) {
+  const flushIfPending = () => { if (autosaveTimer) flushAutosave() }
+  window.addEventListener('pagehide', flushIfPending)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushIfPending() })
+}
+
 export const useGameStore = create<GameStore>((set, get) => ({
   game: null,
   company: null,
@@ -287,6 +319,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
     })
     set({ company })
     get().refresh()
+  },
+
+  resolveDevelopmentDecision(projectId, optionId) {
+    const gw = get().game
+    if (!gw) return { success: false, message: t('error.noCompany') }
+    const result = gw.resolveDevelopmentDecision(projectId, optionId)
+    get().refresh()
+    if (result.message) get().toast(result.message, result.success ? 'success' : 'error')
+    return result
   },
 
   completeOpeningTutorial() {
@@ -745,9 +786,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
       financial: gw.getFinancialOverview(),
       dayIndex: gw.calendar.currentDayIndex,
     })
+    scheduleAutosave()
   },
 
   async restartNewGame() {
+    cancelAutosave()
     await clearSave()
     const gw = createGameWorld(Math.floor(Math.random() * 1_000_000))
     gw.calendar.setSpeed('paused')

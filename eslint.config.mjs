@@ -12,6 +12,9 @@ export default tseslint.config(
   {
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
+      // 中文文案用全角空格（U+3000）作视觉分隔，例如标题与副标题之间的留白；它是文案内容而不是代码空白。
+      // 只放行字符串/模板/正则/JSX 文本里的全角空格；出现在代码缩进或其他位置仍报错。
+      'no-irregular-whitespace': ['error', { skipStrings: true, skipRegExps: true, skipTemplates: true, skipJSXText: true }],
     },
   },
   {

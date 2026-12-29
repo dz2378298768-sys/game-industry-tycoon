@@ -113,7 +113,7 @@ const companySchema = z
     technicalKnowledge:z.array(z.string()).optional(),
     industryRef:z.string().optional(),
     technologies:z.array(z.string()).optional(),
-    research:z.object({id:z.string(),started:z.number().int(),finish:z.number().int()}).optional(),
+    research:z.object({id:z.string(),started:z.number().int(),finish:z.number().int(),staffId:z.string().optional(),staffName:z.string().optional(),ownerNote:z.string().optional()}).optional(),
     technologyCapacity: z.number(),
     managementCapacity: z.number(),
     cashBalanceCents: z.number().int(),
@@ -156,8 +156,43 @@ const employeeSchema = z
   })
   .passthrough()
 
+const decisionOptionSchema = z.object({
+  id: z.enum(['a', 'b']),
+  label: z.string(),
+  consequence: z.string(),
+  extraDays: z.number(),
+  costCents: z.number(),
+  quality: z.record(z.string(), z.number()),
+  segmentBias: z.string().optional(),
+  nextQuestion: z.string().optional(),
+})
+const decisionEventSchema = z.object({
+  id: z.string(),
+  family: z.enum(['technology', 'gameplay', 'team']),
+  title: z.string(),
+  situation: z.string(),
+  choice: z.string(),
+  consequence: z.string(),
+  outcome: z.string(),
+  day: z.number().int().nonnegative(),
+  options: z.tuple([decisionOptionSchema, decisionOptionSchema]),
+  chosen: z.enum(['a', 'b']).optional(),
+  chosenDay: z.number().int().nonnegative().optional(),
+})
+const decisionLogSchema = z.object({
+  id: z.string(),
+  family: z.enum(['technology', 'gameplay', 'team']),
+  title: z.string(),
+  situation: z.string(),
+  choice: z.string(),
+  consequence: z.string(),
+  outcome: z.string(),
+  day: z.number().int().nonnegative(),
+})
+
 const projectSchema = z
   .object({
+    decisionEvent: decisionEventSchema.optional(),
     technicalPlan:technicalPlanSchema.optional(),
     organizationUnitId:z.string().optional(),
     id: z.string().min(1),
@@ -282,6 +317,7 @@ const refundBatchSchema = z
 import {dealSchema} from '@content/industry-network'
 const productSchema = z
   .object({
+    decisionLog: z.array(decisionLogSchema).optional(),
     technicalPlan:technicalPlanSchema.optional(),
     publisher:dealSchema.optional(),storefront:dealSchema.optional(),partnerRate:z.number().optional(),
     industryRef:z.string().optional(),
@@ -379,6 +415,10 @@ export const worldStateSchema = z
     saveSeed: z.number().int(),
     simulationAlgorithmVersion: z.string().min(1),
     currentDayIndex: z.number().int().nonnegative(),
+    historyLog: z.array(z.object({
+      id: z.string().min(1),day: z.number().int().nonnegative(),text: z.string(),
+      honor: z.enum(['先驱者','奠基者','引领者','独立品类']).optional(),
+    })).optional(),
     companies: z.array(companySchema),
     employees: z.array(employeeSchema),
     projects: z.array(projectSchema),

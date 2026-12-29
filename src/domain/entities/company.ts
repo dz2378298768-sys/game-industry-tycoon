@@ -39,7 +39,7 @@ export interface Company {
   organization?: import('@content/organization').Organization
   lastReviewId?:string
   notebook?:import('@content/storyboard').Notebook
-  nextConcept?:{source:string;options:string[]}
+  nextConcept?:{source:string;options:string[];reason?:string;evidence?:string}
   learnedFromReview?:boolean
   followedTrend?:{product:string;day:number}
   studioEstablished?: boolean
@@ -47,7 +47,7 @@ export interface Company {
   trust?:number
   brand: number                    // 0-100
   technologies?: string[]
-  research?: { id:string; started:number; finish:number }
+  research?: { id:string; started:number; finish:number; staffId?:string; staffName?:string; ownerNote?:string }
   technologyCapacity: number       // 0-100
   managementCapacity: number       // 0-100
   /**

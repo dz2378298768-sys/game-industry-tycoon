@@ -41,7 +41,6 @@ function setup(start=OPENING_DAY){
 }
 it('发行经营跨年代观察',()=>{
  const {game,c,all,projects,act,go,check,reload}=setup()
- const start=gregorianToDayIndex(1980,1,1)
  for(let y=1980;y<=2026;y++){
   for(let month=1;month<=12;month++){
    const to=month===12?gregorianToDayIndex(y+1,1,1):gregorianToDayIndex(y,month+1,1)

@@ -90,7 +90,7 @@ export const Review: React.FC<Props> = ({ onNavigate }) => {
   const windowN = P1_UI_TUNING.review.mediaWindowN
   const distressed = store.isFinanciallyDistressed() || (financial?.availableCashCents ?? 0) <= 0
 
-  if(openingReview && getLocale()==='zh-CN')return latestRelease?<ReleaseEdition g={latestRelease} go={onNavigate} recap/>:<section className="folio"><h2>经营复盘</h2><p>首款作品发售后，这里会记录它的首评、购买者反馈和实际收益。</p><Chronicle/></section>
+  if(openingReview)return latestRelease?<ReleaseEdition g={latestRelease} go={onNavigate} recap/>:<section className="folio"><h2>经营复盘</h2><p>首款作品发售后，这里会记录它的首评、购买者反馈和实际收益。</p><Chronicle/></section>
   return (
     <div>
       <div className="panel">

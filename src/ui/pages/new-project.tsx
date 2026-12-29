@@ -3,7 +3,7 @@ import {CashWindow} from './cash-window'
 import {scopeFor,extensions,productionExperience} from '@content/production-scope'
 import {staffForBusiness,taskBonus,canOperate} from '@content/organization'
 import {responseGroups} from '@content/product-critics'
-import {board,question,names,type Notebook} from '@content/storyboard'
+import {board,question,names,challengeFor,type Notebook} from '@content/storyboard'
 import {Panels} from './storyboard'
 import {wordOfMouth} from '@content/product-critics'
 import {gameplayName,hasTheme,discovery,researchQuality,origin} from '@content/company-research'
@@ -72,15 +72,19 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
   // ===== 第 1 步（P-03）字段 =====
   const [productName, setProductName] = useState(predecessor ? sequelName(products,predecessor) : '')
   const [fromMarket,marketPlatform,marketSegment,feature,marketTheme,prefillDevice,prefillEngine,prefillShop] = initialGenreId?.split('|') ?? []
-  const requestedGenre = predecessor?.genreId ?? (fromMarket||undefined) ?? (company?.openingScenario && getI18nLocale()==='zh-CN' ? ideaFor(nextIdeas(products.length)[0]!)[1] : undefined)
-  const studio = fixedDevelopmentCosts && getI18nLocale()==='zh-CN'
+  // 3.10 推荐去查表：默认方向先看玩家自己上一款作品，而不是按“做过几款”轮换
+  const ownProducts = [...products].filter(p=>p.companyId===company?.id).sort((a,b)=>b.launchDay-a.launchDay)
+  const lastOwn = ownProducts[0]
+  const requestedGenre = predecessor?.genreId ?? (fromMarket||undefined) ?? lastOwn?.genreId ?? (company?.openingScenario && getI18nLocale()==='zh-CN' ? ideaFor(nextIdeas(0)[0]!)[1] : undefined)
+  // 中文桌面版为唯一交付界面：现代开局恒走场景化工作台，旧两步向导只服务旧存档
+  const studio = fixedDevelopmentCosts
   const [genreId, setGenreId] = useState(releaseGenres.find(genre => genre.id === requestedGenre)?.id ?? releaseGenres[0]!.id)
   const themes=allThemes.filter(x=>hasTheme(x.id,company?.id??'',products))
   const [techId,setTech]=useState(studio?predecessor?.techId??'':'')
   const tools=company?engineTools(company,dayIndex):[]
   const tech=discovery(techId)
   React.useEffect(()=>{if(techId&&company&&!engineTools(company,dayIndex).includes(techId))setTech('')},[company,dayIndex,techId])
-  const [themeId,setTheme]=useState(themes.find(x=>x.id===(predecessor?.themeId ?? marketTheme))?.id ?? nextIdeas(products.length)[0]!)
+  const [themeId,setTheme]=useState(themes.find(x=>x.id===(predecessor?.themeId ?? marketTheme ?? lastOwn?.themeId))?.id ?? themes.find(x=>x.id===nextIdeas(0)[0])?.id ?? themes[0]!.id)
 
   const [designOptionIds, setDesignOptionIds] = useState(
     () => predecessor && resolveReleaseDesign(genreId, predecessor.designOptionIds ?? []) ? (studio?(company?.nextConcept?.source===predecessor.id?[...company.nextConcept.options]:[...predecessor.designOptionIds!]):[...predecessor.designOptionIds!]) : feature==='1' ? signature(genreId) : defaultDesignOptions(),
@@ -225,6 +229,10 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
   if (studio && developmentPlan) {
     if(activeProject) return <div className="panel"><h2>《{activeProject.name}》还在开发中</h2><button className="btn" onClick={()=>onNavigate('projectDetail',activeProject.id)}>回到这款游戏</button></div>
     const ideas=nextIdeas(products.length)
+    const cards=[
+      ...(lastOwn&&lastOwn.themeId?[{id:lastOwn.themeId,genre:lastOwn.genreId,options:defaultDesignOptions(),reason:'你上一款《'+lastOwn.name+'》的方向'}]:[]),
+      ...ideas.map(id=>{const [title,genre]=ideaFor(id);return {id,genre,options:signature(genre),reason:ownProducts.some(p=>p.genreId===genre)?'你做过这个类型 · '+title:'你还没做过 · '+title}}),
+    ].filter((c,i,arr)=>arr.findIndex(x=>x.id===c.id&&x.genre===c.genre)===i).slice(0,3)
     const direction=planFor(company,'game')
     const b=board(genreId,themeId,designOptionIds)
     const mark=company?.notebook?.mark
@@ -263,6 +271,12 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
       return old===selectedDesignLabels[i]?[]:[i===3?'改用「'+b.rule+'」':old+' → '+selectedDesignLabels[i]]
     }) : []
     return <section className="play-page folio studio308">
+      {company?.openingScenario === 'rescue' && <div className="note308" data-testid="rescue-baggage">
+        <b>救援开局 · 带着包袱立项</b>　
+        {Object.values(company.notebook?.entries ?? {}).find(e => e.question.includes('口碑不佳'))?.question
+          ?? '上一作口碑不佳，还背着旧债，这次要改什么？'}
+        {company.loan && <small>　剩余 {company.loan.installments.filter(i => i.paidDay === undefined).length} 期旧债待还</small>}
+      </div>}
       <div className="studio-line"><h2>{!canOperate(company,'game')?'制作内部验证原型':predecessor?'《'+predecessor.name+'》的下一作':fromMarket?'构思新作':'想做一款什么游戏？'}</h2>
       <div>{!port&&<>
         {predecessor?.designOptionIds&&<button onClick={()=>restore({title:productName,genre:predecessor.genreId,options:predecessor.designOptionIds!,theme:predecessor.themeId??themeId,tech:predecessor.techId??''})}>沿用上作</button>}
@@ -279,10 +293,10 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
           </div>
           {notice&&<small role="status">{notice}</small>}
           {!more&&<>
-          {!predecessor&&!fromMarket&&<div className="quick308">{ideas.map((id,i)=>{
-            const [title,genre]=ideaFor(id),options=i?signature(genre):defaultDesignOptions()
-            return <button key={id} aria-pressed={themeId===id&&genre===genreId} onClick={()=>{stash(remember());setTheme(id);setGenreId(genre);setDesignOptionIds(options);setError('');tell('')}}>
-            <Jacket id={id} title={title}/><span>{brief(genre,id,options).label}<small>{names(genre,options)[0]}</small></span></button>})}</div>}
+          {!predecessor&&!fromMarket&&<div className="quick308">{cards.map(c=>{
+            const [title]=ideaFor(c.id)
+            return <button key={c.id+'|'+c.genre} aria-pressed={themeId===c.id&&c.genre===genreId} onClick={()=>{stash(remember());setTheme(c.id);setGenreId(c.genre);setDesignOptionIds([...c.options]);setError('');tell('')}}>
+            <Jacket id={c.id} title={title}/><span>{brief(c.genre,c.id,c.options).label}<small>{names(c.genre,c.options)[0]}　·　{c.reason}</small></span></button>})}</div>}
           <h3>{b.scene.problem}</h3>
           {([0,1,3] as const).map(i=><div key={i} className="choices308">
             {i!==0&&<strong>{i===1?'一局的目标':b.danger+'，如何取舍？'}</strong>}
@@ -342,13 +356,14 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
           <button className="btn" data-testid="confirm-create" disabled={!current||!effectivePlatformId||!segmentIds.length||!!budgetIssue||isBankrupt} onClick={handleConfirm}>开始开发 →</button>
           <button className="btn btn-secondary" onClick={()=>onNavigate('overview')}>回工作室</button>
           {matched&&<small>两作沿用「{selectedDesignLabels[0]}」 · 这次要保留这份手感吗？</small>}
-          {predecessor&&!port&&company?.nextConcept?.source===predecessor.id&&<small>已带入复盘构思 · 可自由改动，点「沿用上作」还原。</small>}
+          {predecessor&&!port&&company?.nextConcept?.source===predecessor.id&&<small data-testid="concept-evidence">已带入复盘构思{company.nextConcept.reason?' · '+company.nextConcept.reason:''}{company.nextConcept.evidence?' · '+company.nextConcept.evidence:''}。可自由改动，点「沿用上作」还原。</small>}
           <p className="prompt308">{port?'新设备能收回适配投入吗？':question(genreId,themeId,designOptionIds,predecessor)}</p>
           {last.length>0&&<details open={last.length>=2}><summary>我们试过什么</summary>{last.map(x=><p key={x.id}>{!port&&x.id!==predecessor?.id&&x.genreId===genreId&&x.designOptionIds?.length===4&&<button type="button" onClick={()=>{stash(remember());setDesignOptionIds([...x.designOptionIds!]);tell("已取回玩法，系列关系保持不变。")}}>取回玩法</button>}《{x.name}》 · {names(x.genreId,x.designOptionIds??[]).slice(0,2).join(' / ')} · 口碑 {wordOfMouth(x)??'待观察'}</p>)}</details>}
           {evidence&&<details><summary>参考《{evidence.name}》的玩家反馈</summary><p>{formatDay(evidence.launchDay)} 上市　{dayIndex-evidence.launchDay>365?'已超过一年，偏好可能变化。':''}</p>{responseGroups(evidence).filter(x=>segmentIds.includes(x.id)).map(x=><p key={x.key}>{x.name} · {x.comment}</p>)}</details>}
           <details><summary>制作与市场风险</summary>
           <p>{segments.filter(s=>segmentIds.includes(s.id)).map(segmentName).join('、')}　{signals?.fatigue?'相似作品密集，留意题材疲劳。':''}{signals?.repeat?'与上一作相似，老玩家可能观望。':''}</p>
           <p>{b.structure?'多段内容需要更多关卡测试。':'单局结构便于快速重试。'}{b.risky?'特殊规则增加额外的平衡验证。':''}{stack&&experience.count?'已有 '+experience.count+' 款同类制作经验。':''}工资与租金另计，团队可能提前完工。</p>
+          {challengeFor(studio?themeId:undefined,designOptionIds)&&<p data-testid="theme-tradeoff">题材取舍 · {challengeFor(studio?themeId:undefined,designOptionIds)![1]}。指定特色组合增加 3% 工量并改变对应群体偏好（试玩参数，待长期验收）。</p>}
           {salesEstimate&&net>0&&<p>参考价 ${(salesEstimate.priceCents/100).toFixed(2)}，按当前分成约需 {Math.ceil(projectCostCents/net).toLocaleString()} {tradeUnit(effectivePlatformId)}收回开发费。上市后以实际成交为准。</p>}</details>
         </aside>
       </div>

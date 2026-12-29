@@ -4,6 +4,29 @@ import type {Product} from '@domain/entities/product'
 import {discovery} from './company-research'
 import {tradeUnit} from './audience-economy'
 import {unitsOf} from './theme-market'
+/** D-37/D-41：带稳定 ID 的只追加年鉴事件与品类荣誉 */
+export type HistoryHonor='先驱者'|'奠基者'|'引领者'|'独立品类'
+export interface HistoryEvent{id:string;day:number;text:string;honor?:HistoryHonor}
+export function stableHistoryId(day:number,text:string){
+ let h=2166136261
+ for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}
+ return 'h'+day+'-'+(h>>>0).toString(36)
+}
+export function syncHistoryLog(world:WorldState):HistoryEvent[]{
+ const known=world.historyLog??[]
+ const seen=new Set(known.map(e=>e.id))
+ const added:HistoryEvent[]=[]
+ for(const s of industryTimeline(world)){
+  const id=stableHistoryId(s.day,s.text)
+  if(seen.has(id))continue
+  const honor:HistoryHonor|undefined=s.text.includes(' · 先驱者')?'先驱者':
+   s.text.includes(' · 奠基者')?'奠基者':s.text.includes(' · 引领者')?'引领者':
+   s.text.includes('成为独立品类')?'独立品类':undefined
+  added.push({id,day:s.day,text:s.text,...(honor?{honor}:{})})
+  seen.add(id)
+ }
+ return [...known,...added].sort((a,b)=>b.day-a.day)
+}
 // Old saves: a player launch was after market close. AI launched before settlement.
 export function saleStart(g:Product){
  if(g.firstSellingDay===g.launchDay||g.firstSellingDay===g.launchDay+1)return g.firstSellingDay

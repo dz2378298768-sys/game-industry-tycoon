@@ -23,6 +23,8 @@ export interface DevelopmentPlan {
 }
 
 export interface Project {
+  /** D-42：开发中的关键决策事件（含待选与已选记录） */
+  decisionEvent?: import('@content/development-decisions').DevelopmentDecision
   id: string
   companyId: string
   name: string

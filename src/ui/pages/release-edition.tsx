@@ -10,6 +10,8 @@ import {tradeUnit} from '@content/audience-economy'
 import {useGameStore,formatDay,t} from '@ui/state/game-store'
 
 import {proceeds} from '@content/following'
+import {decisionLabel} from '@content/development-decisions'
+import {priceAppeal} from '@content/price-appeal'
 import {nextWorks} from '@content/next-work'
 import {FollowingDesk} from './following-desk'
 import {Jacket} from './game-jacket'
@@ -104,11 +106,12 @@ export function ReleaseEdition({g,go,recap:reviewPage=false}:{g:Product;go:Go;re
  const stamp=sample!==g?(key===7?'首周':'首日初步'):'累计'
  const recognized=reportView==='plan'&&parent&&comparable&&parent.sceneVersion===2&&g.sceneVersion===2&&parent.genreId===g.genreId&&parent.designOptionIds?.[0]===g.designOptionIds?.[0]&&
     reactions.find(row=>row.count>=30&&preference(g,row.id,0).direction===1&&responseGroups(launchView(parent,parent.launchDay+key)).some(old=>old.key===row.key&&old.count>=30&&preference(parent,old.id,0).direction===1))
- const propose=(options:string[])=>{
+ const propose=(options:string[],reason?:string)=>{
    if(!company||active)return
    if(company.nextConcept&&company.nextConcept.options.join()!==options.join()&&!window.confirm('替换上次试选的方案？手动保留的构思不会被改动。'))return
    game?.readReport(g.id)
-   if(game?.saveConcept(g.id,options))go('sequel',g.id)
+   const evidence=lead?'首周 '+lead.name+' '+print(lead.count)+' '+unit+' · '+stamp+' '+(reason??lead.comment):undefined
+   if(game?.saveConcept(g.id,options,reason,evidence))go('sequel',g.id)
  }
  const rival=game?.world.products.filter(t=>t.genreId===g.genreId&&openingUnits(t)>0&&openingUnits(g)>0&&t.companyId!==g.companyId&&t.launchMarketId===g.launchMarketId&&
   (t.technicalPlan?.deviceId??t.supportedPlatformIds[0])===(g.technicalPlan?.deviceId??g.supportedPlatformIds[0])&&
@@ -153,30 +156,35 @@ export function ReleaseEdition({g,go,recap:reviewPage=false}:{g:Product;go:Go;re
     {g.reception&&<details><summary>查看市场影响因素</summary><Signals response={g.reception}/></details>}
 
     <button className="btn btn-secondary" onClick={()=>advance(delay)}>{age<7?'看首周成绩':'再看一周'}（推进 {delay} 天）</button>
-  {<div className="issue-cta"><b>{active?'继续推进《'+active.name+'》':status&&!status.completed&&!status.ready?'下一步 · 回顾首作，选择招牌或保留构思':'保留这次的经验，决定下一作'}</b>
-    <button className="btn" onClick={()=>active?go('projectDetail',active.id):(setExpandedId(g.id),setReportView('plan'))}>{active?'回到在研项目':'经营复盘 · 规划下一作'}</button></div>}
+  {<div className="issue-cta"><b>{active?'继续推进《'+active.name+'》':age<7?'首日只是开始。看完首周，再决定招牌或下一作':'保留这次的经验，决定下一作'}</b>
+    {age<7?<button className="btn" onClick={()=>advance(delay)}>先看首周成绩（推进 {delay} 天）</button>:<button className="btn" onClick={()=>active?go('projectDetail',active.id):(setExpandedId(g.id),setReportView('plan'))}>{active?'回到在研项目':'经营复盘 · 规划下一作'}</button>}</div>}
   </section>
   <section><h3>从销售到公司现金　<button className="folio-link" onClick={()=>go('finance')}>查公司收支 →</button></h3>
   {([['销售额',turnover],[g.partnerRate||g.publisher?'渠道与发行分成':'平台分成',-fees],['退款净支出',-refunds],['作品到账',net],[improvement?'开发与改进费':'开发费',cost==null?undefined:-cost],['公司账上现金',company?.cashBalanceCents]] as const).map(([label,v])=><div key={label} className="issue-sum"><span>{label}</span><b>{v==null?'未记录':cash(v)}</b></div>)}
   <p>作品收益未扣公司固定开支、研究和渠道建设费。{age>=7&&g.audienceImpact!==undefined?'首周曝光带来 '+g.audienceImpact+' 点品牌知名度。':''}</p>
-  
+  {age>=7&&<div data-testid="price-appeal"><b>{priceAppeal(g).willing}</b><p>{priceAppeal(g).note}</p><small>按定价、品质与差异化的分群模型推演，不是逐笔成交归因。</small></div>}
   </section></div>}
   {recap && reportView==='plan' && <div className="report-planning-grid"><section className="planning" ref={planning} tabIndex={-1} aria-label="规划下一作">
     {g.sceneVersion===2&&<div className="story309" data-testid="reaction">
      <b>{company?.notebook?.entries[g.sourceProjectId]?.question??'买家喜欢这次的改变吗？'}</b>
-     {lead?<>{reactions.map(row=><div key={row.key}><strong>{stamp} · {row.name}　{print(row.count)} {unit}</strong>　{row.comment}</div>)}
-     {recognized&&<div>系列特色 · {recognized.name}连续两作偏爱「{labels[0]}」。</div>}
-     <small>按成交群体模拟偏好，不能单独解释销量。{parent&&parent.launchPriceCents!==g.launchPriceCents?'两作售价不同。':''}</small></>:<div>{!g.launchSamples?.[key]?'本期没有分群记录，不借用其他时段的反馈。':key===7?'首周没有成交，先查价格和渠道覆盖。':'首日没有成交，可等首周再看。'}</div>}
+     {lead?<>{reactions.map(row=><div key={row.key}><strong>{stamp} · {row.name}　{print(row.count)} {unit}</strong>　{age>=7?row.comment:Math.round(row.satisfaction)+' 分（样本 '+(row.count>=30?'够 30 笔，首周再判断偏好':'不足 30 笔，暂不判断偏好')+'）'}</div>)}
+     {age>=7&&recognized&&<div>系列特色 · {recognized.name}连续两作偏爱「{labels[0]}」。</div>}
+     <small>{age<7?'首日只报已经发生的成交与打分；玩法偏好和下一步，等首周样本齐了再说。':'按成交群体模拟偏好，不能单独解释销量。'}{parent&&parent.launchPriceCents!==g.launchPriceCents?'两作售价不同。':''}</small></>:<div>{!g.launchSamples?.[key]?'本期没有分群记录，不借用其他时段的反馈。':key===7?'首周没有成交，先查价格和渠道覆盖。':'首日没有成交，可等首周再看。'}</div>}
      <div>{parent&&<>系列对照 · {comparable?(key===7?'首周':'首日')+' '+print(openingUnits(parent,key))+' → '+print(openingUnits(g,key))+' '+unit:'地区或设备不同，只看本市场，不比较两作成交。'}
      {comparable&&oldOpinion!=null&&opinion!=null&&sample!==g?'　口碑 '+oldOpinion+' → '+opinion:''}　</>}
      {margin!=null&&<span title="同期作品实收减原开发费，不含固定开销和后续改进">{key===7?'首周':'首日'}{margin<0?'未收回 ':'结余 '}{cash(Math.abs(margin))}</span>}</div>
      {rival&&age>=7&&<div>同期同类 · 《{rival.name}》首周{print(openingUnits(rival))} {unit}，{openingUnits(rival)>openingUnits(g)?'领先你':openingUnits(rival)===openingUnits(g)?'双方差距':'落后你'} {print(Math.abs(openingUnits(rival)-openingUnits(g)))} {unit}</div>}
-     {!active&&ideas.length>0&&<div className="ideas309">{ideas.map(x=><button type="button" key={x.slot} data-testid={'idea-'+x.slot} onClick={()=>propose(x.options)}>
+     {!active&&age>=7&&ideas.length>0&&<div className="ideas309">{ideas.map(x=><button type="button" key={x.slot} data-testid={'idea-'+x.slot} onClick={()=>propose(x.options,x.reason+' · '+x.cost)}>
        <small>{x.reason}</small><strong>{x.title} →</strong><span>{x.cost}</span></button>)}</div>}
     </div>}
+    {g.decisionLog?.map(d=><div key={d.id} className="decision-recap" data-testid="decision-replay">
+      <small>{decisionLabel(d.family)} · {formatDay(d.day)}</small>
+      <b>{d.title}：你选了「{d.choice}」</b>
+      <p>{d.outcome}</p>
+    </div>)}
     <div className="continue308">
     {active&&<button className="btn" onClick={()=>go('projectDetail',active.id)}>回到《{active.name}》</button>}
-    <Keepsake p={g} active={!!active} go={go}/>
+    {age>=7&&<Keepsake p={g} active={!!active} go={go}/>}
     <FollowingDesk focus="game" product={g.id}/>
     </div>
     {g.sceneVersion!==2&&<div className="decision-note">
@@ -187,7 +195,7 @@ export function ReleaseEdition({g,go,recap:reviewPage=false}:{g:Product;go:Go;re
     {age<7&&<button className="folio-link" onClick={()=>advance(delay)}>观察到首周 · 推进 {delay} 天（正常结算收支）</button>}
     <Observation p={g} prior={parent}/>
   </section><aside>
-    {status&&!status.completed&&<div className="issue-cta"><span>{!status.hasReserve&&player!=='competition'?'预留近期还款后，需要至少 $6,000 可用现金。':!status.ready?'选择记为招牌，或在续作中保留构思。':'目标达成！可以继续经营这家公司。'}</span>
+    {status&&!status.completed&&age>=7&&<div className="issue-cta"><span>{!status.hasReserve&&player!=='competition'?'预留近期还款后，需要至少 $6,000 可用现金。':!status.ready?'选择记为招牌，或在续作中保留构思。':'目标达成！可以继续经营这家公司。'}</span>
       {status.ready&&<button className="btn" onClick={()=>{if(store.completeOpeningTutorial())store.toast(t('opening.completed'),'success')}}>{t('opening.complete')}</button>}</div>}
   {company?.studioEstablished===false&&game?.canEstablishStudio()&&<button className="btn btn-secondary" onClick={()=>go('overview')}>可成立工作室 · 回总览</button>}
   <StudioLab release={g} go={go}/>

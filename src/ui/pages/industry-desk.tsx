@@ -3,6 +3,7 @@ import {industry,historyAvailable,industrySource,industryLabel,referenceDevices}
 import {useGameStore,formatDay} from '@ui/state/game-store'
 import {availablePlatforms} from '@content/queries'
 import {platformAvailability} from '@content/c1-content'
+import {Chronicle} from './studio-history'
 
 type Section='firms'|'systems'|'works'|'tech'|'events'|'metrics'
 type RecordView={id:string;title:string;subtitle:string;detail:string;refs:string[];urls?:string[];simulation?:string|undefined}
@@ -86,6 +87,7 @@ export function IndustryDesk(){
         <small>资料标识 {item.id}</small></>:<p>选择一条档案查看资料。</p>}
       </section>
     </div>
+    {company&&<Chronicle/>}
     <footer className="industry-footer">R03 研究库 · {industry.counts.history_entities} 个历史实体 · {industry.counts.sales_reference.toLocaleString()} 条历史销量样本 · {industry.counts.regional_catalog.toLocaleString()} 条地区目录 · {industry.counts.sources} 个来源。历史销量样本保存在工程数据库中，模拟经营流水由游戏生成。</footer>
   </section>
 }

@@ -4,6 +4,7 @@ import {tradeUnit as playUnit} from '@content/audience-economy'
 import regions from '@content/market_regions.json'
 import { isMarketOpen } from '@content/market-inputs'
 import {prototypeChoice} from '@content/production-scope'
+import {pendingDecision,decisionLabel} from '@content/development-decisions'
 import {canOperate} from '@content/organization'
 import {tradeUnit,payPerPlay} from '@content/audience-economy'
 import {targetDevice as lookupDevice} from '@content/platform-tech'
@@ -48,6 +49,8 @@ export function DevelopmentDesk({ projectId, onNavigate, onSettings }: Props) {
   const note=entry?.reference?store.products.find(p=>p.id===entry.reference):undefined
   const plan = project.developmentPlan
   const decision=prototypeChoice(project)
+  const devDecision=pendingDecision(project)
+  const decidedEvent=project.decisionEvent?.chosen?project.decisionEvent:undefined
 
   const waiting = project.phase === 'CONCEPT' || project.phase === 'PRE_PRODUCTION'
   const testing = project.phase === 'QA'
@@ -132,7 +135,7 @@ export function DevelopmentDesk({ projectId, onNavigate, onSettings }: Props) {
             </div>
           )}
           {!terminal && (exhausted || ready || (!waiting && !project.isPaused)) && (
-            <p className="muted">{zh && plan ? ready?'游戏时间已暂停。':decision?'先决定自创模式的方向，再继续测试。':timedPause?'时间已暂停，可以继续或直接快进。':'正在自动开发，完工时会停下来等你定价。':t(hint)}</p>
+            <p className="muted">{zh && plan ? ready?'游戏时间已暂停。':decision?'先决定自创模式的方向，再继续测试。':devDecision?'开发中出现了一个决定，发售前随时可以选。':timedPause?'时间已暂停，可以继续或直接快进。':'正在自动开发，完工时会停下来等你定价。':t(hint)}</p>
           )}
         </div>
         <dl className="budget-confirmation">
@@ -190,9 +193,14 @@ export function DevelopmentDesk({ projectId, onNavigate, onSettings }: Props) {
           </>
         ) : !terminal && (
           <>
+            {devDecision && <section className="panel dev-decision-card" data-testid="development-decision"><small>{decisionLabel(devDecision.family)} · 发售前可随时决定</small><h3>{devDecision.title}</h3><p>{devDecision.situation}</p>
+              <div className="choices308">{devDecision.options.map(o=><button key={o.id} className="btn" data-testid={'decision-'+o.id} onClick={()=>store.resolveDevelopmentDecision(project.id,o.id)}>
+                <b>{o.label}</b><small>{o.consequence}</small></button>)}</div>
+            </section>}
             {decision && <section className="panel"><b>试玩发现 · 自创模式门槛太高</b><p>测试员发现，自由设定规则很新鲜，但新手常卡在第一局。剩下的测试时间只够打磨一个方向，开发费不变。</p>
               <button className="btn" onClick={()=>{store.game?.chooseDirection(project.id,'guided');store.refresh()}}>提供预设，优先打磨上手体验</button>
               <button className="btn btn-secondary" onClick={()=>{store.game?.chooseDirection(project.id,'open');store.refresh()}}>保留深度，开放更多创意规则</button></section>}
+            {decidedEvent&&<p className="muted" data-testid="decision-outcome">{decidedEvent.outcome}</p>}
             {zh && plan && !decision && <button className="btn" onClick={()=>{store.setSpeed('paused');store.advanceDays(plan.estimatedDays+5)}}>快进到发售</button>}
             <button className="btn btn-secondary" disabled={decision} onClick={() => store.setSpeed(timedPause ? 'normal' : 'paused')}>{t(timedPause ? 'development.resume' : 'development.pauseTime')}</button>
             <button className="btn btn-secondary" disabled={decision} onClick={() => store.advanceDays(30)}>{t('development.skipMonth')}</button>

@@ -28,6 +28,8 @@ export interface ExecutionProjectSaveEntry {
 }
 
 export interface WorldState {
+  /** D-37：只追加、带稳定 ID 的产业年鉴事件（旧档缺省，首次结算按当前事实建立） */
+  historyLog?:import('@content/industry-history').HistoryEvent[]
   companies: Company[]
   employees: Employee[]
   projects: Project[]

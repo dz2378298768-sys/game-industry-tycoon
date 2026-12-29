@@ -1024,6 +1024,6 @@
   "company.create.note.engine": "查看同行需求，选择可复用技术研发。发布首个版本后再向客户报价。",
   "company.create.note.engineRescue": "已有工作室，现金紧张。先查看客户需求，争取合适的授权合同。",
   "company.create.note.game": "先看市场需求，选择发行平台与目标用户，再决定首款作品。盈利后可以成立工作室。",
-  "company.create.note.gameRescue": "已有工作室，现金紧张。选择成本可控、市场需求明确的作品，逐步恢复经营。",
+  "company.create.note.gameRescue": "接手一家背着旧债、上一作口碑不佳的工作室。先看清老作品留下的负担，再用一款作品把经营拉回来。",
   "company.create.platforms": "可选发行平台 · {platforms}"
 }

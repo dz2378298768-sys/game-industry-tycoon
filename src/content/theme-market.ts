@@ -1,3 +1,4 @@
+import {tradeUnit} from './audience-economy'
 import {recentOriginals} from './series-history'
 import {wordOfMouth} from './product-critics'
 import {advancedThemes, origin} from './company-research'
@@ -17,7 +18,8 @@ export const themes = [
 ]
 export const allThemes=[...themes,...advancedThemes]
 export const themeOf=(id?:string)=>allThemes.find(t=>t.id===id)
-export const unitsOf=(p:Product)=>p.salesByPeriod.reduce((sum,r)=>sum+r.grossUnits,0)
+// Keep comparable demand signals in the original edition's unit.
+export const unitsOf=(p:Product)=>p.salesByPeriod.reduce((sum,r)=>sum+(!p.supportedPlatformIds?.[0]||!r.platformId||tradeUnit(r.platformId)===tradeUnit(p.supportedPlatformIds[0])?r.grossUnits:0),0)
 export function reception(products:readonly Product[], market:string, day:number, genre:string, themeId:string, options:readonly string[], previousId?:string,techId?:string) {
   const theme=themeOf(themeId)
   if (!theme) return undefined

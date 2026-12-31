@@ -1,3 +1,4 @@
+import {portExpenses} from '@content/edition-ledger'
 import {qualificationsCount,sectors,sectorName,delivered,isSector,teamName} from '@content/industry-network'
 import React from 'react'
 import {useGameStore,formatMoney,formatDay} from '@ui/state/game-store'
@@ -141,10 +142,13 @@ export function OrganizationDesk({go}:{go:(route:string)=>void}){
      const projectIds=new Set(store.projects.filter(pr=>pr.organizationUnitId===u.id).map(pr=>pr.id))
      const work=store.products.filter(pr=>projectIds.has(pr.sourceProjectId))
      const sales=work.reduce((n,g)=>n+g.salesByPeriod.reduce((a,r)=>a+r.netSalesRevenueCents,0)+store.transactions.filter(t=>t.referenceId===g.id&&(t.category==='customer_refund'||(t.category==='platform_fee'&&t.amountCents>0))).reduce((a,t)=>a+t.amountCents,0),0)
+     const portCost=work.reduce((n,p)=>n+portExpenses(p,company.ports),0)
+     const development=store.projects.filter(p=>projectIds.has(p.id)).reduce((n,p)=>n+p.budgetSpentCents,0)
      const licenses=company.engineLab?.deals.filter(d=>d.unitId===u.id).reduce((n,d)=>n+d.fee,0)??0
      const business=departmentSpec(org.departments.find(d=>d.id===u.department)?.type??'')?.business
      const selected=business&&business!=='shared'&&businessUnit(company,business)?.id===u.id
      return <div key={u.id}><h3>{u.name} {u.closed!==undefined?'（已关闭）':selected?'· 当前业务执行单位':''}</h3><p>累计经费已承诺 {formatMoney(u.spent)} / {formatMoney(u.budget)}　·　可追溯到本单位的产品及授权收入 {formatMoney(sales+licenses+(org.ventures??[]).filter(v=>v.unitId===u.id).reduce((n,v)=>n+v.income,0))}</p>
+     {!!work.length&&<p>游戏到账 {formatMoney(sales)} · 项目支出（含在研） {formatMoney(development)} · 已付移植 {formatMoney(portCost)} · 扣两项后 {formatMoney(sales-development-portCost)}</p>}
      {u.closed===undefined&&<><label>累计经费（美元）<input type="number" min="0" value={budget[u.id]??u.budget/100} onChange={e=>setBudget({...budget,[u.id]:e.target.value})}/></label><button className="btn" onClick={()=>update(game.assignUnitCapital(u.id,Math.round(Number(budget[u.id]??u.budget/100)*100)),'经费已分配。')}>确认经费</button><button className="btn btn-secondary" disabled={!!selected} onClick={()=>update(game.selectBusinessUnit(u.id),'后续业务交由该单位执行。')}>设为执行单位</button></>}
      </div>
    })}{p.distinctUnits.filter(d=>!org.units.some(u=>u.department===d.id&&u.closed===undefined)).map(d=><button key={d.id} className="btn btn-secondary" onClick={()=>update(game.createBusinessUnit(d.id),'已设立新业务单位。')}>设立{departmentSpec(d.type)?.name}业务单位</button>)}</section>}

@@ -18,7 +18,7 @@ export function allocate(p:Product,day:number,n:number,price:number,baseRate:num
  if(pub)add('发行',pub.owner,pub.venture,pub.rate)
  if(channel&&shop&&shop.venture===channel.id)add('商店',shop.owner,shop.venture,shop.rate,channel.fee)
  if(tech?.consoleOwner)add('主机',tech.consoleOwner,tech.deviceId,tech.channelRate)
- if(!tech?.consoleOwner&&!tech?.store)add('公共渠道','','',baseRate,Math.round((n-(channel?.units??0))*price*baseRate))
+ if(!tech?.consoleOwner&&(!tech?.store||channel?.id!==tech.store))add('公共渠道','','',baseRate,Math.round((n-(channel?.units??0))*price*baseRate))
  add('经销','','',Math.max(0,(partnerRate??p.partnerRate??0)-(tech?.consoleOwner?tech.channelRate:0)))
  return rows
 }

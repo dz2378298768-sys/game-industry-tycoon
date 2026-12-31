@@ -73,3 +73,7 @@
  right:auto;left:32%;bottom:calc(clamp(74px,11vh,116px) + 12vh);
  transform:translateX(-50%);max-width:47vw;align-items:center;
 }
+
+.hh-task .review319{padding:0;border:0;background:none;color:#962917;text-decoration:underline;text-underline-offset:3px;font-size:.94em;cursor:pointer}
+.hh-tools .journal-open{color:#ffdda1}
+@media(max-width:1400px){.hh-tools{gap:4px}.hh-tools button{padding-inline:7px}}

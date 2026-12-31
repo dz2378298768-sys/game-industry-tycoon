@@ -1,3 +1,5 @@
+import {businessCash} from '@content/business-review'
+import {sectors as lines} from '@content/capital'
 import React from 'react'
 import {createPortal} from 'react-dom'
 import {useGameStore,formatDay,formatMoney as money} from '@ui/state/game-store'
@@ -7,11 +9,14 @@ import {allowance,freeCapital,quarter,assignment,cadence,configure,interval,poli
 import './management.css'
 import {CapitalBoard} from './capital-board'
 
+const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
+const exactCash=(amount:number)=>dollars.format(amount/100)
 const defaults={game:2000,hardware:20000,platform:500,publishing:1500,engine:500}
 const date=(d:number)=>formatDay(d).split(' ')[0]
 export function Management({initial,grow,go}:{go:(r:string,id?:string)=>void;initial:Business;grow:()=>void}){
  const s=useGameStore(),{company:c,game:g,dayIndex:d}=s
  const ref=React.useRef<HTMLDialogElement>(null)
+ const [review,reviewing]=React.useState(false)
  const [capital,plan]=React.useState(false)
  const [opened,show]=React.useState(false)
  const [k,choose]=React.useState(initial)
@@ -33,8 +38,10 @@ export function Management({initial,grow,go}:{go:(r:string,id?:string)=>void;ini
   note('');report(false)
  }
  const blocked=active.filter(t=>t.blocked).length
- const button=<button className="manage-open" aria-label="经营托管" onClick={()=>{s.setSpeed('paused');plan(false);select(org.businesses.includes(initial)?initial:org.founder);overview(org.businesses.length>1);show(true)}}>经营托管{blocked?' · '+blocked+' 项受阻':active.length?' · '+active.length:''}</button>
+ const button=<button className="manage-open" aria-label="经营托管" onClick={()=>{s.setSpeed('paused');reviewing(false);plan(false);select(org.businesses.includes(initial)?initial:org.founder);overview(org.businesses.length>1);show(true)}}>经营托管{blocked?' · '+blocked+' 项受阻':active.length?' · '+active.length:''}</button>
  if(!opened)return button
+ const from=Math.max(0,d-89)
+ const book=opened&&review?businessCash(c,g.finance.getTransactionsByCompany(c.id,{fromDay:from,toDay:d})):undefined
  const status=g.organizationProgress(),r=rules.find(t=>t.kind===k)
  const all=[...rules.map(t=>t.kind),...org.businesses.filter(t=>!rules.some(r=>r.kind===t))]
  const locked=c.status!=='active'||c.archivedDay!==undefined
@@ -62,9 +69,25 @@ export function Management({initial,grow,go}:{go:(r:string,id?:string)=>void;ini
   c.version++;note(all?'已暂停全部托管':'已暂停本业务托管');s.refresh()
  }
  return <>{button}{createPortal(<dialog className="manage" ref={ref} aria-label="经营托管" onClose={()=>show(false)}>
- <header><strong>经营托管</strong><span>{date(d)}　可用现金 {money(cash)}</span><button aria-pressed={capital} onClick={()=>plan(!capital)}>战略投资</button><button aria-pressed={!capital&&board} onClick={()=>{plan(false);report(false);overview(capital||!board);note('')}}>经营总览</button><button onClick={()=>{plan(false);overview(false);report(!history)}}>{history?'返回策略':'执行记录'}</button>
+ <header><strong>经营托管</strong><span>{date(d)}　可用现金 {money(cash)}</span><button aria-pressed={capital} onClick={()=>{reviewing(false);plan(!capital)}}>战略投资</button><button aria-pressed={!capital&&board} onClick={()=>{reviewing(false);plan(false);report(false);overview(review||capital||!board);note('')}}>经营总览</button><button onClick={()=>{reviewing(false);plan(false);overview(false);report(!history)}}>{history?'返回策略':'执行记录'}</button>
+ <button aria-pressed={review} onClick={()=>{reviewing(!review);plan(false);report(false)}}>业务收支</button>
  <button disabled={!active.length||locked} onClick={()=>stop(true)}>全部暂停</button><button onClick={()=>ref.current?.close()}>返回经营</button></header>
- {capital?<CapitalBoard initial={k} go={(r,id)=>{show(false);go(r,id)}}/>:<><div className="manage-growth"><div>{stageNames.map((name,i)=><span key={name} aria-current={i===org.stage}>{name} · {cadence[i]} 天</span>)}</div>
+ {book?<section className="book318" data-testid="business-cash">
+   <div><b>{date(from)} 至 {date(d)} · 现金净变化</b> <strong>{exactCash(Object.values(book).reduce((sum,row)=>sum+row.net,0))}</strong></div>
+   <small>按实际收付归类。工资、房租、融资和跨部门支出列入公司公共收支。内部拨款不算收入。</small>
+   <table><thead><tr><th>业务</th><th>流入</th><th>流出</th><th>净变化</th><th>经营情况</th></tr></thead><tbody>
+   {([...lines,'shared'] as const).map(b=>{
+    const row=book[b],shared=b==='shared'
+    const enabled=!shared&&org.businesses.includes(b)
+    if(!shared&&!enabled&&!row.income&&!row.expense)return null
+    const rule=rules.find(x=>x.kind===b)
+    return <tr key={b}><td>{enabled?<button onClick={()=>{reviewing(false);select(b)}}>{sectorName[b]} ›</button>:shared?'公司公共收支':sectorName[b]}</td>
+    <td>{exactCash(row.income)}</td><td>{exactCash(row.expense)}</td><td data-loss={row.net<0}>{exactCash(row.net)}</td>
+    <td>{shared?'含未归类款项':rule?.enabled&&rule.blocked?rule.blocked:metric(b)}</td></tr>
+   })}
+   </tbody></table>
+   <small>净变化包含投资及回款时间差。点击业务查看托管策略和经费，收支只统计已入账金额。</small>
+ </section>:capital?<CapitalBoard initial={k} go={(r,id)=>{show(false);go(r,id)}}/>:<><div className="manage-growth"><div>{stageNames.map((name,i)=><span key={name} aria-current={i===org.stage}>{name} · {cadence[i]} 天</span>)}</div>
  {missing.length>0&&<button onClick={()=>{ref.current?.close();grow()}}>补齐人员 · {missing.length} 部门</button>}
  <button onClick={()=>{ref.current?.close();grow()}}>企业晋升 →</button>
  <small>{status?.checks.find(t=>!t.ok)?.label?'晋升还需 · '+status.checks.find(t=>!t.ok)?.label:org.stage===4?'集团业务可独立安排':'晋升条件已满足'}　｜　对应部门与业务单位各缩短 1 天，最快每天一次。</small></div>

@@ -237,6 +237,11 @@ export class DailyScheduler {
       // 暂停门控复用：手动暂停与预算耗尽暂停均在此停止研发产出（DESIGN-G05 §6.2，自下日起生效）
       if (project.isPaused) return project
       if (isTerminalProjectPhase(project.phase)) return project
+      const choice=project.decisionEvent
+      if(choice?.prepaid!==undefined&&choice.chosenDay!==undefined){
+        const days=choice.options.find(o=>o.id===choice.chosen)?.extraDays??0
+        if(days>0&&dayIndex<=choice.chosenDay+days)return project
+      }
       if (project.developmentPlan && !activeCompanies.has(project.companyId)) return project
 
       const allowed = allowedDisciplinesForPhase(project.phase)
@@ -310,7 +315,10 @@ export class DailyScheduler {
 
       if (project.developmentPlan && next !== project) {
         const plan = project.developmentPlan
-        const expense = developmentCostAccrued(next, plan) - developmentCostAccrued(project, plan)
+        // A paid decision is already in spent. Reconcile the final cent after a scope change.
+        const accrued=developmentCostAccrued(next,plan)
+        const expense = accrued - (project.decisionEvent?.prepaid!==undefined
+          ? project.budgetSpentCents : developmentCostAccrued(project, plan))
         if (expense > 0) {
           const payment = this.deps.finance.postTransaction({
             idempotencyKey: `founder-work:${project.id}:${dayIndex}`,

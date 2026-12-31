@@ -1,3 +1,4 @@
+import {PARTNER_SHARE} from '@content/distribution'
 import {syncHistoryLog} from '@content/industry-history'
 import {CHANNEL_BUILD_COST_CENTS,CHANNEL_BUILD_DAYS,productMarketIds,releaseMarketEntry} from '@content/distribution'
 import {PORT_AWARENESS_SPILL,portBase,portQuote,portTargets,type PortOrder} from '@content/ports'
@@ -32,7 +33,7 @@ import { MarketSimulationService } from '@simulation/services/market-simulation-
 import { NULL_MARKET_INPUT_PROVIDER } from '@simulation/services/sales-types'
 import type { MarketInputProvider } from '@simulation/services/sales-types'
 import { MARKET_PROFILE, isMarketOpen, seedInitialAwareness } from '@content/market-inputs'
-import { createLoanPlan, loanPayables } from '@domain/value-objects/game-loan'
+import { createLoanPlan, loanPayables, canBridge, combineLoans } from '@domain/value-objects/game-loan'
 import type { GameLoan } from '@domain/value-objects/game-loan'
 import { OPENING_DAY, RESCUE_STARTING_CASH_CENTS, TUTORIAL_CASH_RESERVE_CENTS } from '@content/opening-scenarios'
 import type { OpeningScenario } from '@content/opening-scenarios'
@@ -623,11 +624,13 @@ export class GameWorld {
   getOpeningTutorialProgress() {
     const company = this.getRawPlayerCompany()
     if (!company?.openingScenario || company.openingScenario === 'free') return null
-    const hasProject = this.world.projects.some(project => project.companyId === company.id && project.phase !== 'CANCELLED')
-    const released = this.world.products.some(product => product.companyId === company.id)
-    const madeSale = this.world.products.some(product => product.companyId === company.id && product.salesByPeriod.length > 0)
+    const inherited = this.world.products.find(p=>p.companyId===company.id&&p.launchDay<company.foundingDay)
+    const hasProject = this.world.projects.some(p=>p.companyId===company.id&&p.phase!=='CANCELLED'&&p.id!==inherited?.sourceProjectId)
+    const releases=this.world.products.filter(p=>p.companyId===company.id&&p.launchDay>=company.foundingDay)
+    const released = releases.length>0
+    const madeSale = releases.some(p=>p.salesByPeriod.length>0)
     const hasReserve = (this.getFinancialOverview()?.availableCashCents ?? 0) >= TUTORIAL_CASH_RESERVE_CENTS
-    const settled=this.world.products.some(g=>g.companyId===company.id&&this.dayIndex>g.launchDay)
+    const settled=releases.some(g=>this.dayIndex>g.launchDay&&g.id===company.lastReviewId)
     const k=company.organization?.founder
     if(isSector(k)){
       const rows=ventures(company).filter(v=>v.kind===k),sold=rows.some(v=>v.income>0)
@@ -1346,7 +1349,13 @@ export class GameWorld {
         if (supportedPlatformIds.includes(job.platformId)) continue
         changed = true
         supportedPlatformIds.push(job.platformId)
-        portedPlatforms.push({platformId: job.platformId, deviceId: job.deviceId, deviceLabel: job.deviceLabel, launchDay: day, costCents: job.costCents})
+        const ratesByMarket=Object.fromEntries((product.releaseMarkets??[]).map(entry=>{
+          const target=targetDevice(job.deviceId,day,entry.marketId,owner)
+          // Keep the signed regional deal, substitute the new device's rate.
+          const rate=entry.channel==='own'?0:(entry.channel==='partner'?PARTNER_SHARE:0)+(target?.channelRate??0)
+          return [entry.marketId,rate]
+        }))
+        portedPlatforms.push({...((product.releaseMarkets??[]).some(m=>ratesByMarket[m.marketId]!==m.rate)?{ratesByMarket}:{}),platformId: job.platformId, deviceId: job.deviceId, deviceLabel: job.deviceLabel, launchDay: day, costCents: job.costCents})
         // 新平台版本按目标平台的参考价挂牌，不沿用原平台（如街机按局计费）的价格
         if (platformPricesCents[job.platformId] === undefined) {
           const listPrice = referencePriceCents(product.genreId, job.platformId, product.audienceSegmentIds[0] ?? '')
@@ -1743,7 +1752,8 @@ export class GameWorld {
     if (!terms.principalOptionsCents.some(amount => amount === principalCents)) {
       return { success: false, errorCode: 'LOAN_INVALID_AMOUNT' }
     }
-    if (company.loan?.installments.some(installment => installment.paidDay === undefined)) {
+    const bridge = canBridge(company) && principalCents===terms.principalOptionsCents[0] ? company.loan : undefined
+    if (!bridge && company.loan?.installments.some(installment => installment.paidDay === undefined)) {
       return { success: false, errorCode: 'LOAN_ALREADY_ACTIVE' }
     }
     const loan = createLoanPlan(uuid(), this.dayIndex, principalCents, terms.feeRate, terms.months)
@@ -1753,9 +1763,9 @@ export class GameWorld {
       amountCents: loan.principalCents, referenceId: loan.id, description: 'Small business loan',
     })
     if (!payment.success) return { success: false, errorCode: payment.errorCode, message: payment.errorMessage }
-    company.loan = loan
+    company.loan = bridge ? combineLoans(bridge,loan) : loan
     this.syncCash(company)
-    return { success: true, result: loan }
+    return { success: true, result: company.loan }
   }
 
   /** 返回玩家公司不考虑 status（用于破产命令守卫） */
@@ -2119,9 +2129,11 @@ export class GameWorld {
         const prior=this.world.products.find(x=>x.companyId===company.id&&x.id===params.predecessorProductId)
         const evidence=prior??this.world.products.filter(x=>x.companyId===company.id&&x.genreId===params.genreId).at(-1)
         const opinion=evidence&&wordOfMouth(evidence)
+        const idea=company.nextConcept
+        const origin=idea&&prior&&idea.source===prior.id&&idea.options.join()===params.designOptionIds.join()?idea.evidence:undefined
         b.entries[created.result.id]={
           day:this.dayIndex,question:params.portFrom?'换一台设备，能否收回适配投入？':question(params.genreId,params.themeId,params.designOptionIds,prior),
-          evidence:evidence?'《'+evidence.name+'》'+(opinion==null?'当时还没有买家样本':'当时口碑 '+opinion):'首次探索这个类型',
+          evidence:evidence?'《'+evidence.name+'》'+(origin?origin:opinion==null?'当时还没有买家样本':'当时口碑 '+opinion):'首次探索这个类型',
           ...(evidence?{reference:evidence.id}:{})
         }
         if(company.nextConcept?.source===prior?.id)delete company.nextConcept
@@ -3888,7 +3900,7 @@ export class GameWorld {
   }
 
   /** D-42：结算开发中的关键决策，把代价记入账本、把问题写入创作记录。 */
-  resolveDevelopmentDecision(projectId:string,optionId:'a'|'b'):{success:boolean;message?:string}{
+  resolveDevelopmentDecision(projectId:string,optionId:'a'|'b'|'keep'):{success:boolean;message?:string}{
     const company=this.getRawPlayerCompany()
     const project=this.world.projects.find(p=>p.id===projectId&&p.companyId===company?.id)
     if(!company||!project)return {success:false,message:'项目未找到'}
@@ -3909,7 +3921,7 @@ export class GameWorld {
     const entries={
       ...(company.notebook?.entries??{}),
       [project.id]:{
-        question:applied.question,evidence:applied.evidence,day:this.dayIndex,
+        question:prevEntry?.question??applied.question,evidence:[prevEntry?.evidence,applied.evidence].filter(Boolean).join(' · '),day:prevEntry?.day??this.dayIndex,
         ...(prevEntry?.reference?{reference:prevEntry.reference}:{}),
       },
     }

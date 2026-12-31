@@ -32,7 +32,7 @@ const doneKeys=new Set()
 if(existsSync(results)){
   for(const line of readFileSync(results,'utf8').split(/\r?\n/)){
     if(!line.trim())continue
-    try{const r=JSON.parse(line);doneKeys.add([r.variant,r.family,r.market,r.mode,r.seed].join('|'))}catch{}
+    try{const r=JSON.parse(line);doneKeys.add([r.variant,r.family,r.market,r.mode,r.seed].join('|'))}catch{ /* incomplete rows will be retried */ }
   }
 }
 const todo=batches.filter(b=>!doneKeys.has([b.variant,b.family,b.market,b.mode,b.seed].join('|')))
@@ -51,7 +51,7 @@ function runBatch(b){
     })
     let buf=''
     child.stdout.on('data',d=>{buf+=d.toString()})
-    child.stderr.on('data',d=>{})
+    child.stderr.resume()
     child.on('close',code=>{
       const lines=buf.split(/\r?\n/).filter(Boolean)
       const trials=lines.filter(l=>l.startsWith('TRIAL '))

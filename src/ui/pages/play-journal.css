@@ -1,0 +1,15 @@
+dialog.journal319{width:min(720px,94vw);margin:auto;padding:0;max-height:92dvh;overflow:auto;border:0;border-radius:10px;color:#182f48;background:#fff4dc;font:15px/1.4 "Microsoft YaHei",sans-serif}
+.journal319::backdrop{background:#091b32ad}
+.journal319 :is(header,footer,.j-vote){display:flex;gap:8px;align-items:center}
+.journal319 header{padding:12px 22px;background:#19334e;color:#ffe4a9;font-size:18px}
+.journal319 header span{margin-left:auto;font-size:14px}
+.journal319 main{padding:14px 22px}
+.journal319 .j-facts{border-left:4px solid #bc5324;padding:6px 12px;margin:10px 0;background:#f2e2bf;font-size:13px;overflow-wrap:anywhere}
+.journal319 .j-vote{padding:4px 0}
+.journal319 button{background:#fffaf0;color:#17324b;border:1px solid #b79d73;padding:6px 10px;border-radius:5px;font:inherit;cursor:pointer}
+.journal319 button:hover{border-color:#b43621}
+.journal319 .j-vote button{width:102px}
+.journal319 .j-vote :first-child,.journal319 footer small{margin-right:auto}
+.journal319 button[aria-pressed=true],.journal319 footer button{color:white;background:#a63020;border-color:#a63020}
+.journal319 textarea{box-sizing:border-box;width:100%;height:70px;padding:8px;margin:9px 0;font:inherit;background:#fffaf0;color:#162d43;border:1px solid #b79d73;resize:vertical}
+.continue308 .journal-open{font-size:13px;padding:4px 7px;border:1px solid #ad9266;background:#fff4dc;color:#17324b;cursor:pointer}

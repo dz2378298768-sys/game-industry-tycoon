@@ -249,8 +249,8 @@ export const GameShell: React.FC = () => {
           ))}
           <button className="btn btn-secondary btn-small" disabled={archived||!!ended||!!decision&&!distressed} onClick={() => advanceDays(30)}>+30d</button>
           <Schedule control={agenda} navigate={handleNavigate} jump={jump} blocked={!!(archived||ended||decision&&!distressed)}/>
-          <button className="btn btn-secondary btn-small" onClick={save}>{t('button.save')}</button>
-          <button className="btn btn-secondary btn-small" onClick={load}>{t('button.load')}</button>
+          <button className="btn btn-secondary btn-small" title={store.saveFailed?'保存失败，点击重试':store.savedDay!=null?'最近成功保存 · '+formatDay(store.savedDay):'保存当前进度'} onClick={save}>{store.saveFailed?'重试保存':t('button.save')}</button>
+          <button className="btn btn-secondary btn-small" onClick={()=>void load()}>{t('button.load')}</button>
         </div>
       </header>
 
@@ -336,7 +336,7 @@ export const GameShell: React.FC = () => {
         </main>
       </div>
 
-      {store.pauseReport&&<div className="lo-delay" role="status">{store.pauseReport}{store.stopTarget&&!ended&&!archived&&<button className="handle-now" onClick={()=>jump(store.stopTarget!.kind,store.stopTarget!.id)}>前往处理</button>}<button onClick={()=>useGameStore.setState({pauseReport:'',stopTarget:null})}>知道了</button></div>}
+      {store.pauseReport&&!(route==='projectDetail'&&devDecisionProject&&projectDetailId===devDecisionProject.id)&&<div className="lo-delay" role="status">{store.pauseReport}{store.stopTarget&&!ended&&!archived&&<button className="handle-now" onClick={()=>jump(store.stopTarget!.kind,store.stopTarget!.id)}>前往处理</button>}<button onClick={()=>useGameStore.setState({pauseReport:'',stopTarget:null})}>知道了</button></div>}
       <div className="message-overlay">
         {messages.filter((m,i)=>m.type==='error'||i===messages.length-1).map(m => (
           <div key={m.id} className={`message-toast ${m.type}`}>{m.text}</div>

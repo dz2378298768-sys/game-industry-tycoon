@@ -3,8 +3,8 @@ import {labelsFor,preference,responseGroups,launchView} from './product-critics'
 import {pairs} from './creative-direction'
 import {RELEASE_DESIGNS} from './release-design'
 
-const first:Record<string,number>={action:0,shooter:1,adventure:1,strategy:1,simulation:0,racing:1,sports:0,puzzle:3}
-const risks:Record<string,string[]>={
+export const first:Record<string,number>={action:0,shooter:1,adventure:1,strategy:1,simulation:0,racing:1,sports:0,puzzle:3}
+export const risks:Record<string,string[]>={
  action:['冲刺更险','失误要重跑','更考验落点','失误会断连'],
  shooter:['移动时难瞄准','要留弹药','容错更低','漏靶会断连'],
  adventure:['岔口容易迷路','可能漏掉线索','故事更隐蔽','一次看不全'],
@@ -18,7 +18,7 @@ export function nextWorks(p:Product,day:number,history:readonly Product[]=[]){
  const a=p.designOptionIds,genre=p.genreId,pair=pairs[genre]
  if(!a||a.length!==4||!pair||p.sceneVersion!==2)return []
  const samples=responseGroups(launchView(p,day))
- const rows=samples.filter(x=>x.count>=30).sort((x,y)=>y.count-x.count)
+ const rows=day-p.launchDay<7?[]:samples.filter(x=>x.count>=30).sort((x,y)=>y.count-x.count)
  const lead=rows[0]??samples[0]
  if(!lead)return []
  const {changed,direction}=preference(p,lead.id)
@@ -43,7 +43,7 @@ export function nextWorks(p:Product,day:number,history:readonly Product[]=[]){
   const options=flip(i),adding=options[i]!.endsWith('advanced')
   const label=(o:string[])=>labelsFor(genre,o)[i]==='无'?'关闭'+RELEASE_DESIGNS[genre]!.innovation[1]:labelsFor(genre,o)[i]!
   const undo=i===last
-  const reason=!rows.length?'创作灵感 · 样本少':
+  const reason=day-p.launchDay<7&&lead.count>=30?(undo?'试回上作':'创作假设 · 待首周验证'):!rows.length?'创作灵感 · 样本少':
    !p.predecessorProductId&&negative&&i===0?negative.name+'更期待':
    undo?(negative&&changed.length===1?negative.name+'偏爱原方案':'撤回这一项改动'):
    positive&&last!=null&&changed.length===1?'保留'+positive.name+'喜欢的变化':tried.has(options.join())?'重试熟悉的搭配':'试试新搭配'

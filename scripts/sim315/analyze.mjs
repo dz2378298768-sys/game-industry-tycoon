@@ -47,9 +47,6 @@ for(const [family,market] of [['arcade','north_america'],['console','north_ameri
   console.log(`${family}/${market}`, 'releases='+rels.length,'median='+med(ms),'p25='+q(ms,.25),'p75='+q(ms,.75),
     '>=15:'+r2(ms.filter(x=>x>=15).length/ms.length),'>=30:'+r2(ms.filter(x=>x>=30).length/ms.length),'>=60:'+r2(ms.filter(x=>x>=60).length/ms.length),
     'min='+Math.min(...ms),'max='+Math.max(...ms))
-  for(const mode of ['copy','adjust','core','return','theme']){
-    const rr=rels.filter((_,i)=>true)
-  }
   // by strategy
   for(const mode of ['copy','adjust','core','return','theme']){
     const rs=rows.filter(r=>r.variant==='base'&&r.family===family&&r.market===market&&r.mode===mode).flatMap(r=>r.rel).map(x=>x.m)

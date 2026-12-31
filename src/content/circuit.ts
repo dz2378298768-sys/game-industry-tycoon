@@ -30,7 +30,7 @@ export function linked(c:Company,p:Product,k:Business,d:number){
   (!!deal&&deal.owner===c.id&&deal.from<=d&&deal.until>=d)
 }
 export const unit=(p:Product)=>tradeUnit(p.supportedPlatformIds[0]??'')
-export const sales=(p:Product,day:number)=>p.salesByPeriod.reduce((n,r)=>n+(r.dayIndex>day-30&&r.dayIndex<=day?r.grossUnits:0),0)
+export const sales=(p:Product,day:number)=>p.salesByPeriod.reduce((n,r)=>n+((!r.platformId||r.platformId===p.supportedPlatformIds[0])&&r.dayIndex>day-30&&r.dayIndex<=day?r.grossUnits:0),0)
 export function field(w:WorldState,c:Company,k:Business,d:number){
  const live=w.products.filter(p=>p.status==='active'&&p.launchDay<=d)
  const peers=w.companies.filter(a=>!a.isPlayer&&a.status==='active')
@@ -82,7 +82,7 @@ export function circuitReach(c:Company,p:Product,d:number){
 export function settleCircuit(w:WorldState,c:Company,d:number){
  const x=current(c,d)
  if(!x)return
- const today=(p:Product)=>p.salesByPeriod.reduce((n,r)=>n+(r.dayIndex===d?r.grossUnits:0),0)
+ const today=(p:Product)=>p.salesByPeriod.reduce((n,r)=>n+((!r.platformId||r.platformId===p.supportedPlatformIds[0])&&r.dayIndex===d?r.grossUnits:0),0)
  if(x.mode==='race'){
   const a=w.products.find(p=>p.id===x.mine),b=w.products.find(p=>p.id===x.other)
   if(!a||!b||!linked(c,a,x.kind,d)||linked(c,b,x.kind,d)){

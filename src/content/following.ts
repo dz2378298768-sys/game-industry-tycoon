@@ -150,7 +150,7 @@ export function target(w:WorldState,c:Company,k:Business,id:string,d:number){
   const p=w.products.find(x=>x.id===id&&x.companyId===c.id)
   if(!p||p.status!=='active'||p.launchDay>d)return
   const arcade=tradeUnit(p.supportedPlatformIds[0]??'')==='局'
-  return {name:p.name,total:Math.max(0,p.salesByPeriod.reduce((a,t)=>a+t.grossUnits-t.actualRefundUnits,0)),goal:arcade?6000:150,unit:arcade?'局':'份'}
+  return {name:p.name,total:Math.max(0,p.salesByPeriod.reduce((a,t)=>a+(tradeUnit(t.platformId)===tradeUnit(p.supportedPlatformIds[0]??'')?t.grossUnits-t.actualRefundUnits:0),0)),goal:arcade?6000:150,unit:arcade?'局':'份'}
  }
  if(k==='engine'){
   const lab=c.engineLab

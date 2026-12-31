@@ -1,3 +1,4 @@
+import {hasBackup} from '@infrastructure/storage/save-service'
 import React, { useEffect, useState } from 'react'
 import { useGameStore, t, formatMoney, formatDay, getI18nLocale } from '@ui/state/game-store'
 import { TUNING } from '@content/tuning'
@@ -41,9 +42,11 @@ export const CreateCompany: React.FC = () => {
   const [cityId] = useState('san_francisco')
   const [error, setError] = useState('')
   const [overwriteConfirm, setOverwriteConfirm] = useState(false)
+  const [backup,setBackup]=useState(false)
   const [checked, setChecked] = useState(false)
 
   useEffect(() => {
+    void hasBackup().then(setBackup).catch(()=>{})
     void getHasSave().then((has) => {
       setOverwriteConfirm(has)
       setChecked(true)
@@ -82,6 +85,7 @@ export const CreateCompany: React.FC = () => {
             </button>
             {/* 自动保存后，“继续”是已有存档时的主路径；新建公司仍是次路径并需显式确认 */}
             <button className="btn" onClick={() => { void load() }}>{t('opening.resumeSave')}</button>
+            {backup&&<button className="btn btn-secondary" onClick={()=>void load(true)}>恢复上一次保存</button>}
           </div>
         )}
 

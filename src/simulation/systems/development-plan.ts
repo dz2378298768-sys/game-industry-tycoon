@@ -66,7 +66,8 @@ export function developmentCostAccrued(project: Project, plan: DevelopmentPlan):
     const completed = PRODUCTION_DISCIPLINES.reduce((work, discipline) => (
       work + plan.productionWork[discipline] * Math.min(target, completionRatio(project, discipline))
     ), 0)
-    return Math.round(plan.productionCostCents * completed / (target * total))
+    const paid=project.decisionEvent?.prepaid??0
+    return paid+Math.round((plan.productionCostCents-paid) * completed / (target * total))
   }
   if (project.phase === 'QA') {
     return plan.productionCostCents + Math.round(plan.testingCostCents * completionRatio(project, 'qa'))

@@ -1,3 +1,4 @@
+import {tradeText,received} from '@content/edition-ledger'
 import {score} from '@ui/state/schedule'
 import {tradeUnit} from '@content/audience-economy'
 import React from 'react'
@@ -159,14 +160,15 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
 
   if(simpleRelease&&store.locale==='zh-CN'){
     const sales=product.salesByPeriod??[]
-    const units=sales.reduce((n,t)=>n+t.grossUnits,0)
+    const mixed=new Set(product.supportedPlatformIds.map(tradeUnit)).size>1
     const gross=sales.reduce((n,t)=>n+t.grossRevenueCents,0)
-    const net=sales.reduce((n,t)=>n+t.netSalesRevenueCents,0)
+    const net=received(sales)
     const refunded=postedRefunds.reduce((n,t)=>n+t.refundAmountCents,0)
     const date=(d:number)=>formatDay(d).split(' ')[0]
     const chart=Array.from({length:12},(_,j)=>{
       const week=Math.floor(dayIndex/7)-(11-j),end=Math.min(dayIndex,week*7+6)
-      const v=salesByWeek.find(w=>w.week===week)?.units??0
+      const w=salesByWeek.find(w=>w.week===week)
+      const v=mixed?Math.round((w?.gross??0)/100):w?.units??0
       return {end,v}
     })
     const peak=Math.max(1,...chart.map(t=>t.v))
@@ -177,17 +179,17 @@ export const ProductDetail: React.FC<Props> = ({ productId, onNavigate }) => {
     <button className="btn" onClick={()=>onNavigate('sequel',product.id)}>立项续作</button></header>
     <div className="lo-spread">
     <aside><Jacket id={product.themeId} title={product.name}/><h2>{product.reviewScore==null?'等待评分':'媒体评分　'+score(product.reviewScore)}</h2>
-    <p>{retired?'已停售':'在售'}　·　累计 {units.toLocaleString()} {tradeUnit(product.supportedPlatformIds[0]??'')}成交</p>
+    <p>{retired?'已停售':'在售'}　·　累计 {tradeText(sales,tradeUnit(product.supportedPlatformIds[0]??''))}成交</p>
     <p>累计流水　{formatMoney(gross)}</p><p>销售净收入　{formatMoney(net)}</p>
-    <small>退款另计 · 已退 {formatMoney(refunded)}，待处理 {pendingRefunds.length} 笔</small>
+    <small>已扣除退款净额 · 已退 {formatMoney(refunded)}，待处理 {pendingRefunds.length} 笔</small>
     {product.designOptionIds?.length?<p>{DESIGN_SLOTS.map((slot,j)=>getReleaseDesignLabels(product.genreId,getI18nLocale())?.[slot]?.[product.designOptionIds![j]?.endsWith('-advanced')?1:0]).filter(Boolean).join(' · ')}</p>:null}
     </aside>
-    <article><h2>近 12 周成交</h2>
-    <div className="lo-graph">{chart.map(t=><div key={t.end} title={date(t.end)+'  当周截至当天 · '+t.v+' '+tradeUnit(product.supportedPlatformIds[0]??'')}>
+    <article><h2>近 12 周{mixed?'流水（美元）':'成交'}</h2>
+    <div className="lo-graph">{chart.map(t=><div key={t.end} title={date(t.end)+'  当周截至当天 · '+t.v+' '+(mixed?'美元':tradeUnit(product.supportedPlatformIds[0]??''))}>
     <small>{t.v?t.v.toLocaleString():''}</small><i style={{height:t.v?Math.max(2,94*t.v/peak)+'px':'1px'}}/><small>{date(t.end)?.slice(5)}</small></div>)}</div>
     <h3>周销售明细</h3>
     <div className="lo-weeks">{!salesByWeek.length&&<p>首笔成交后将在这里记录。</p>}
-    {salesByWeek.map(w=><div key={w.startDay}><span>{date(Math.max(w.startDay,product.launchDay))} — {date(Math.min(dayIndex,w.endDay))}</span><b>{w.units.toLocaleString()} {tradeUnit(product.supportedPlatformIds[0]??'')}</b><span>流水 {formatMoney(w.gross)}</span><span>净收入 {formatMoney(w.net)}</span></div>)}</div>
+    {salesByWeek.map(w=><div key={w.startDay}><span>{date(Math.max(w.startDay,product.launchDay))} — {date(Math.min(dayIndex,w.endDay))}</span><b>{tradeText(sales.filter(x=>x.dayIndex>=w.startDay&&x.dayIndex<=w.endDay),tradeUnit(product.supportedPlatformIds[0]??''))}</b><span>流水 {formatMoney(w.gross)}</span><span>到账 {formatMoney(received(sales.filter(x=>x.dayIndex>=w.startDay&&x.dayIndex<=w.endDay)))}</span></div>)}</div>
     <details><summary>退款记录（{postedRefunds.length} 笔已退）</summary>{refundsByWeek.map(w=><p key={w.week}>{date(w.startDay)} 当周　{formatMoney(w.amountCents)}</p>)}</details>
     </article></div>
     <PortDesk product={product}/>

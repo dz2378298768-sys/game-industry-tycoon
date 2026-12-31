@@ -46,7 +46,7 @@ export function Observation({p,prior}:{p:Product;prior:Product|undefined}){
  const a=prior&&wordOfMouth(prior),b=wordOfMouth(p)
  return <div className="observe308">
  {saved&&p.sceneVersion!==2&&<><b>开工时 · {saved.question}</b><small>{saved.evidence}　/　{formatDay(saved.day)}</small></>}
- {saved&&p.sceneVersion===2&&<small>开工参照 · {saved.evidence}</small>}
+ {saved&&p.sceneVersion===2&&<small>开工参照 · {p.decisionLog?.length&&c?saved.evidence.split(' · '+c.name+' · ')[0]:saved.evidence}</small>}
  {p.sceneVersion===1&&!p.salesByPeriod.some(r=>r.grossUnits>0)&&<p>还没有成交，不能判断「{board(p.genreId,p.themeId!,p.designOptionIds??[]).rule}」是否受欢迎。</p>}
  {prior&&p.sceneVersion!==2&&<><b>系列对照 · 《{prior.name}》 → 《{p.name}》</b>
  <p>{comparable?'前 '+days+' 天 '+openingUnits(prior,days).toLocaleString()+' → '+openingUnits(p,days).toLocaleString()+' '+unit:'市场、设备或计价不同，不比较成交量'}{a!=null&&b!=null?'　各作当前口碑 '+a+' → '+b:''}</p>

@@ -1,3 +1,4 @@
+import {tradeUnit} from './audience-economy'
 import {z} from 'zod'
 import type {Company} from '@domain/entities/company'
 import type {Product} from '@domain/entities/product'
@@ -104,7 +105,7 @@ export function feedback(w:Work,c:Company,world:WorldState,d:number){
  const i=w.choice
  if(w.kind==='game'){
   const p=world.products.find(t=>t.id===w.key)
-  const amount=p?.salesByPeriod.reduce((n,r)=>n+(r.dayIndex>w.start&&r.dayIndex<=d?r.grossUnits:0),0)??0
+  const amount=p?.salesByPeriod.reduce((n,r)=>n+(r.dayIndex>w.start&&r.dayIndex<=d&&tradeUnit(r.platformId)===tradeUnit(p.supportedPlatformIds[0]??'')?r.grossUnits:0),0)??0
   return {amount,fit:!!p&&gameFit(p,i,world.products.find(t=>t.id===p.predecessorProductId))&&(p.reviewScore??0)>=60}
  }
  if(w.kind==='engine'){

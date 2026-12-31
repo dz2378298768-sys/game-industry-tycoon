@@ -6,6 +6,8 @@ import {dayIndexToGregorian} from '@domain/value-objects/day-index'
 import {sectorName,ventures} from '@content/industry-network'
 import {activeIssue,activePlan,pending,themes,trend} from '@content/season'
 import {stageNames,type Business} from '@content/organization'
+import {PlayJournal} from './play-journal'
+import {tradeText} from '@content/edition-ledger'
 import {tradeUnit} from '@content/audience-economy'
 import {StudioView} from './home-art'
 import {Emblem,tint} from './loft'
@@ -46,7 +48,7 @@ export function Home({focus,pick,enter,go,jump,agenda,still,quiet,blocked}:Props
  const ordinary=intro[k]
  const title=k==='game'?project?.name??p?.name:k==='engine'?(lab?.build||lab?.releases.length?lab.name:undefined):v?.name
  const desks=vs.filter(m=>m.kind===k&&!m.closed)
- const detail=k==='game'?(project?list.find(a=>a.id===project.id)?.text.split(' · ').at(-1)??'制作中':p?'媒体评分 '+score(p.reviewScore)+'　·　累计成交 '+num(p.salesByPeriod.reduce((n,x)=>n+x.grossUnits,0))+' '+tradeUnit(p.supportedPlatformIds[0]??''):undefined):
+ const detail=k==='game'?(project?list.find(a=>a.id===project.id)?.text.split(' · ').at(-1)??'制作中':p?'媒体评分 '+score(p.reviewScore)+'　·　累计成交 '+tradeText(p.salesByPeriod,tradeUnit(p.supportedPlatformIds[0]??'')):undefined):
  k==='engine'?(lab?.build?lab.build.finish<=d?'研发完成，可以发布':'研发中，预计 '+date(lab.build.finish)+' 完成':lab?.releases.length?'已发布 '+lab.releases.length+' 版　·　累计 '+lab.deals.length+' 份合同':undefined):
  v?(v.ready>d?'筹备中，预计 '+date(v.ready)+' 就绪':k==='hardware'?'累计售出 '+num(v.units)+' 台　·　库存 '+num(v.stock)+' 台':k==='platform'?num(v.users)+' 名用户　·　收录 '+v.games.length+' 款':v.mandate&&!v.mandate.launched?'投资中，计划 '+date(v.mandate.slot)+' 首发':'累计分成 '+cash(v.income)):undefined
  const open=()=>k==='game'?project?go('projectDetail',project.id):p?go('productDetail',p.id):go('newProject'):enter(k)
@@ -62,7 +64,7 @@ export function Home({focus,pick,enter,go,jump,agenda,still,quiet,blocked}:Props
  }
  const volume=()=>{
   const now=useGameStore.getState()
-  if(k==='game')return now.products.find(x=>x.id===p?.id)?.salesByPeriod.reduce((n,y)=>n+y.grossUnits,0)??0
+  if(k==='game')return 0
   if(k==='engine')return now.company?.engineLab?.deals.length??0
   const row=now.company?.organization?.ventures?.find(x=>x.id===v?.id)
   return k==='platform'?row?.users??0:k==='publishing'?row?.income??0:row?.units??0
@@ -73,7 +75,7 @@ export function Home({focus,pick,enter,go,jump,agenda,still,quiet,blocked}:Props
   s.setSpeed('paused');s.advanceDays(Math.min(30,next?next.day-d:30))
   const after=useGameStore.getState(),delta=(after.company?.cashBalanceCents??before)-before
   const diff=volume()-count
-  const gain=(k==='game'&&(!p||project)||!title)?'':k==='publishing'?'新增分成 '+cash(diff):k==='platform'?'用户净变化 '+(diff>0?'+':'')+num(diff):k==='engine'?'新增 '+num(diff)+' 份合同':k==='hardware'?'新售出 '+num(diff)+' 台':'新增成交 '+num(diff)+' '+tradeUnit(p?.supportedPlatformIds[0]??'')
+  const gain=(k==='game'&&(!p||project)||!title)?'':k==='publishing'?'新增分成 '+cash(diff):k==='platform'?'用户净变化 '+(diff>0?'+':'')+num(diff):k==='engine'?'新增 '+num(diff)+' 份合同':k==='hardware'?'新售出 '+num(diff)+' 台':'新增成交 '+tradeText(after.products.find(x=>x.id===p?.id)?.salesByPeriod.filter(r=>r.dayIndex>d&&r.dayIndex<=after.dayIndex)??[],tradeUnit(p?.supportedPlatformIds[0]??''))
   report({kind:k,gain,day:after.dayIndex,arrival:next&&after.dayIndex>=next.day?next:undefined,text:'经过 '+(after.dayIndex-d)+' 天　现金 '+(delta>0?'+':'')+cash(delta)})
  }
  const issue=c.legacy?.chronicle?.issues[0]
@@ -86,7 +88,7 @@ export function Home({focus,pick,enter,go,jump,agenda,still,quiet,blocked}:Props
  const tut=guide&&!guide.completed&&o.founder===k?guide:null
  const milestone=tut?[tut.hasProject,tut.released,k==='game'?!!c.lastReviewId:tut.madeSale]:[false,false,false]
  const start=!title&&!desks.length&&!business
- const showGuide=(!!tut||start)&&!upcoming.length&&!event&&!arrival
+ const showGuide=(!!tut||start&&c.openingScenario!=='free')&&!upcoming.length&&!event&&!arrival
  const role=c.office?.rules.find(r=>r.kind===k&&r.enabled)
  const stalled=c.office?.rules.filter(x=>x.enabled&&x.blocked).length??0
  const worked=c.office?.log.some(x=>x.ok&&x.kind===k&&d-x.day<=30)
@@ -96,7 +98,7 @@ export function Home({focus,pick,enter,go,jump,agenda,still,quiet,blocked}:Props
  <div className="hh-world">
  <div className="hh-title"><div><h1>{c.name}</h1><span>{stageNames[o.stage]}　·　{people?people+' 名在职员工':'创始人独立经营'}　·　{o.businesses.length} 项业务</span></div>
  <div className="hh-tools">{o.stage>0&&<button onClick={()=>document.querySelector<HTMLButtonElement>('.manage-open')?.click()}>{stalled?stalled+' 业务受阻':role?worked?'托管中':'托管待命':'经营托管'}</button>}
- <FollowingDesk focus={k} enter={enter} {...(!project?{follow:(id:string)=>go('sequel',id)}:{})} manage={()=>go('organization')}/><button aria-pressed={still} onClick={quiet}>{still?'开启动效':'静止画面'}</button></div></div>
+ <FollowingDesk focus={k} enter={enter} {...(!project?{follow:(id:string)=>go('sequel',id)}:{})} manage={()=>go('organization')}/><PlayJournal focus={k}/><button aria-pressed={still} onClick={quiet}>{still?'开启动效':'静止画面'}</button></div></div>
  <div className="hh-picture">
  <StudioView kind={k} people={people} year={year} month={month} day={d} stage={o.stage}/>
  <button className="hh-pin exhibit" onClick={show}>产品展台</button>
@@ -113,7 +115,7 @@ export function Home({focus,pick,enter,go,jump,agenda,still,quiet,blocked}:Props
  <div className="hh-kicker">{sectorName[k]}<span>{tut?t('opening.'+tut.scenario+'.title'):stageNames[o.stage]}</span></div>
  <h2>{title||ordinary[0]}</h2>
  <p>{detail||ordinary[1]}</p>
- {change?.day===d&&change.kind===k&&change.gain?<small>{change.gain} · 本次推进</small>:title&&business&&k!=='game'&&<small>{business.day===d?'今天':date(business.day)}　{business.text}</small>}
+ {change?.day===d&&change.kind===k&&change.gain?<small>{change.gain} · 本次推进</small>:k==='game'&&p&&!project&&d>p.launchDay?<button className="review319" onClick={()=>go('review')}>{d-p.launchDay<7?'首日复盘':'查看买家反馈'} · 构思下一款 →</button>:title&&business&&k!=='game'&&<small>{business.day===d?'今天':date(business.day)}　{business.text}</small>}
  <div className="hh-actions"><button onClick={open}>{label} →</button><button onClick={()=>k==='game'&&p&&!project?go('newProject'):go('market')}>{k==='game'&&p&&!project?'新建项目':'查看市场'}</button></div>
  </div>
  <div className="hh-today">

@@ -74,3 +74,8 @@
 .content-area .issue[data-testid=launch-report] .report-planning-grid .issue-cta{margin:0;padding:6px 10px}
 .content-area .issue[data-testid=launch-report] .report-sales .sales-bars{max-height:56px}
 }
+
+.cash-alert:has([aria-label="周转贷款确认"]){display:block}
+.cash-alert [role=group]{padding:5px 0;background:#fff4db;color:#452d1b}
+.cash-alert [role=group] button{margin:4px}
+.cash-alert [role=group] button:last-child{background:#fff8e9!important;color:#643a20!important;border:1px solid #b48265!important;box-shadow:none!important}

@@ -1,3 +1,4 @@
+import {getConsumerSegment} from './queries'
 import type {Project} from '@domain/entities/project'
 import type {Company} from '@domain/entities/company'
 
@@ -37,7 +38,8 @@ export interface DecisionRecord {
 
 export interface DevelopmentDecision extends DecisionRecord {
   options: [DecisionOption, DecisionOption]
-  chosen?: 'a' | 'b'
+  chosen?: 'a' | 'b' | 'keep'
+  prepaid?: number
   chosenDay?: number
 }
 
@@ -148,7 +150,7 @@ export const DECISIONS: readonly DecisionTemplate[] = [
   {
     id: 'art-vs-bugfix',
     family: 'team',
-    title: '最后一周，美术和程序抢人手',
+    title: '美术和程序抢人手',
     situation: '封面和过场还没定稿，同时还有几处偶发死机。两边都希望优先排到自己的工时。',
     options: [
       {
@@ -179,7 +181,7 @@ function hash(s: string): number {
 /** 开发中 20%–65% 进度触发一次；模板由项目与类型确定性决定，读档不漂移。 */
 export function pendingDecision(project: Project): DevelopmentDecision | undefined {
   const event = project.decisionEvent
-  return event && !event.chosen ? event : undefined
+  return event && !event.chosen && (project.phase==='PRODUCTION'||project.phase==='QA') ? event : undefined
 }
 
 export function triggerDecision(project: Project, day: number): DevelopmentDecision | undefined {
@@ -198,7 +200,7 @@ export function triggerDecision(project: Project, day: number): DevelopmentDecis
     consequence: '',
     outcome: '',
     day,
-    options: tpl.options,
+    options: [{...tpl.options[0]},{...tpl.options[1]}],
   }
 }
 
@@ -209,12 +211,12 @@ export function decisionLabel(family: DecisionFamily): string {
 export function applyDecision(
   project: Project,
   company: Company,
-  optionId: 'a' | 'b',
+  optionId: 'a' | 'b' | 'keep',
   day: number,
 ): { project: Project; outcome: string; question: string; evidence: string } | undefined {
   const event = pendingDecision(project)
   if (!event) return undefined
-  const option = event.options.find(o => o.id === optionId)
+  const option:DecisionOption | undefined = optionId==='keep'?{id:'a',label:'沿用原方案',consequence:'保持原定制作计划',costCents:0,extraDays:0,quality:{}}:event.options.find(o => o.id === optionId)
   if (!option) return undefined
 
   const plan = project.developmentPlan!
@@ -225,11 +227,11 @@ export function applyDecision(
     const delta = option.quality[key]!
     quality[key] = clamp(quality[key] + delta, 0, 100)
     targets[key] = clamp(targets[key] + delta, 0, 100)
-    changes.push((delta > 0 ? '+' : '') + delta + ' ' + key)
+    changes.push((delta > 0 ? '+' : '') + delta + ' ' + ({gameplay:'玩法',technical:'技术',content:'内容',art:'美术',innovation:'创新'})[key])
   }
 
   const extraDays = option.extraDays
-  const ratio = clamp(1 + extraDays / Math.max(10, plan.estimatedDays), 0.5, 2)
+  const ratio = clamp(1 + Math.min(0,extraDays) / Math.max(10, plan.estimatedDays), 0.5, 2)
   const workTotal = { ...project.workTotalByDiscipline }
   const workRemaining = { ...project.workRemainingByDiscipline }
   for (const d of ['design', 'programming', 'art'] as const) {
@@ -240,7 +242,7 @@ export function applyDecision(
   const plannedLaunchDay = Math.max(day, project.plannedLaunchDay + extraDays)
   if (extraDays) changes.push((extraDays > 0 ? '+' : '') + extraDays + ' 天')
   if (option.costCents) changes.push('+$' + (option.costCents / 100).toFixed(0))
-  if (!changes.length) changes.push('不改变工期与预算')
+  if (!changes.length) changes.push('费用和预计工期不变')
 
   const outcome = '你选了「' + option.label + '」：' + option.consequence + '（' + changes.join(' · ') + '）'
   const updated: Project = {
@@ -250,6 +252,7 @@ export function applyDecision(
     workTotalByDiscipline: workTotal,
     workRemainingByDiscipline: workRemaining,
     plannedLaunchDay,
+    budgetSpentCents: project.budgetSpentCents+option.costCents,
     budgetTotalCapCents: project.budgetTotalCapCents + Math.max(0, option.costCents),
     ...(project.developmentBudgetCents === undefined ? {} : {
       developmentBudgetCents: project.developmentBudgetCents + Math.max(0, option.costCents),
@@ -265,10 +268,11 @@ export function applyDecision(
       consequence: option.consequence,
       outcome,
       chosen: optionId,
+      prepaid: option.costCents,
       chosenDay: day,
     },
   }
   const question = option.nextQuestion ?? ('当时在「' + event.title + '」上，你选了「' + option.label + '」。下一作要换个方向吗？')
-  const evidence = company.name + ' · ' + decisionLabel(event.family) + ' · ' + event.title + ' → ' + option.label + (option.segmentBias ? '（偏向 ' + option.segmentBias + '）' : '')
+  const evidence = company.name + ' · ' + decisionLabel(event.family) + ' · ' + event.title + ' → ' + option.label + (option.segmentBias ? '（偏向' + (getConsumerSegment(option.segmentBias)?.displayNameZh??'目标受众') + '）' : '')
   return { project: updated, outcome, question, evidence }
 }

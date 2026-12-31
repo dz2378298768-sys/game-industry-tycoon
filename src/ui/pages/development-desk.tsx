@@ -1,4 +1,5 @@
 import {board} from '@content/storyboard'
+import {weeklyNote} from '@content/creative-trail'
 import {weekEnd,openingUnits} from '@content/industry-history'
 import {tradeUnit as playUnit} from '@content/audience-economy'
 import regions from '@content/market_regions.json'
@@ -140,7 +141,7 @@ export function DevelopmentDesk({ projectId, onNavigate, onSettings }: Props) {
         {zh && project.themeId && <Jacket id={project.themeId} title={idea.label}/>}
         <div><h2>{project.productName || project.name}</h2>
         {zh&&entry&&<div className="note308"><b>{board(project.genreId,project.themeId??'',project.designOptionIds??[]).rule}</b>　{entry.question}
-          {note&&weekEnd(note)>entry.day&&weekEnd(note)<=store.dayIndex&&<small>　后续发现 · 《{note.name}》首周 {openingUnits(note)} {playUnit(note.supportedPlatformIds[0]??'')}，当前方案保持不变。</small>}</div>}
+          {note&&weekEnd(note)>entry.day&&weekEnd(note)<=store.dayIndex&&<small data-testid="late-week">　后续发现 · 《{note.name}》首周 {openingUnits(note)} {playUnit(note.supportedPlatformIds[0]??'')} · {weeklyNote(note).replace(/。$/, '')}。当前方案保持不变。</small>}</div>}
         {zh && project.techId && <b>采用 {discovery(project.techId)?.tech} · {discovery(project.techId)?.feature}</b>}
         {zh && plan && !terminal && <div className="stage-line" aria-live="polite">{ready?'测试结束。选好售价就能看到首日成绩。':testing?'制作完成，正在测试「'+idea.core+'」和「'+idea.hook+'」。':
           progressPct<30?'正在制作「'+idea.core+'」的第一版。':progressPct<65?'正在把「'+idea.core+'」和「'+idea.hook+'」组合起来。':'制作进入收尾，接下来会自动测试。'}</div>}</div>
@@ -162,7 +163,7 @@ export function DevelopmentDesk({ projectId, onNavigate, onSettings }: Props) {
             </div>
           )}
           {!terminal && (exhausted || ready || (!waiting && !project.isPaused)) && (
-            <p className="muted">{zh && plan ? ready?'游戏时间已暂停。':decision?'先决定自创模式的方向，再继续测试。':devDecision?'开发中出现了一个决定，发售前随时可以选。':timedPause?'时间已暂停，可以继续或直接快进。':'正在自动开发，完工时会停下来等你定价。':t(hint)}</p>
+            <p className="muted">{zh && plan ? ready?'游戏时间已暂停。':decision?'先决定自创模式的方向，再继续测试。':devDecision?'选择一项调整，或沿用原方案继续。':timedPause?'时间已暂停，可以继续或直接快进。':'正在自动开发，完工时会停下来等你定价。':t(hint)}</p>
           )}
         </div>
         <dl className="budget-confirmation">
@@ -233,15 +234,15 @@ export function DevelopmentDesk({ projectId, onNavigate, onSettings }: Props) {
           </>
         ) : !terminal && (
           <>
-            {devDecision && <section className="panel dev-decision-card" data-testid="development-decision"><small>{decisionLabel(devDecision.family)} · 发售前可随时决定</small><h3>{devDecision.title}</h3><p>{devDecision.situation}</p>
-              <div className="choices308">{devDecision.options.map(o=><button key={o.id} className="btn" data-testid={'decision-'+o.id} onClick={()=>store.resolveDevelopmentDecision(project.id,o.id)}>
-                <b>{o.label}</b><small>{o.consequence}</small></button>)}</div>
+            {devDecision && <section className="panel dev-decision-card" data-testid="development-decision"><small>{decisionLabel(devDecision.family)} · 本次制作取舍</small><h3>{devDecision.title}</h3><p>{devDecision.situation}</p>
+              <div className="choices308">{devDecision.options.map(o=><button key={o.id} className="btn" data-testid={'decision-'+o.id} onClick={()=>{if(store.resolveDevelopmentDecision(project.id,o.id).success)store.advanceDays((plan?.estimatedDays??30)+12)}}>
+                <b>{o.label}</b><small>{o.consequence.replace(/^(多花|提前)[^，]+，/,'')}</small><small>{o.costCents?'追加 '+formatMoney(o.costCents):'不加价'} · {o.extraDays>0?'增加 '+o.extraDays+' 天':o.extraDays<0?'预计缩短 '+(-o.extraDays)+' 天':'工期不变'} · 选定后快进</small></button>)}</div>
             </section>}
             {decision && <section className="panel"><b>试玩发现 · 自创模式门槛太高</b><p>测试员发现，自由设定规则很新鲜，但新手常卡在第一局。剩下的测试时间只够打磨一个方向，开发费不变。</p>
               <button className="btn" onClick={()=>{store.game?.chooseDirection(project.id,'guided');store.refresh()}}>提供预设，优先打磨上手体验</button>
               <button className="btn btn-secondary" onClick={()=>{store.game?.chooseDirection(project.id,'open');store.refresh()}}>保留深度，开放更多创意规则</button></section>}
             {decidedEvent&&<p className="muted" data-testid="decision-outcome">{decidedEvent.outcome}</p>}
-            {zh && plan && !decision && <button className="btn" onClick={()=>{store.setSpeed('paused');store.advanceDays(plan.estimatedDays+5)}}>快进到发售</button>}
+            {zh && plan && !decision && <button className="btn" onClick={()=>{store.setSpeed('paused');if(devDecision&&!store.resolveDevelopmentDecision(project.id,'keep').success)return;store.advanceDays(plan.estimatedDays+12)}}>{devDecision?'沿用原方案并快进':'快进到发售'}</button>}
             <button className="btn btn-secondary" disabled={decision} onClick={() => store.setSpeed(timedPause ? 'normal' : 'paused')}>{t(timedPause ? 'development.resume' : 'development.pauseTime')}</button>
             <button className="btn btn-secondary" disabled={decision} onClick={() => store.advanceDays(30)}>{t('development.skipMonth')}</button>
           </>

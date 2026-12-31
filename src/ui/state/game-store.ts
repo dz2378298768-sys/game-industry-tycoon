@@ -1,4 +1,5 @@
 import type {BreakInfo} from './schedule'
+import {pendingDecision} from '@content/development-decisions'
 import {prototypeChoice} from '@content/production-scope'
 import {discovery} from '@content/company-research'
 import { create } from 'zustand'
@@ -143,7 +144,7 @@ interface GameStore {
   locale: 'en' | 'zh-CN'
   init(seed?: number, startDay?: number): void
   createCompany(name: string, cityId: string, startingMarketId?: string, openingScenario?: OpeningScenario, engineFounder?:boolean,founder?:import('@content/industry-network').Sector): void
-  resolveDevelopmentDecision(projectId: string, optionId: 'a' | 'b'): { success: boolean; message?: string }
+  resolveDevelopmentDecision(projectId: string, optionId: 'a' | 'b' | 'keep'): { success: boolean; message?: string }
   completeOpeningTutorial(): boolean
   establishStudio(): boolean
   hireEmployee(name: string, role: EmployeeRole, skillLevel: number, salaryMonthlyCents: number): { error?: string }
@@ -207,7 +208,9 @@ interface GameStore {
   toast(text: string, type?: 'info' | 'error' | 'success'): void
   setLocale(loc: 'en' | 'zh-CN'): void
   save(): Promise<void>
-  load(): Promise<boolean>
+  load(backup?:boolean): Promise<boolean>
+  savedDay?: number | null
+  saveFailed?: boolean
   getHasSave(): Promise<boolean>
   isFinanciallyDistressed(): boolean
   /** CODE-07A：清档重开（GAME OVER 横幅入口）：删存档 + 新 GameWorld + 全切片清空 */
@@ -256,9 +259,8 @@ interface GameStore {
 }
 
 // ===== 自动保存（P0-B）=====
-// 所有玩家动作与时间推进最终都会走 refresh()，所以只在 refresh 末尾排一次防抖写入；
-// 页面隐藏/离开时立即冲刷，避免关标签页丢进度。单测环境不启用，避免干扰“空存档”类断言。
-const AUTOSAVE_DELAY_MS = 2500
+// Start a bounded timer on the first dirty update. A continuous clock cannot starve it.
+const AUTOSAVE_DELAY_MS = 2000
 const autosaveEnabled = typeof process === 'undefined' || process.env.NODE_ENV !== 'test'
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
 function autosaveWorld(): GameWorld | null {
@@ -273,11 +275,26 @@ function flushAutosave(): void {
   cancelAutosave()
   const gw = autosaveWorld()
   if (!gw) return
-  void saveGame(gw.serialize()).catch(() => {})
+  void persist(gw)
 }
-function scheduleAutosave(): void {
-  if (!autosaveEnabled) return
-  cancelAutosave()
+async function persist(gw:GameWorld){
+  const day=gw.calendar.currentDayIndex
+  try{
+    await saveGame(gw.serialize())
+    if(useGameStore.getState().game===gw)useGameStore.setState({savedDay:day,saveFailed:false})
+    return true
+  }catch{
+    if(useGameStore.getState().game===gw){
+      if(!useGameStore.getState().saveFailed)useGameStore.getState().toast('保存失败，进度未写入。请检查存储空间后点击重试。','error')
+      useGameStore.setState({saveFailed:true})
+    }
+    return false
+  }
+}
+function scheduleAutosave(immediate=false): void {
+  if (!autosaveEnabled||!autosaveWorld()) return
+  if(immediate){flushAutosave();return}
+  if(autosaveTimer)return
   autosaveTimer = setTimeout(() => { autosaveTimer = null; flushAutosave() }, AUTOSAVE_DELAY_MS)
 }
 if (typeof window !== 'undefined' && autosaveEnabled) {
@@ -306,6 +323,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
   deliveryLaunchPlans: {},
 
   init(seed = 42, startDay = 0) {
+    cancelAutosave()
+    set({savedDay:null,saveFailed:false})
     const gw = createGameWorld(seed,{startDay,...(startDay>0?{stackVersion:2 as const}:{})})
     gw.calendar.setSpeed('paused')
     set({ pauseReport:'',stopTarget:null,digest:[],period:{},game: gw, dayIndex: gw.calendar.currentDayIndex, speed: gw.calendar.getSpeed() })
@@ -320,14 +339,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
       ...(openingScenario ? { openingScenario } : {}),
     })
     set({ company })
-    get().refresh()
+    get().refresh();scheduleAutosave(true)
   },
 
   resolveDevelopmentDecision(projectId, optionId) {
     const gw = get().game
     if (!gw) return { success: false, message: t('error.noCompany') }
     const result = gw.resolveDevelopmentDecision(projectId, optionId)
-    get().refresh()
+    get().refresh();scheduleAutosave(true)
     if (result.message) get().toast(result.message, result.success ? 'success' : 'error')
     return result
   },
@@ -430,7 +449,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!gw) return { success: false, message: t('error.noCompany') }
     const result = gw.launchProject(projectId, launchPriceCents, launchPlatformId,region,publisherId,markets)
     if (!result.success) {
-      get().refresh()
+      get().refresh();scheduleAutosave(true)
       const message = localizeError(result.errorCode, result.message)
       get().toast(message, 'error')
       return { success: false, message }
@@ -718,6 +737,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         const oldStatus=player?.status, oldPhase=player?.bankruptcyPhase
         const companyId = player?.id
         const projects = gw.world.projects.filter(project => project.companyId === companyId)
+        const knownChoices=new Set(projects.filter(pendingDecision).map(p=>p.id))
         const budgetExhausted = new Set(projects.filter(p => p.budgetExhausted).map(p => p.id))
         const studying=discovery(player?.research?.id)
         const stocked=new Set(player?.organization?.ventures?.filter(v=>v.kind==='hardware'&&v.stock>0).map(v=>v.id))
@@ -738,7 +758,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         ) ?? false
         const now=gw.calendar.currentDayIndex
         const project=gw.world.projects.find(p=>p.companyId===companyId&&(
-          prototypeChoice(p)||(p.budgetExhausted&&!budgetExhausted.has(p.id))||
+          (pendingDecision(p)&&!knownChoices.has(p.id))||prototypeChoice(p)||(p.budgetExhausted&&!budgetExhausted.has(p.id))||
           (canReleaseProject(p,now)&&!launchable.has(p.id))))
         const next=gw.world.companies.find(c=>c.isPlayer)
         const lab=next?.engineLab
@@ -759,7 +779,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         if(missedPayment||next?.status!==oldStatus||next?.bankruptcyPhase!==oldPhase){
           halt=stop({kind:'finance',why:missedPayment?t('finance.loan.paymentMissed'):next?.status==='dissolved'?'公司已清算':next?.status==='bankrupt'?'公司进入财务危机，请检查还款和重组方案':'公司财务状态已变化，请查看收支'})
         }else if(project){
-          halt=stop({kind:'game',id:project.id,why:'《'+project.name+'》'+(prototypeChoice(project)?'需要决定玩法方向':project.budgetExhausted?'需要处理开发问题':'已可发售')})
+          halt=stop({kind:'game',id:project.id,why:'《'+project.name+'》'+(pendingDecision(project)?'有新的开发决定':prototypeChoice(project)?'需要决定玩法方向':project.budgetExhausted?'需要处理开发问题':'已可发售')})
         }else if(lab?.build?.finish===now){
           halt=stop({kind:'engine',why:'引擎研发完成，前往「引擎」发布新版。'})
         }else if(get().stopInvites&&next?.season?.issues[0]?.day===now){
@@ -820,7 +840,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       financial: gw.getFinancialOverview(),
       dayIndex: gw.calendar.currentDayIndex,
     })
-    scheduleAutosave()
+    scheduleAutosave(false)
   },
 
   async restartNewGame() {
@@ -862,12 +882,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
   async save() {
     const gw = get().game
     if (!gw) return
-    await saveGame(gw.serialize())
-    get().toast(t('save.success'), 'success')
+    cancelAutosave()
+    if(await persist(gw))get().toast(t('save.success'), 'success')
   },
 
-  async load() {
-    const result = await loadGame()
+  async load(backup=false) {
+    cancelAutosave()
+    const result = await loadGame(backup).catch(()=>({status:'invalid' as const,errorMessage:'无法读取存档，请重试'}))
     if (result.status === 'empty') {
       get().toast(t('load.empty'), 'error')
       return false
@@ -882,6 +903,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
     gw.calendar.setSpeed('paused')
     set({ pauseReport:'',stopTarget:null,digest:[],loadRevision:(get().loadRevision??0)+1,period:{},game: gw, speed: gw.calendar.getSpeed(), dayIndex: gw.calendar.currentDayIndex })
     get().refresh()
+    cancelAutosave()
+    set({savedDay:gw.calendar.currentDayIndex,saveFailed:false})
     get().toast(t('load.success'), 'success')
     return true
   },
@@ -933,6 +956,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!gw) return { success: false, errorCode: 'NO_COMPANY', message: t('error.noCompany') }
     const r = gw.createExecutionProject(params)
     get().refresh()
+    if(r.success)scheduleAutosave(true)
     if (r.success) get().toast(t(params.startImmediately ? 'development.startedToast' : 'newProject.created'), 'success')
     else get().toast(localizeError(r.errorCode, r.message), 'error')
     return { success: r.success, developmentProjectId: r.result?.developmentProjectId, errorCode: r.errorCode, message: r.message }

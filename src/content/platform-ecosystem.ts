@@ -1,3 +1,4 @@
+import {productMarketIds} from './distribution'
 import {z} from 'zod'
 import {dayIndexToGregorian} from '@domain/value-objects/day-index'
 import type {Product} from '@domain/entities/product'
@@ -44,9 +45,14 @@ export function enrollment(v:Venture,p:Product,day:number){
  const bid=Math.round((35000+turnover*.16)*(1+v.price/100))
  return {devices,free,limit,bid,turnover,eligible:p.status==='active'&&devices&&free}
 }
-export function traffic(v:Venture,p:Product,day:number){
+// A store agreement follows a title only onto machines supported by that store.
+export function storeCovers(v:Venture,p:Product,platform:string){
+ const port=p.portedPlatforms?.find(t=>t.platformId===platform)
+ return port?v.devices.includes(port.deviceId):p.technicalPlan?.store===v.id||v.devices.includes(p.technicalPlan?.deviceId??'model:'+platform)
+}
+export function traffic(v:Venture,p:Product,day:number,market=p.launchMarketId??v.region){
  const e=v.community
- const local=e?.regions[p.launchMarketId??v.region]?.active??0
+ const local=e?.regions[market]?.active??0
  const exclusive=(p.storefront?.exclusiveUntil??-1)>=day||p.technicalPlan?.store===v.id
  const promo=!!e&&day<=e.campaignUntil&&e.campaignBudget>0
  const service=e?uptime(e):1
@@ -55,8 +61,8 @@ export function traffic(v:Venture,p:Product,day:number){
  const boost=(.06+.045*v.tier+Math.min(.30,local/4000)+(promo?.47:0)+(e?.badges?.05:0)+(e?.friends?.06:0))*service
  return {exclusive,promo,share,reach:exclusive?Math.max(.15,Math.min(1.1,pull*1.65)*service)+boost:1+boost}
 }
-export function sliceOrders(v:Venture,p:Product,day:number,n:number,price:number,budget:number){
- const t=traffic(v,p,day)
+export function sliceOrders(v:Venture,p:Product,day:number,n:number,price:number,budget:number,market?:string){
+ const t=traffic(v,p,day,market)
  const units=Math.round(n*t.share)
  const fee=p.technicalPlan?.store===v.id?0:Math.floor(units*price*(p.storefront?.rate??0))
  const rebate=t.promo?Math.min(budget,Math.floor(units*price*.2)):0
@@ -86,17 +92,18 @@ export function tickPlatform(v:Venture,day:number,products:Product[],owner:strin
  region(v.region)
  for(const key of Object.keys(e.regions))region(key)
  let orders=0,fees=0
- for(const id of v.games){
+ for(const id of new Set(v.games)){
   const p=products.find(g=>g.id===id)
   if(!p)continue
   const listing=p.storefront
-  const key=p.launchMarketId??v.region
-  const local=region(key)
   if(p.status==='active'&&(p.technicalPlan?.store===v.id||listing?.venture===v.id&&listing.until>=day)){
+   for(const key of new Set(productMarketIds(p)??[v.region])){
+   const local=region(key)
    local.titles++
    local.genres.add(p.genreId)
    local.quality+=Math.max(.2,Math.min(1.25,((p.reviewScore??p.finalQualityScore)-25)/45))
    if((listing?.exclusiveUntil??0)>=day||p.reviewScore&&p.reviewScore>=80)local.hits++
+   }
    if(listing?.until===day)announce(e,'《'+p.name+'》合作期满，可重新签约。')
   }
   for(let i=p.salesByPeriod.length-1;i>=0;i--){
@@ -106,7 +113,7 @@ export function tickPlatform(v:Venture,day:number,products:Product[],owner:strin
    if(channel?.id!==v.id)continue
    recordSale?.(p,channel.units)
    orders+=channel.units;fees+=channel.fee
-   local.orders+=channel.units/(record.platformId.startsWith('arcade')?8:1)
+   region(record.marketId).orders+=channel.units/(record.platformId.startsWith('arcade')?8:1)
    e.campaignBudget-=channel.rebate;e.rebates+=channel.rebate;current.expenses+=channel.rebate
   }
  }

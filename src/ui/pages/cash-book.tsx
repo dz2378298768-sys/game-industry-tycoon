@@ -1,3 +1,4 @@
+import {tradeText,portExpenses} from '@content/edition-ledger'
 import {ventures,sectorName} from '@content/industry-network'
 import {labTotals} from '@content/engine-business'
 import {monthlyRent} from '@content/rent'
@@ -43,12 +44,13 @@ export function CashBook({view='summary'}:{view?:'summary'|'products'}) {
   const licenses=rows.filter(t=>t.referenceId?.startsWith('engine-license:'))
   const income=licenses.reduce((s,t)=>s+Math.max(0,t.amountCents),0)
   const purchase=licenses.reduce((s,t)=>s+Math.min(0,t.amountCents),0)
-  const development = regular('project_expense','marketing')-research-distribution-engineBuild
+  const portsPaid=rows.filter(t=>t.idempotencyKey.startsWith('port:')).reduce((n,t)=>n+t.amountCents,0)
+  const development = regular('project_expense','marketing')-research-distribution-engineBuild-portsPaid
   const upkeep = sum('salary','office_rent','severance')
   const split:[string,number][] = [
-    ...businessRows,['销售到账（已扣分成与退款）',sales],['开发与推广',development],['自建发行渠道',distribution],['技术研发',research],['薪资、遣散与租金',upkeep],
+    ...businessRows,['销售到账（已扣分成与退款）',sales],['开发与推广',development],['移植适配费',portsPaid],['自建发行渠道',distribution],['技术研发',research],['薪资、遣散与租金',upkeep],
     ['引擎研发',engineBuild],['授权收入',income],['技术采购',purchase],
-    ['其他收支',operating-ventureNet-sales-development-upkeep-research-distribution-engineBuild-income-purchase],['启动资金与其他预收款',sum('advance')],['贷款到账',sum('loan_proceeds')],['还款',sum('loan_repayment')],
+    ['其他收支',operating-ventureNet-sales-development-portsPaid-upkeep-research-distribution-engineBuild-income-purchase],['启动资金与其他预收款',sum('advance')],['贷款到账',sum('loan_proceeds')],['还款',sum('loan_repayment')],
   ]
   const scale = Math.max(1,...split.map(x=>Math.abs(x[1])))
   const due = company?.loan?.installments.find(x=>x.paidDay===undefined)
@@ -88,10 +90,13 @@ export function CashBook({view='summary'}:{view?:'summary'|'products'}) {
     {lab&&<details><summary>引擎授权 · {lab.name}　收入 {money(labTotals(lab).earned)}　研发 {money(labTotals(lab).spent)}　直接净收益 {money(labTotals(lab).net)}</summary>{lab.deals.map((d,i)=><small key={i}>{formatDay(d.start)}　{d.name} · v{d.version}　{money(d.fee)}</small>)}</details>}
     {!products.length&&!business.length&&!lab&&<p>开始经营后，这里会逐项记录投入、到账和回本进度。</p>}
     {products.map(p=>{
-      const cost = projects.find(x=>x.id===p.sourceProjectId)?.budgetSpentCents
+      const base=projects.find(x=>x.id===p.sourceProjectId)?.budgetSpentCents
+      const ports=portExpenses(p,company?.ports)
+      const upgrades=company?.innovations?.find(x=>x.business==='game'&&x.target===p.id)?.cost??0
+      const cost=base==null?undefined:base+ports+upgrades
       const received = p.salesByPeriod.reduce((a,x)=>a+x.netSalesRevenueCents,0)+transactions.filter(x=>(x.category==='customer_refund'||(x.category==='platform_fee'&&x.amountCents>0))&&x.referenceId===p.id).reduce((a,x)=>a+x.amountCents,0)
-      const units = p.salesByPeriod.reduce((a,x)=>a+x.grossUnits,0)
-      return <div className="cash-line" key={p.id}><span><b>{p.name}</b>　{units.toLocaleString('en-US')} {!p.press?'笔（旧版）':tradeUnit(p.supportedPlatformIds[0]??'')}<small>累计到账 {money(received)}　开发 {cost===undefined?'—':money(cost)}</small></span>
+
+      return <div className="cash-line" key={p.id}><span><b>{p.name}</b>　{tradeText(p.salesByPeriod,tradeUnit(p.supportedPlatformIds[0]??''))}<small>累计到账 {money(received)}　开发 {base===undefined?'—':money(base)}{ports?'　移植 '+money(ports):''}{upgrades?'　改进 '+money(upgrades):''}</small></span>
       <i><em style={{width:cost?Math.max(0,Math.min(100,received/cost*100))+'%':'0%'}}/></i>
       <b>{cost===undefined?'成本未知':received>=cost?'已赚 '+money(received-cost):'还差 '+money(cost-received)}</b></div>
     })}

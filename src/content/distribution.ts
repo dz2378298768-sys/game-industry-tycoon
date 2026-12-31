@@ -74,7 +74,9 @@ export function servesMarket(product: Pick<Product, 'releaseMarkets' | 'launchMa
   return ids === undefined || ids.includes(marketId)
 }
 
-export function marketRateFor(product: Pick<Product, 'releaseMarkets'>, marketId: string): number | undefined {
+export function marketRateFor(product: Pick<Product, 'releaseMarkets'|'portedPlatforms'>, marketId: string,platformId?:string): number | undefined {
+  const port=product.portedPlatforms?.find(p=>p.platformId===platformId)
+  if(port?.ratesByMarket?.[marketId]!==undefined)return port.ratesByMarket[marketId]
   return product.releaseMarkets?.find((entry) => entry.marketId === marketId)?.rate
 }
 

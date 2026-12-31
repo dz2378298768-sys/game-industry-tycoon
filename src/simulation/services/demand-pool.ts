@@ -25,6 +25,7 @@ export interface DemandProductInput {
   marketModel?: boolean
   tradedByScope?:Record<string,number>
   distinctiveness?:number
+  storeReach?:Record<string,number>
   scenarioReach?:number
   modelReach?: boolean
   productId: string
@@ -361,6 +362,7 @@ export function buildDailyDemand(params: {
       const opportunity=product.marketModel
         ? remaining*scope.activityRate*profile.visibility*profile.power*profile.interest*
           (scope.consoleCatalog?.028:profile.visits?1:Math.min(.028,.005*4400/Math.max(250,referencePrice)))*
+          (product.storeReach?.[scope.marketId+':'+scope.platformId]??1)*
           (product.scenarioReachByPlatform?.[scope.platformId] ?? product.scenarioReach ?? 1)
         : audienceUnits
       const poolUnits = Math.min(product.marketModel?remaining:audienceUnits,opportunity * reach * clamp(purchaseIntent * priceConversion * qualityConversion, 0, 1))

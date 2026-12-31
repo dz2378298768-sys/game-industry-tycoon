@@ -345,11 +345,15 @@ export class MarketSimulationService {
       const input = this.demandProduct(product, dayIndex, priceCents, brandById.get(product.companyId) ?? 10, platformPrices)
       if (input) {
         if(modern) this.applyMarket(input,product,launched)
-        if(stackWorld)input.scenarioReach=product.technicalPlan?.consoleOwner?1:1
         const pub=availableDeal(product.publisher,dayIndex),shop=storeFor(product)
         const links=product.technicalPlan?.networkLabel?ventures(world.companies.find(c=>c.id===product.companyId)).filter(v=>!v.closed&&(v.id===product.technicalPlan?.store||v.id===product.technicalPlan?.machine)):[]
         if(pub||shop||links.length)input.scenarioReach=(input.scenarioReach??1)*(1+(pub?.boost??0)+Math.min(.35,Math.max(0,...links.filter(v=>v.kind==='hardware').map(v=>v.users))/2000))
-        if(shop)input.scenarioReach=(input.scenarioReach??1)*traffic(shop,product,dayIndex).reach
+        if(shop){
+          const markets=productMarketIds(product)
+          const devices=product.supportedPlatformIds.filter(id=>storeCovers(shop,product,id))
+          if(markets)input.storeReach=Object.fromEntries(markets.flatMap(m=>devices.map(id=>[m+':'+id,traffic(shop,product,dayIndex,m).reach])))
+          else input.scenarioReach=(input.scenarioReach??1)*traffic(shop,product,dayIndex).reach
+        }
         if(team?.boost&&team.recent.includes(product))input.scenarioReach=(input.scenarioReach??1)*(1+team.boost/team.recent.length)
         if(innovator?.innovations?.length)input.scenarioReach=(input.scenarioReach??1)*reachFromInnovation(innovator,product,dayIndex,shop?.id,pub?.venture)
         if(innovator?.legacy?.letters.length)input.scenarioReach=(input.scenarioReach??1)*spotlight(innovator,'game',product.id,dayIndex)*spotlight(innovator,'platform',shop?.id,dayIndex)*spotlight(innovator,'publishing',pub?.venture,dayIndex)
@@ -454,13 +458,13 @@ export class MarketSimulationService {
       const grossRevenueCents = aggregate.units * priceCents
       const fee = resolvePlatformFeeRate(aggregate.platformId, platform.platformFee, this.tuning)
       const store=storeFor(product)
-      const channel=store?sliceOrders(store,product,dayIndex,aggregate.units,priceCents,coupons.get(store.id)??0):undefined
+      const channel=store&&storeCovers(store,product,aggregate.platformId)?sliceOrders(store,product,dayIndex,aggregate.units,priceCents,coupons.get(store.id)??0,aggregate.marketId):undefined
       if(channel)coupons.set(channel.id,(coupons.get(channel.id)??0)-channel.rebate)
       // Only orders outside the independent store pay the default distribution fee.
       const publicGross=(aggregate.units-(channel?.units??0))*priceCents
-      const otherRate=(marketRateFor(product,aggregate.marketId)??product.partnerRate??0)+(availableDeal(product.publisher,dayIndex)?.rate??0)
-      const allocations=modern?allocate(product,dayIndex,aggregate.units,priceCents,fee.rate,channel,marketRateFor(product,aggregate.marketId)??product.partnerRate):undefined
-      const platformFeeCents=allocations?allocations.reduce((sum,a)=>sum+a.amount,0):(channel?.fee??0)+Math.round(publicGross*(product.technicalPlan?.store||product.technicalPlan?.consoleOwner?0:fee.rate)+grossRevenueCents*otherRate)
+      const otherRate=(marketRateFor(product,aggregate.marketId,aggregate.platformId)??product.partnerRate??0)+(availableDeal(product.publisher,dayIndex)?.rate??0)
+      const allocations=modern?allocate(product,dayIndex,aggregate.units,priceCents,fee.rate,channel,marketRateFor(product,aggregate.marketId,aggregate.platformId)??product.partnerRate):undefined
+      const platformFeeCents=allocations?allocations.reduce((sum,a)=>sum+a.amount,0):(channel?.fee??0)+Math.round(publicGross*((channel&&product.technicalPlan?.store)||product.technicalPlan?.consoleOwner?0:fee.rate)+grossRevenueCents*otherRate)
       const refundRate = computeRefundRate(product.defectLevel, this.tuning)
       const record: SalesRecord = {
         id: recordId,
@@ -1031,5 +1035,5 @@ function novelty(genre:string,options:readonly string[]|undefined,tech:string|un
 
 import {allocate} from '@content/settlement'
 import {consoles,audience,asDevice} from '@content/console-design'
-import {traffic,sliceOrders} from '@content/platform-ecosystem'
+import {traffic,sliceOrders,storeCovers} from '@content/platform-ecosystem'
 import {availableDeal,ventures} from '@content/industry-network'

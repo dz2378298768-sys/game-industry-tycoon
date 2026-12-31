@@ -50,3 +50,17 @@ export function loanPayables(companyId: string, loan: GameLoan | undefined, toda
     }],
   )
 }
+
+// Only the original inherited rescue liability can receive a single bridge.
+export function canBridge(c:{id:string;openingScenario?:string;loan?:GameLoan}){
+ return c.openingScenario==='rescue'&&c.loan?.id==='rescue-debt:'+c.id&&c.loan.installments.some(x=>x.paidDay===undefined)
+}
+export function combineLoans(old:GameLoan,extra:GameLoan):GameLoan{
+ const items=old.installments.map(x=>({...x}))
+ for(const x of extra.installments){
+  const existing=items.find(t=>t.dueDay===x.dueDay&&t.paidDay===undefined)
+  if(existing)existing.amountCents+=x.amountCents
+  else items.push({...x})
+ }
+ return {...extra,principalCents:old.principalCents+extra.principalCents,feeCents:old.feeCents+extra.feeCents,installments:items.sort((a,b)=>a.dueDay-b.dueDay)}
+}

@@ -8,6 +8,7 @@ export default tseslint.config(
   // 不参与应用构建，不受应用 TS 规范约束；归档脚本不应让 lint:check 失败。
   { ignores: ['dist', 'node_modules', 'docs', 'code'] },
   js.configs.recommended,
+  {files:['scripts/sim315/*.mjs'],languageOptions:{globals:{console:'readonly',process:'readonly'}}},
   ...tseslint.configs.recommended,
   {
     rules: {

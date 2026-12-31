@@ -6,6 +6,8 @@ import { backupKeyFor } from './save-migrations'
 
 const SAVE_KEY = 'git_save_v1'
 const EDITION_KEY='git_workshop_271'
+const BACKUP_KEY='git_workshop_previous'
+export async function hasBackup(){return (await get(BACKUP_KEY))!=null}
 let writing=Promise.resolve()
 
 export type LoadGameResult =
@@ -20,6 +22,8 @@ export async function saveGame(world: WorldState): Promise<void> {
   const current=world.companies.some(c=>c.isPlayer&&c.openingScenario)
   const key=current?EDITION_KEY:SAVE_KEY
   const write=async()=>{
+    const previous=current?await get<string|ArrayBuffer>(key):undefined
+    if(previous!=null)await set(BACKUP_KEY,previous)
     if(current&&typeof CompressionStream!=='undefined'&&typeof Blob.prototype.stream==='function'){
       const stream=new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))
       await set(key,await new Response(stream).arrayBuffer())
@@ -33,9 +37,9 @@ export async function saveGame(world: WorldState): Promise<void> {
  * 读取并校验存档。
  * 无效存档返回 invalid，调用方不得用它覆盖当前运行状态。
  */
-export async function loadGame(): Promise<LoadGameResult> {
+export async function loadGame(backup=false): Promise<LoadGameResult> {
   await writing.catch(()=>{})
-  const compressed = (await get<string|ArrayBuffer>(EDITION_KEY))??await get<string>(SAVE_KEY)
+  const compressed = backup?await get<string|ArrayBuffer>(BACKUP_KEY):(await get<string|ArrayBuffer>(EDITION_KEY))??await get<string>(SAVE_KEY)
   if (!compressed) return { status: 'empty' }
 
   let json=''
@@ -83,6 +87,7 @@ export async function hasSave(): Promise<boolean> {
 }
 
 export async function clearSave(): Promise<void> {
+  await writing.catch(()=>{})
   if(await get(EDITION_KEY)!=null)await del(EDITION_KEY)
   else await del(SAVE_KEY)
 }

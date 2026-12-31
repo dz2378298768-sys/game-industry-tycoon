@@ -88,6 +88,7 @@ const portOrderSchema = z
 
 const portedPlatformSchema = z
   .object({
+    ratesByMarket:z.record(z.string(),z.number().min(0).max(1)).optional(),
     platformId: z.string().min(1),
     deviceId: z.string().min(1),
     deviceLabel: z.string(),
@@ -201,7 +202,8 @@ const decisionEventSchema = z.object({
   outcome: z.string(),
   day: z.number().int().nonnegative(),
   options: z.tuple([decisionOptionSchema, decisionOptionSchema]),
-  chosen: z.enum(['a', 'b']).optional(),
+  chosen: z.enum(['a', 'b','keep']).optional(),
+  prepaid:z.number().int().nonnegative().optional(),
   chosenDay: z.number().int().nonnegative().optional(),
 })
 const decisionLogSchema = z.object({

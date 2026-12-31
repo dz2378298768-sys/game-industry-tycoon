@@ -112,7 +112,7 @@ export function responseGroups(g:Product){
    const [,platform='',id='']=key.split(':')
    const effect=sceneFit(g.sceneVersion?g.themeId:undefined,id,g.designOptionIds)
    const fit=appeal(g.genreId,id,g.designOptionIds)+effect
-   const premium=(g.launchPriceCents??0)/Math.max(1,referencePriceCents(g.genreId,platform,id))-1
+   const premium=(g.platformPricesCents?.[platform]??g.launchPriceCents??0)/Math.max(1,referencePriceCents(g.genreId,platform,id))-1
    const experience=g.press!.values
    const satisfaction=bound(.32*experience[0]!+.2*experience[1]!+.18*experience[3]!+.15*experience[4]!+.15*experience[2]!+
      48*(fit-.5)-Math.max(-5,premium*20)-(g.sceneVersion===2?0:g.reception?.repeat??0)-g.defectLevel*.4)

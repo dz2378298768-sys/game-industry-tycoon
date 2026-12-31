@@ -1,3 +1,5 @@
+import {recovery,portHistory} from '@content/business-review'
+import {tradeUnit} from '@content/audience-economy'
 import {buildDemandScopesForDay,platformAvailability} from '@content/c1-content'
 import {audienceProfile} from '@content/audience-economy'
 import {productMarketIds} from '@content/distribution'
@@ -29,11 +31,12 @@ export function PortDesk({product}:{product:Product}){
  const retired=product.status!=='active'||product.lifecycleStage==='retired'
  return <section className="panel port-desk" data-testid="port-desk">
   <h3>移植到其他平台</h3>
-  <p className="muted">同一作品可以继续在原平台销售，同时付费移植到另一台仍在运营的设备：不另开项目、不占正作编号。移植完成后，新平台有独立的玩家池、参考价和首发热度。</p>
+  <p className="muted">原版继续销售。新版本独立定价，商店须支持目标设备。只列可直接发行且未覆盖的平台，同平台机型合并。</p>
   {(versions.length>1||versions.some(v=>v.ported))&&<div data-testid="platform-versions">
    <b>已上市平台</b>
    {versions.map(v=><p key={v.platformId} data-testid={'platform-version-'+v.platformId}>
     {v.ported?'移植版 · ':'首发 · '}{v.deviceLabel||platformName(v.platformId)}　{v.ported?'移植上线':'上市'} {formatDay(v.launchDay)}{v.ported&&v.costCents?` · 适配费 ${formatMoney(v.costCents)}`:''}
+    {v.ported&&<small>　{(()=>{const a=recovery(product,v.platformId,v.costCents);return '到账 '+formatMoney(a.net)+' · '+(a.gap>=0?'已覆盖适配费，结余 ':a.reason==='尚无成交'?'尚无成交，待回收 ':a.reason+' ')+formatMoney(Math.abs(a.gap))})()}</small>}
    </p>)}
   </div>}
   {pending.map(job=><p key={job.id} data-testid="port-pending">
@@ -44,6 +47,8 @@ export function PortDesk({product}:{product:Product}){
    :targets.length===0?<p>当前没有可适配的其他平台。</p>
    :<div className="port-rows">{targets.map(target=>{
      const quote=portQuote({product,target,day:dayIndex,baseCostCents:base.costCents,baseDays:base.days})
+     const past=portHistory(store.products,product,target.bucket,dayIndex)
+     const raw=portQuote({product:{genreId:product.genreId,audienceSegmentIds:product.audienceSegmentIds},target,day:dayIndex,baseCostCents:base.costCents,baseDays:base.days})
      const retiring=platformAvailability(target.bucket,quote.readyDay)<=0
      const busy=pending.length>0
      const poor=cash<quote.costCents
@@ -52,7 +57,9 @@ export function PortDesk({product}:{product:Product}){
      return <div className="port-row" key={target.bucket} data-testid={'port-target-'+target.bucket}>
        <div>
          <b>{target.label}</b><small> · {platformName(target.bucket)} · 约 {audience.toLocaleString()} 名活跃玩家</small>
-         <p>{quote.days} 天 · 适配费 {formatMoney(quote.costCents)} · 预计 {formatDay(quote.readyDay)} 上线 · 新平台默认定价 {formatMoney(quote.priceCents)}{quote.efficient?' · 引擎移植工具链已减 20%':''}{retiring?' · 这台设备会在完工前退市':''}</p>
+         <p>{quote.days} 天 · 适配费 {formatMoney(quote.costCents)} · 预计 {formatDay(quote.readyDay)} 上线 · 新平台默认定价 {formatMoney(quote.priceCents)}{quote.efficient?' · 工具链实际节省 '+formatMoney(raw.costCents-quote.costCents)+' / '+(raw.days-quote.days)+' 天':''}{retiring?' · 这台设备会在完工前退市':''}</p>
+         {quote.priceCents>0&&<small>按标价至少需 {Math.ceil(quote.costCents/quote.priceCents).toLocaleString()} {tradeUnit(target.bucket)} 才能覆盖适配费，分成和退款会提高门槛。</small>}
+         {past.last&&<p className="port-history" data-testid={'port-history-'+target.bucket}>同类型移植到该平台，最近 {past.total} 款中 {past.paid} 款靠首月订单收回适配费。上次《{past.last.name}》{past.last.margin>=0?'结余 ':'还差 '}{formatMoney(Math.abs(past.last.margin))}（扣已退订单）。</p>}
        </div>
        <button className="btn btn-small" data-testid={'port-start-'+target.bucket} disabled={busy||poor||retiring} onClick={()=>store.portProduct(product.id,target.bucket)}>{label}</button>
      </div>

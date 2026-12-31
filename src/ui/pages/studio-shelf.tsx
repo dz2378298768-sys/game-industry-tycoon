@@ -1,3 +1,4 @@
+import {tradeCounts,tradeText} from '@content/edition-ledger'
 import {tradeUnit} from '@content/audience-economy'
 import type { Product } from '@domain/entities/product'
 import { themeOf, unitsOf } from '@content/theme-market'
@@ -34,13 +35,13 @@ export function Shelf({products,go,busy}:{products:Product[];go:(r:string,id?:st
   const games=sorted.sort((a,b)=>unit(a).localeCompare(unit(b)))
   return <section className="folio shelf">
     <header><small>工作室纪念册　/　已发行 {products.length} 款</small>
-      {['份','局'].map(u=>{
-        const record=games.find(g=>unit(g)===u)
-        return record&&<h3 key={u}>{u==='局'?'投币游玩':'买断销量'}纪录　《{record.name}》 · {counts.get(record.id)!.toLocaleString()} {u}</h3>
+      {(['份','局'] as const).map(u=>{
+        const record=games.filter(g=>g.press&&tradeCounts(g.salesByPeriod)[u]>0).sort((a,b)=>tradeCounts(b.salesByPeriod)[u]-tradeCounts(a.salesByPeriod)[u])[0]
+        return record&&<h3 key={u}>{u==='局'?'投币游玩':'买断销量'}纪录　《{record.name}》 · {tradeCounts(record.salesByPeriod)[u].toLocaleString()} {u}</h3>
       })}
     </header>
     {games.map(g=><div className="staff-row" key={g.id}>
-      <span><strong>#{games.filter(x=>unit(x)===unit(g)).indexOf(g)+1}</strong>　<b>{g.name}</b>　{themeOf(g.themeId)?.name}{content.genres.find(x=>x.id===g.genreId)?.displayNameZh} · {counts.get(g.id)!.toLocaleString()} {unit(g)}</span>
+      <span><strong>#{games.filter(x=>unit(x)===unit(g)).indexOf(g)+1}</strong>　<b>{g.name}</b>　{themeOf(g.themeId)?.name}{content.genres.find(x=>x.id===g.genreId)?.displayNameZh} · {g.press?tradeText(g.salesByPeriod,unit(g)):counts.get(g.id)!.toLocaleString()+' '+unit(g)}</span>
       <div><button className="folio-link" onClick={()=>go('projectDetail',g.sourceProjectId)}>看报告</button>
       <button className="folio-link" onClick={()=>go('productDetail',g.id)}>作品回顾 · 移植</button>
       {!busy && <button className="btn btn-secondary btn-small" onClick={()=>go('sequel',g.id)}>制作续作</button>}</div>

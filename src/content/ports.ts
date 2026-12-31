@@ -37,6 +37,8 @@ export interface PortOrder {
 
 /** 已完成的移植平台版本。 */
 export interface PortedPlatform {
+  /** Rates fixed at port launch. Older versions retain their original rates. */
+  ratesByMarket?:Record<string,number>
   platformId: string
   deviceId: string
   deviceLabel: string

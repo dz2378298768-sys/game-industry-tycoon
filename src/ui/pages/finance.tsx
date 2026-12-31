@@ -1,3 +1,4 @@
+import {BridgeOffer} from './cash-window'
 import {SettlementBook} from './settlement-book'
 import { CashBook } from './cash-book'
 import React, { useMemo, useState } from 'react'
@@ -140,7 +141,7 @@ export const Finance: React.FC<Props> = ({ onNavigate,initialLoan=false }) => {
 
       {company && (!modern || financeView==='loan') && (
         <section className="panel" aria-labelledby="small-loan-heading">
-          <h2 id="small-loan-heading">{t('finance.loan.title')}</h2>
+          <BridgeOffer/><h2 id="small-loan-heading">{t('finance.loan.title')}</h2>
           {!activeLoan && (
             <div className="form-row">
               <label htmlFor="loan-principal">{t('finance.loan.principal')}</label>

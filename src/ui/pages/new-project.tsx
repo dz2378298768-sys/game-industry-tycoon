@@ -1,3 +1,4 @@
+import {lineage} from '@content/creative-trail'
 import {projectWork} from '@content/project-work'
 import {CashWindow} from './cash-window'
 import {scopeFor,extensions,productionExperience} from '@content/production-scope'
@@ -253,7 +254,7 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
       company.version++;tell('已保留构思 · 可在同一入口载入，保存游戏后跨档保留。')
       useGameStore.getState().refresh()
     }
-    const last=products.filter(x=>x.companyId===company?.id).slice(-2).reverse()
+    const last=predecessor?lineage(predecessor,products).slice(-2).reverse():products.filter(x=>x.companyId===company?.id).slice(-2).reverse()
     const matched=last.length===2&&last.every(x=>x.genreId===genreId&&x.designOptionIds?.[0]===designOptionIds[0])
     const original=predecessor&&resolveReleaseDesign(predecessor.genreId,predecessor.designOptionIds??[])
     const originalWork=original&&predecessor?projectWork(company,products,dayIndex,predecessor.genreId,predecessor.themeId,predecessor.designOptionIds,original.workloadMultiplier,stack,predecessor.techId):0
@@ -273,7 +274,7 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
         <b>救援开局 · 带着包袱立项</b>　
         {Object.values(company.notebook?.entries ?? {}).find(e => e.question.includes('口碑不佳'))?.question
           ?? '上一作口碑不佳，还背着旧债，这次要改什么？'}
-        {company.loan && <small>　剩余 {company.loan.installments.filter(i => i.paidDay === undefined).length} 期旧债待还</small>}
+        {company.loan?.installments.some(i=>i.paidDay===undefined) && <small>　剩余 {company.loan.installments.filter(i => i.paidDay === undefined).length} 期还款</small>}
       </div>}
       <div className="studio-line"><h2>{!canOperate(company,'game')?'制作内部验证原型':predecessor?'《'+predecessor.name+'》的下一作':fromMarket?'构思新作':'想做一款什么游戏？'}</h2>
       <div><>
@@ -354,7 +355,7 @@ export const NewProject: React.FC<Props> = ({ onNavigate, initialGenreId, predec
           <button className="btn" data-testid="confirm-create" disabled={!current||!effectivePlatformId||!segmentIds.length||!!budgetIssue||isBankrupt} onClick={handleConfirm}>开始开发 →</button>
           <button className="btn btn-secondary" onClick={()=>onNavigate('overview')}>回工作室</button>
           {matched&&<small>两作沿用「{selectedDesignLabels[0]}」 · 这次要保留这份手感吗？</small>}
-          {predecessor&&company?.nextConcept?.source===predecessor.id&&<small data-testid="concept-evidence">已带入复盘构思{company.nextConcept.reason?' · '+company.nextConcept.reason:''}{company.nextConcept.evidence?' · '+company.nextConcept.evidence:''}。可自由改动，点「沿用上作」还原。</small>}
+          {predecessor&&company?.nextConcept?.source===predecessor.id&&<small data-testid="concept-evidence">{company.nextConcept.options.join()===designOptionIds.join()?'已带入复盘构思':'已手动调整 · 原构思'}{company.nextConcept.reason?' · '+company.nextConcept.reason:''}{company.nextConcept.evidence?' · '+company.nextConcept.evidence:''}。可自由改动，点「沿用上作」还原。</small>}
           <p className="prompt308">{question(genreId,themeId,designOptionIds,predecessor)}</p>
           {last.length>0&&<details open={last.length>=2}><summary>我们试过什么</summary>{last.map(x=><p key={x.id}>{x.id!==predecessor?.id&&x.genreId===genreId&&x.designOptionIds?.length===4&&<button type="button" onClick={()=>{stash(remember());setDesignOptionIds([...x.designOptionIds!]);tell("已取回玩法，系列关系保持不变。")}}>取回玩法</button>}《{x.name}》 · {names(x.genreId,x.designOptionIds??[]).slice(0,2).join(' / ')} · 口碑 {wordOfMouth(x)??'待观察'}</p>)}</details>}
           {evidence&&<details><summary>参考《{evidence.name}》的玩家反馈</summary><p>{formatDay(evidence.launchDay)} 上市　{dayIndex-evidence.launchDay>365?'已超过一年，偏好可能变化。':''}</p>{responseGroups(evidence).filter(x=>segmentIds.includes(x.id)).map(x=><p key={x.key}>{x.name} · {x.comment}</p>)}</details>}
